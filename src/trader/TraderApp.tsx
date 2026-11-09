@@ -1,3 +1,5 @@
+import { SocialLinks } from '../components/Socials';
+import type { Socials } from '../shared/socials';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation, useOutletContext, Outlet } from 'react-router-dom';
 import { Icon } from '../components/ui';
@@ -96,6 +98,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const [xmlBots, setXmlBots] = useState(initialXml);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [videos, setVideos] = useState<SiteVideo[]>([]);
+  const [socials, setSocials] = useState<Socials>({});
   const [menu, setMenu] = useState(false);
   const [more, setMore] = useState(false);
   const [disclaimer, setDisclaimer] = useState(false);
@@ -161,11 +164,12 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
     const id = base.split('/').pop();
     fetch(`/api/sites/${id}/announcements`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { announcements: [] })).then((j) => setAnnouncements(j.announcements ?? [])).catch(() => undefined);
     fetch(`/api/sites/${id}/videos`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { videos: [] })).then((j) => setVideos(j.videos ?? [])).catch(() => undefined);
+    fetch(`/api/sites/${id}/socials`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { socials: {} })).then((j) => setSocials(j.socials ?? {})).catch(() => undefined);
   }, [preview, base]);
   useEffect(() => {
     if (preview) return; // the studio already passed this site's bots
     const load = () => reloadTenant().then((t) => {
-      if (t.kind === 'site') { setBots(t.bots); setXmlBots(t.xmlBots ?? []); setAnnouncements(t.announcements ?? []); setVideos(t.videos ?? []); }
+      if (t.kind === 'site') { setBots(t.bots); setXmlBots(t.xmlBots ?? []); setAnnouncements(t.announcements ?? []); setVideos(t.videos ?? []); setSocials(t.socials ?? {}); }
       // The owner was suspended while clients had the site open: reload, and the site only shows its loading screen.
       if (t.kind === 'held') window.location.reload();
     }).catch(() => undefined);
@@ -205,6 +209,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
           {menu && (
             <div className="tp-menu" role="menu">
               <span className="hint mono" style={{ padding: '6px 10px' }}>{account?.id}</span>
+              {/* EDIT HERE: where the mentor's socials sit in the top-right menu. */}
+              <SocialLinks socials={socials} />
               {account?.isVirtual && !preview && <button role="menuitem" onClick={resetDemo}><Icon.Coin /> Reset demo balance</button>}
               <button role="menuitem" onClick={() => { setMenu(false); setDisclaimer(true); }}><Icon.Shield /> Risk disclaimer</button>
               <button role="menuitem" onClick={auth.signOut}><Icon.Logout /> Log out</button>
@@ -280,6 +286,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
               ? <><span className="dot dot-real pulse" /> {live.length} bot{live.length > 1 ? 's' : ''} running · <b className="mono" style={{ color: livePnl >= 0 ? 'var(--success)' : 'var(--danger)' }}>{livePnl >= 0 ? '+' : ''}{livePnl.toFixed(2)}</b></>
               : <><span className={`dot ${runner.conn === 'ready' || preview ? 'dot-real' : 'dot-demo'}`} /> {preview ? 'Preview' : runner.conn === 'ready' ? 'Connected' : 'Connecting…'}</>}
           </span>
+          <SocialLinks socials={socials} className="tp-drawer-link" tabIndex={more ? 0 : -1} />
           <button className="tp-drawer-link" tabIndex={more ? 0 : -1} onClick={() => { setMore(false); setDisclaimer(true); }}><Icon.Shield /><span>Risk disclaimer</span></button>
           {!preview && <button className="tp-drawer-link" tabIndex={more ? 0 : -1} onClick={auth.signOut}><Icon.Logout /><span>Log out</span></button>}
         </div>

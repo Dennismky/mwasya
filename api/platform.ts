@@ -11,6 +11,7 @@ import { RESERVED_SUBDOMAINS, ROOT_DOMAIN } from './_lib/tenant.js';
 import { verifyRegistered } from './_lib/domainCheck.js';
 import { burst } from './_lib/burst.js';
 import { youtubeId } from '../src/shared/youtube.js';
+import { cleanSocials } from '../src/shared/socials.js';
 import { checkVideo } from './_lib/youtube.js';
 
 /**
@@ -991,6 +992,23 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
     const [s] = await query<SiteFull>(`update sites set status = 'paused', updated_at = now() where id = $1 returning ${SITE_FULL}`, [id]);
     return res.status(200).json({ site: siteView(s) });
   }
+  // Socials: links clients open from the site's menu. Every link is checked against the allowed sites in shared/socials.ts.
+  if (action === 'socials') {
+    if (req.method === 'GET') {
+      const rows = await query<{ socials: unknown }>(`select socials from sites where id = $1`, [site.id]).catch(() => []);
+      return res.status(200).json({ socials: cleanSocials(rows[0]?.socials).socials });
+    }
+    if (req.method === 'PUT') {
+      if (!(await rateLimit(`socials:${op.id}`, 60, 3600))) return res.status(429).json({ error: 'Too many changes. Try again later.' });
+      const c = cleanSocials(req.body);
+      if (Object.keys(c.errors).length) return res.status(422).json({ errors: c.errors });
+      await query(`update sites set socials = $2::jsonb, updated_at = now() where id = $1`, [site.id, JSON.stringify(c.socials)]);
+      await audit(op.id, 'site.socials', op.id, { siteId: site.id });
+      return res.status(200).json({ socials: c.socials });
+    }
+    return res.status(405).json({ error: 'method_not_allowed' });
+  }
+
   // Tutorial videos: the mentor adds YouTube links, clients watch them on the Tutorials tab.
   // EDIT HERE: tutorial videos API: list (GET), add (POST), delete (DELETE). Limits: 50 videos per site, title 80 chars.
   if (action === 'videos') {

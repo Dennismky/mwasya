@@ -2729,3 +2729,14 @@ h1 { line-height: 1.12; }
 @media (max-height: 700px) { .fc3-wide .fc3-card { min-height: 140px; padding: 12px 16px; gap: 4px; } }
 /* A card holds still while it is being read or filled in. */
 .fc3-card:hover, .fc3-card:focus-within { animation-play-state: paused; }
+
+/* ---------- Mentor socials ---------- */
+.tp-menu a { display: flex; gap: 8px; align-items: center; padding: 8px 10px; color: var(--text); border-radius: 6px; font-weight: 500; font-size: 14px; text-decoration: none; }
+.tp-menu a:hover { background: var(--bg-alt); }
+.sc-ico { flex: none; }
+/* EDIT HERE: icon colours. TikTok follows the text colour so it shows in light and dark. */
+.sc-whatsapp, .tp-drawer-link svg.sc-whatsapp { color: #25D366; opacity: 1; }
+.sc-telegram, .tp-drawer-link svg.sc-telegram { color: #229ED9; opacity: 1; }
+.sc-label { display: inline-flex; align-items: center; gap: 6px; }
+/* The top bar sits above the page so its dropdown is never hidden behind the Results panel. Drawers and pop-ups stay above it. */
+.tp-head { position: relative; z-index: 60; }

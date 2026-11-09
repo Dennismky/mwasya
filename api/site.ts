@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { query } from './_lib/db.js';
 import { resolveTenant } from './_lib/tenant.js';
 import { burst } from './_lib/burst.js';
+import { cleanSocials } from '../src/shared/socials.js';
 
 /**
  * GET /api/site — public. Tells the browser which app it is:
@@ -52,6 +53,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const videos = await query<{ id: string; title: string; youtube_id: string }>(
       `select id, title, youtube_id from site_videos where site_id = $1 order by created_at desc limit 50`, [t.site.id],
     ).catch(() => []);
+    // Socials. Never allowed to break the site: none are shown if the lookup fails.
+    const socialRows = await query<{ socials: unknown }>(`select socials from sites where id = $1`, [t.site.id]).catch(() => []);
     res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
     return res.status(200).json({
       kind: 'site',
@@ -64,6 +67,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       xmlBots,
       announcements,
       videos,
+      socials: cleanSocials(socialRows[0]?.socials).socials,
     });
   } catch (e) {
     console.error('site', e);

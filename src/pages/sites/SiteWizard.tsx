@@ -4,6 +4,7 @@ import { useAuth } from '../../lib/auth';
 import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../../shared/templates';
 import DomainStep from './DomainStep';
 import FloatingCards from '../../components/FloatingCards';
+import { SocialFields, useSocials } from '../../components/Socials';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
 
 interface Site {
@@ -20,7 +21,7 @@ const LAYOUTS = [
   { id: 'dock', name: 'Dock', text: 'Tools in a bottom bar on every screen' },
 ] as const;
 
-const STEPS = ['name', 'address', 'features', 'logo', 'design', 'colours', 'bots', 'deriv', 'domain', 'review'] as const;
+const STEPS = ['name', 'address', 'features', 'logo', 'design', 'colours', 'bots', 'deriv', 'domain', 'socials', 'review'] as const;
 type Step = (typeof STEPS)[number];
 const SUGGEST = ['Apex Desk', 'Night Pips', 'Signal Harbor', 'Forge Markets', 'Volt Traders', 'Pip Republic'];
 // Mwasya's palette first; mentors can still pick any custom colour for their own site.
@@ -41,6 +42,7 @@ export default function SiteWizard() {
   const [ownDomain, setOwnDomain] = useState(false);
   const stepIdx = Math.max(0, Math.min(STEPS.length - 1, Number(params.get('step') ?? (id ? 8 : 0)) || 0));
   const step: Step = id ? STEPS[stepIdx] : 'name';
+  const socials = useSocials(step === 'socials' ? site?.id : undefined);
 
   useEffect(() => {
     if (!id) return;
@@ -88,6 +90,7 @@ export default function SiteWizard() {
     if (step === 'colours' && !(await save({ accent: draft.accent ?? site?.accent, theme: draft.theme ?? site?.theme }))) return;
     if (step === 'bots' && draft.free_bots && !(await save({ free_bots: draft.free_bots }))) return;
     if (step === 'deriv' && !(await save({ derivAppId: draft.derivAppId ?? site?.deriv_app_id ?? '', markup: draft.markup ?? site?.markup ?? 0 }))) return;
+    if (step === 'socials' && !(await socials.save())) return;
     if (step === 'review') return publish();
     go(stepIdx + 1);
   };
@@ -242,6 +245,14 @@ export default function SiteWizard() {
                 <h1>Your address</h1>
                 <p>Live now on <span className="mono">{view.subdomain}.mwasya.site</span>. Buy a domain or connect one you own.</p>
                 <div className="wiz-panel"><DomainStep siteId={view.id} initialMode={ownDomain ? 'own' : 'buy'} onChange={() => fetch(`/api/sites/${view.id}`, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setSite(j.site))} /></div>
+              </section>
+            )}
+
+            {step === 'socials' && view && (
+              <section className="wiz-q">
+                <h1>Your socials</h1>
+                <p>Clients open these from your site's menu. Leave any blank.</p>
+                <div className="wiz-panel"><SocialFields s={socials} /></div>
               </section>
             )}
 

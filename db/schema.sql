@@ -341,3 +341,6 @@ create table if not exists site_videos (
   created_at  timestamptz not null default now()
 );
 create index if not exists site_videos_site_idx on site_videos(site_id, created_at desc);
+
+-- ---------- Mentor socials (WhatsApp, Telegram, TikTok links shown in the client site's menu) ----------
+alter table sites add column if not exists socials jsonb not null default '{}'::jsonb;

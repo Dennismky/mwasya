@@ -1,3 +1,4 @@
+import { SocialFields, useSocials } from '../components/Socials';
 import { useEffect, useState, type CSSProperties, type DragEvent } from 'react';
 import { youtubeId } from '../shared/youtube';
 import { toast } from '../components/motion';
@@ -44,6 +45,7 @@ export default function Settings() {
 
       <SiteColours />
       <TutorialVideos />
+      <SiteSocials />
 
       <section className="card stack" style={{ gap: 16 }}>
         <h2 style={{ fontSize: 18, fontWeight: 600 }}>Profile</h2>
@@ -196,6 +198,35 @@ interface VideoRow { id: string; title: string; youtube_id: string }
  * Tutorial videos: a mentor adds YouTube videos to their client site's Tutorials tab.
  * Paste a link, or drag a YouTube link or address-bar icon onto the box.
  */
+/** Socials: the mentor's WhatsApp, Telegram and TikTok links, shown in their client site's menu. */
+function SiteSocials() {
+  const [sites, setSites] = useState<SiteLite[] | null>(null);
+  const [id, setId] = useState('');
+  const s = useSocials(id || undefined);
+  useEffect(() => {
+    fetch('/api/sites', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { sites: [] })).then((j) => {
+      const list = (j.sites ?? []) as SiteLite[];
+      setSites(list);
+      if (list[0]) setId(list[0].id);
+    }).catch(() => setSites([]));
+  }, []);
+  if (!sites || sites.length === 0) return null; // no website yet
+  return (
+    <section className="card stack" style={{ gap: 14 }} aria-label="Socials">
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600 }}>Socials</h2>
+        {sites.length > 1 && (
+          <select className="input" style={{ width: 'auto' }} value={id} onChange={(e) => setId(e.target.value)} aria-label="Website">
+            {sites.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
+      </div>
+      <SocialFields s={s} />
+      <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={s.busy || !s.loaded} onClick={() => void s.save().then((ok) => { if (ok) toast('Socials saved'); })}>{s.busy ? 'Saving…' : 'Save socials'}</button>
+    </section>
+  );
+}
+
 function TutorialVideos() {
   const [sites, setSites] = useState<SiteLite[] | null>(null);
   const [id, setId] = useState('');
