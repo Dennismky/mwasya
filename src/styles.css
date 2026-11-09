@@ -2757,3 +2757,16 @@ h1 { line-height: 1.12; }
 .pf-menu button { padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 500; text-align: left; cursor: pointer; }
 .pf-menu button:hover { background: var(--bg-alt); }
 .pf-menu .pf-del { color: var(--danger); }
+
+/* ---------- Client site, dark mode: text in the brand colour ----------
+   A dark brand colour (navy, charcoal) disappears on the dark background, so text uses a light tint of it.
+   Buttons and backgrounds keep the exact brand colour. */
+/* EDIT HERE: how light the tint is. The percentage is how much brand colour stays in it. */
+.tp-dark { --accent-ink: color-mix(in srgb, var(--accent, var(--primary)) 42%, #fff); }
+.tp-dark a:not([class]), .tp-dark a:not([class]):hover, .tp-dark .eyebrow, .tp-dark .icon-tile, .tp-dark .badge-blue, .tp-dark .step-num,
+.tp-dark .tp-tile-icon, .tp-dark .link-btn, .tp-dark .tp-bottom .on, .tp-dark .tp-sheet-item.on, .tp-dark .infotip-btn:hover, .tp-dark .infotip-btn:focus-visible,
+.tp-dark .sg-top small, .tp-dark .cx-tabs button.on, .tp-dark .cx-secondary, .tp-dark .cx-chips span, .tp-dark .mt2-stats span.now, .tp-dark .mt2-type-list button.on,
+.tp-dark .bw-pill, .tp-dark .dc2-pop > button.on, .tp-dark .cm-ic, .tp-dark .cm-act, .tp-dark .cm-save button, .tp-dark .cm-clear, .tp-dark .empty-ico,
+.tp-dark .qb-win b, .tp-dark .qb-digits span.win b, .tp-dark .an-text a, .tp-dark .tp-tab.active, .tp-dark .fc3-card a,
+.tp-dark .sg2-board .sg-th.col-even .c-even, .tp-dark .sg2-board .sg-th.col-odd .c-odd, .tp-dark .sg2-board .sg-th.col-match .c-match,
+.tp-dark .sg2-board .sg-th.col-differ .c-differ, .tp-dark .sg2-board .sg-th.col-rise .c-rise, .tp-dark .sg2-board .sg-th.col-fall .c-fall { color: var(--accent-ink); }
