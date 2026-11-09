@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth';
+import FloatingCards, { type FloatCard } from './FloatingCards';
 
 interface Due { id: string; period: string; amount_usd: number; amount_kes: number; status: 'due' | 'pending_review' | 'paid' | 'waived'; mpesa_code: string | null; note: string | null; basis: { mode?: string; pct?: number; commission_usd?: number | null } }
 interface Mine { open: Due[]; window: { open: number; by: number; today: number; overdue: boolean }; pay: { paybillNumber: string; paybillAccount: string; sendMoneyPhone: string; sendMoneyName: string; stk: boolean } }
@@ -50,6 +51,20 @@ export default function DuesBell() {
     check(0);
   };
 
+  // EDIT HERE: the payment steps mentors see, and each card's glow colour.
+  const openMpesa: FloatCard = data.pay.paybillNumber
+    ? { title: 'Open M-Pesa', body: <>Lipa na M-Pesa, then Pay Bill.</>, colour: '#16A34A' }
+    : { title: 'Open M-Pesa', body: <>Choose Send Money.</>, colour: '#16A34A' };
+  const payTo: FloatCard[] = data.pay.paybillNumber
+    ? [{ title: 'Business number', body: <b className="mono fc3-big">{data.pay.paybillNumber}</b>, colour: '#2563EB' },
+       { title: 'Account number', body: <b className="mono fc3-big">{data.pay.paybillAccount}</b>, colour: '#7C3AED' }]
+    : [{ title: 'Send to', body: <><b className="mono fc3-big">{data.pay.sendMoneyPhone}</b>{data.pay.sendMoneyName ? <div>{data.pay.sendMoneyName}</div> : null}</>, colour: '#2563EB' }];
+  const paySteps: FloatCard[] = [
+    openMpesa, ...payTo,
+    { title: 'Amount', body: <><b className="mono fc3-big">KES {due.amount_kes.toLocaleString()}</b><div>Enter your PIN and send.</div></>, colour: '#F59E0B' },
+    { title: 'Paste the code', body: <>From the M-Pesa SMS, e.g. <span className="mono">SKA1B2C3D4</span>.</>, colour: '#E11D48' },
+  ];
+
   return (
     <div style={{ position: 'relative' }}>
       <button className={`bell ${late ? 'bell-late' : ''}`} aria-label={`Payment due: KES ${total.toLocaleString()}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -89,19 +104,7 @@ export default function DuesBell() {
               {data.pay.paybillNumber || data.pay.sendMoneyPhone ? (
                 <div className="stack" style={{ gap: 8 }}>
                   <b>{data.pay.paybillNumber ? 'Pay by Paybill' : 'Pay with Send Money'}</b>
-                  {/* EDIT HERE: the payment steps mentors see. */}
-                  <ol className="bell-steps">
-                    {data.pay.paybillNumber ? <>
-                      <li>Open <b>M-Pesa</b>, then <b>Lipa na M-Pesa</b>, then <b>Pay Bill</b>.</li>
-                      <li>Business number: <b className="mono">{data.pay.paybillNumber}</b></li>
-                      <li>Account number: <b className="mono">{data.pay.paybillAccount}</b></li>
-                    </> : <>
-                      <li>Open <b>M-Pesa</b> and choose <b>Send Money</b>.</li>
-                      <li>Enter <b className="mono">{data.pay.sendMoneyPhone}</b>{data.pay.sendMoneyName ? <> ({data.pay.sendMoneyName})</> : null}.</li>
-                    </>}
-                    <li>Amount: <b className="mono">KES {due.amount_kes.toLocaleString()}</b>. Enter your PIN and send.</li>
-                    <li>Copy the code from the M-Pesa SMS (e.g. <span className="mono">SKA1B2C3D4</span>) and paste it here.</li>
-                  </ol>
+                  <FloatingCards cards={paySteps} label="Payment steps" paused={busy || !!code || !!phone} />
                   <div className="row" style={{ gap: 8 }}>
                     <input className="input mono" style={{ flex: 1, textTransform: 'uppercase' }} maxLength={12} placeholder="M-Pesa code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} aria-label="M-Pesa confirmation code" />
                     <button className="btn btn-primary" disabled={busy || code.trim().length < 10} onClick={submitCode}>{busy ? 'Sending…' : 'Submit'}</button>

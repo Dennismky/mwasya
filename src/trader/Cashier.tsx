@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { startLogin } from '../lib/derivAuth';
 import { toast } from '../components/motion';
+import FloatingCards, { type FloatCard } from '../components/FloatingCards';
 import { DERIV_CASHIER } from './AccountSwitcher';
 
 interface Agent {
@@ -20,6 +21,12 @@ const post = async (body: Record<string, unknown>) => {
 };
 const label = (x: string | { phone_number?: string; payment_method?: string }) => (typeof x === 'string' ? x : x.phone_number ?? x.payment_method ?? '');
 const pretty = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+// EDIT HERE: the cashier steps clients see, and each card's glow colour.
+const ALLOW_STEPS: FloatCard[] = [
+  { title: 'Approve on Deriv', body: 'Continue to Deriv and approve.', colour: '#2563EB' },
+  { title: 'Come back', body: 'You come straight back here.', colour: '#16A34A' },
+  { title: '15 minutes', body: 'Access lasts 15 minutes, then ends by itself.', colour: '#F59E0B' },
+];
 
 /**
  * "Manage funds": deposit and withdraw through Deriv payment agents, on the client's own Deriv account.
@@ -108,11 +115,7 @@ export function Cashier({ onClose, preview }: { onClose: () => void; preview: bo
             <div className="cx-allow">
               <h3>Allow deposits and withdrawals</h3>
               <p>For your security, signing in only allowed trading. To use the cashier, Deriv will ask you to allow deposits and withdrawals through payment agents for this site.</p>
-              <ol className="cx-steps">
-                <li><span>1</span>Continue to Deriv and approve.</li>
-                <li><span>2</span>You come straight back here.</li>
-                <li><span>3</span>Access lasts 15 minutes, then ends by itself.</li>
-              </ol>
+              <FloatingCards cards={ALLOW_STEPS} label="Cashier steps" />
               <p className="hint">Stop any running bots first. Every withdrawal also needs a code Deriv emails to you.</p>
               <button className="cx-primary" disabled={busy || preview} onClick={allow}>{busy ? 'Opening Deriv…' : 'Continue with Deriv'}</button>
               <a className="cx-secondary" href={DERIV_CASHIER} target="_blank" rel="noreferrer">Open Deriv's cashier instead ↗</a>
