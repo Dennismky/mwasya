@@ -4,17 +4,19 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { startLogin } from '../lib/derivAuth';
-import { useT } from '../lib/i18n';
+import { greeting } from '../lib/greeting';
 
 interface MySite { id: string; name: string; subdomain: string; url: string; status: string; accent: string; logoUrl: string | null; custom_domain: string | null; domain_status: string }
 interface Summary { people: number; sites: number }
+
+// EDIT HERE: how the dashboard addresses the platform owner.
+const OWNER_NAME = 'Mr Dennis';
 
 const usd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** `/app` on mwasya.site — the mentor's business overview. No trading and no balances here: that happens on their trading site. */
 export default function Dashboard() {
   const auth = useAuth();
-  const t = useT();
   const [site, setSite] = useState<MySite | null | undefined>(undefined);
   const [siteCount, setSiteCount] = useState(0);
   const [sites, setSites] = useState<MySite[]>([]);
@@ -23,10 +25,12 @@ export default function Dashboard() {
   const [xml, setXml] = useState<number | null>(null);
   const [network, setNetwork] = useState<Summary | null>(null);
   const [earned, setEarned] = useState<number | 'connect' | null>(null);
+  const [profileName, setProfileName] = useState('');
 
   useEffect(() => {
     if (!auth.operator) return;
     const get = (u: string) => fetch(u, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    void get('/api/settings/profile').then((j) => setProfileName(j?.profile?.display_name ?? ''));
     void get('/api/sites').then((j) => { const list = (j?.sites ?? []) as MySite[]; setSites(list); setSite(list.find((s) => s.status === 'live') ?? list[0] ?? null); setSiteCount(list.length); });
     void get('/api/bots').then((j) => setBots(j ? (j.bots as { status: string }[]).filter((b) => b.status === 'published').length : 0));
     void get('/api/xmlbots').then((j) => setXml(j ? (j.bots as { status: string }[]).filter((b) => b.status === 'published').length : 0));
@@ -42,12 +46,15 @@ export default function Dashboard() {
   ];
   const done = steps.filter((s) => s.done).length;
 
+  // The role comes from the server, so only the real owner is ever addressed as the owner.
+  const who = auth.me?.operator.role === 'owner' ? OWNER_NAME : profileName;
+
   return (
     <div className="stack" style={{ gap: 24 }}>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-end', gap: 12 }}>
+      <div className="card row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <div className="stack" style={{ gap: 6 }}>
-          <h1 style={{ fontSize: 28, fontWeight: 700 }}>{t('nav.overview')}</h1>
-          <p className="muted">Build your trading site, give your clients bots, grow your network and earn markup on every trade.</p>
+          <h1 style={{ fontSize: 28, fontWeight: 700 }}>{greeting()}{who ? `, ${who}` : ''}</h1>
+          <p className="muted">Welcome back.</p>
         </div>
         {site && <a className="btn btn-primary" href={site.url} target="_blank" rel="noreferrer"><Icon.Globe /> Open {site.subdomain}.mwasya.site</a>}
       </div>
