@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../../shared/templates';
 import DomainStep from './DomainStep';
+import FloatingCards from '../../components/FloatingCards';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
 
 interface Site {
@@ -222,20 +223,17 @@ export default function SiteWizard() {
               <section className="wiz-q">
                 <h1>Connect your Deriv app</h1>
                 <p>Your clients log in through <b>your</b> Deriv app, so Deriv pays the markup straight to you.</p>
-                <ol className="wiz-howto">
-                  <li>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and register an app with the <b>trade</b> scope.</li>
-                  <li>Add these redirect URIs:
-                    <code className="mono">{view.subdomainUrl}/callback</code>
-                    {view.custom_domain && <code className="mono">https://{view.custom_domain}/callback</code>}
-                  </li>
-                  <li>Set your markup there, then paste the App ID below.</li>
-                </ol>
-                <input className="wiz-big mono" style={{ fontSize: 22 }} placeholder="App ID" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" />
+                {/* EDIT HERE: the Deriv app steps, and each card's glow colour. */}
+                <FloatingCards wide label="Connect your Deriv app" paused={draft.derivAppId !== undefined || draft.markup !== undefined} show={errors.derivAppId ? 3 : null} cards={[
+                  { title: 'Register your app', colour: '#2563EB', body: <>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and register an app with the <b>trade</b> scope.</> },
+                  { title: 'Add these redirect URIs', colour: '#7C3AED', body: <><code className="mono fc3-code">{view.subdomainUrl}/callback</code>{view.custom_domain && <code className="mono fc3-code">https://{view.custom_domain}/callback</code>}</> },
+                  { title: 'Set your markup', colour: '#F59E0B', body: <label className="stack" style={{ gap: 6, marginTop: 6 }}>
+                    <span className="row" style={{ justifyContent: 'space-between' }}><span>Same as on Deriv</span><b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b></span>
+                    <input type="range" min={0} max={3} step={0.5} value={draft.markup ?? view.markup} onChange={(e) => setDraft({ ...draft, markup: Number(e.target.value) })} aria-label="Markup" />
+                  </label> },
+                  { title: 'Paste your App ID', colour: '#16A34A', body: <input className="input mono fc3-input" placeholder="App ID" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" /> },
+                ]} />
                 {errors.derivAppId && <p className="error">{errors.derivAppId}</p>}
-                <label className="stack" style={{ gap: 6, maxWidth: 360, margin: '0 auto', width: '100%' }}>
-                  <span className="row" style={{ justifyContent: 'space-between' }}><span>Markup (same as on Deriv)</span><b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b></span>
-                  <input type="range" min={0} max={3} step={0.5} value={draft.markup ?? view.markup} onChange={(e) => setDraft({ ...draft, markup: Number(e.target.value) })} />
-                </label>
               </section>
             )}
 

@@ -5,6 +5,7 @@ export interface FloatCard { title: ReactNode; body?: ReactNode; colour: string 
 // EDIT HERE: how fast the cards change by themselves, and how far a swipe must travel to count.
 const AUTOPLAY_MS = 4200;
 const SWIPE_PX = 36;
+const CONTROLS = 'input, select, textarea, button, a';
 
 /** Shortest signed distance around the ring, so the last card sits next to the first. */
 const ring = (d: number, n: number) => ((((d + n / 2) % n) + n) % n) - n / 2;
@@ -16,7 +17,7 @@ interface Drag { id: number; x: number; dx: number; moved: boolean; card: number
  * and only transform, opacity and filter change, which the graphics card handles on its own.
  * Hover or keyboard focus pauses autoplay. A touch stops it, because phones have no hover to resume from.
  */
-export default function FloatingCards({ cards, label, paused = false }: { cards: FloatCard[]; label: string; paused?: boolean }) {
+export default function FloatingCards({ cards, label, paused = false, wide = false, show = null }: { cards: FloatCard[]; label: string; paused?: boolean; wide?: boolean; show?: number | null }) {
   const n = cards.length;
   const [index, setIndex] = useState(0);
   const active = n ? index % n : 0;
@@ -43,6 +44,8 @@ export default function FloatingCards({ cards, label, paused = false }: { cards:
 
   useLayoutEffect(() => { place(active); }, [active, place]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  // Bring a card forward from outside, e.g. the one holding a field with an error.
+  useEffect(() => { if (show !== null) setIndex(show); }, [show]);
 
   useEffect(() => {
     if (n < 2 || paused || hover || focused || touched || still) return;
@@ -55,6 +58,7 @@ export default function FloatingCards({ cards, label, paused = false }: { cards:
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || n < 2) return;
     if (e.pointerType === 'touch') setTouched(true);
+    if ((e.target as Element).closest(CONTROLS)) return; // Sliders, boxes and links keep their own behaviour.
     const hit = (e.target as Element).closest('[data-card]');
     drag.current = { id: e.pointerId, x: e.clientX, dx: 0, moved: false, card: hit ? Number(hit.getAttribute('data-card')) : null, width: nodes.current[0]?.getBoundingClientRect().width || 200 };
   };
@@ -90,6 +94,7 @@ export default function FloatingCards({ cards, label, paused = false }: { cards:
     }
   };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as Element).matches('input, select, textarea')) return; // Arrow keys belong to the box or slider.
     const to = e.key === 'ArrowRight' ? active + 1 : e.key === 'ArrowLeft' ? active - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : null;
     if (to === null) return;
     e.preventDefault();
@@ -98,11 +103,15 @@ export default function FloatingCards({ cards, label, paused = false }: { cards:
 
   if (!n) return null;
   return (
-    <div className="fc3" role="group" aria-roledescription="carousel" aria-label={label}
+    <div className={`fc3 ${wide ? 'fc3-wide' : ''}`} role="group" aria-roledescription="carousel" aria-label={label}
       onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHover(true); }}
       onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(false); }}>
       <div ref={stage} className="fc3-stage" tabIndex={0} aria-label={`${label}. Use the left and right arrow keys.`}
-        onFocus={(e) => setFocused(e.target.matches(':focus-visible'))} onBlur={() => setFocused(false)}
+        onFocus={(e) => {
+          setFocused(e.target.matches(':focus-visible'));
+          const c = e.target.closest('[data-card]');
+          if (c) { go(Number(c.getAttribute('data-card'))); e.currentTarget.scrollLeft = 0; } // Tabbing into a side card brings it forward.
+        }} onBlur={() => setFocused(false)}
         onKeyDown={key} onPointerDown={down} onPointerMove={move} onPointerUp={(e) => end(e, false)} onPointerCancel={(e) => end(e, true)}>
         {cards.map((c, i) => (
           <article key={i} ref={(el) => { nodes.current[i] = el; }} data-card={i} role="group" aria-roledescription="step" aria-label={`Step ${i + 1} of ${n}`}

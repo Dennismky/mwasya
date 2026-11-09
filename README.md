@@ -233,7 +233,7 @@ Clients log in with Deriv on `<brand>.mwasya.site` and trade on their own Deriv 
 
 ### Mentor tools (studio)
 - **Sites:** build and publish a branded client site. Once it is live and set up, **Your client link** appears with Copy / WhatsApp / Telegram share buttons (clients trading through it earn the mentor markup).
-- **Payment steps:** Manage funds and the monthly fee panel show their steps as floating 3D cards (`src/components/FloatingCards.tsx`, no extra packages). Autoplay pauses on hover or keyboard focus and stops after a touch or while a mentor types payment details. Motion settings are at `FLOATING 3D CARDS` in `src/styles.css`.
+- **Step-by-step cards:** the Connect your Deriv app step in site setup (including the markup slider and App ID box), Manage funds and the monthly fee panel show their steps as floating 3D cards (`src/components/FloatingCards.tsx`, no extra packages). Autoplay pauses on hover or keyboard focus and stops after a touch or while a mentor types payment details. Motion settings are at `FLOATING 3D CARDS` in `src/styles.css`.
 - **Settings → Website colours:** the site's main colour and the look clients see first (light / dark), with a live preview. Clients see changes within about 30 seconds.
 - **XML Bots:** upload Deriv Bot files, publish them, and choose per site which ones show under Free Bots. The owner can tick **Catalog** to offer a bot to every mentor.
 - **Announcements:** title, message and an optional WhatsApp group link, posted to a site's bell.

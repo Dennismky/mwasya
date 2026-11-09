@@ -394,8 +394,6 @@ textarea.input { resize: vertical; font-family: inherit; }
 .wiz-bots label { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; }
 .wiz-bots label:hover { background: var(--bg-alt); }
 .wiz-bots input { margin-top: 4px; accent-color: var(--primary); width: 18px; height: 18px; }
-.wiz-howto { text-align: left; color: var(--text); line-height: 1.9; padding: 16px 18px 16px 36px; margin: 0; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); }
-.wiz-howto code { display: block; width: fit-content; margin: 4px 0; padding: 4px 10px; border-radius: 6px; background: var(--primary-tint); color: var(--navy); font-size: 13px; }
 .wiz-review { list-style: none; margin: 0; padding: 0; text-align: left; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--bg); }
 .wiz-review li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border); }
 .wiz-review li:first-child { border-top: 0; }
@@ -506,9 +504,7 @@ table { max-width: 100%; }
   .wiz-next { padding: 12px 20px; }
   .wiz-addr { font-size: 15px; }
   .wiz-addr input { width: 100%; max-width: 260px; }
-  .wiz-howto { padding: 14px 14px 14px 30px; font-size: 14px; }
-  .wiz-howto code { overflow-wrap: anywhere; width: auto; }
-  .buy-steps { grid-template-columns: 1fr 1fr; }
+      .buy-steps { grid-template-columns: 1fr 1fr; }
   .domain-row { flex-wrap: wrap; }
 
   /* Trading site */
@@ -2717,3 +2713,19 @@ h1 { line-height: 1.12; }
   .fc3-num { width: 22px; height: 22px; font-size: 11px; }
   .fc3-dots { margin-top: -20px; }
 }
+/* Larger 3D cards that hold fields, used in the site setup steps. */
+/* EDIT HERE: width of the wide cards, and how far the side cards sit. */
+.fc3-wide { --fc3-x: 54%; }
+.fc3-wide .fc3-card { width: min(78%, 400px); min-height: 178px; padding: 18px 20px; gap: 8px; }
+.fc3-wide .fc3-title { font-size: 17px; }
+.fc3-wide .fc3-body { font-size: 14px; }
+.fc3-card { text-align: left; }
+.fc3-card:not(.on) > * { pointer-events: none; }
+.fc3-card a { color: var(--primary); }
+.fc3-card input { user-select: text; -webkit-user-select: text; }
+.fc3-card input[type="range"] { width: 100%; cursor: pointer; }
+.fc3-code { display: block; margin-top: 6px; padding: 6px 9px; border-radius: 8px; font-size: 12.5px; color: var(--text); background: var(--primary-tint); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.fc3-input { width: 100%; box-sizing: border-box; margin-top: 6px; font-size: 18px; text-align: center; }
+@media (max-height: 700px) { .fc3-wide .fc3-card { min-height: 140px; padding: 12px 16px; gap: 4px; } }
+/* A card holds still while it is being read or filled in. */
+.fc3-card:hover, .fc3-card:focus-within { animation-play-state: paused; }
