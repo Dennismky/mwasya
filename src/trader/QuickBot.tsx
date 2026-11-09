@@ -91,7 +91,7 @@ export default function QuickBot() {
         <select id="qb-market" className="input" value={statsMarket} onChange={(e) => setMarket(e.target.value)}>
           {BOT_MARKETS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
-        <span className="hint">Bots run on this market, the same one you analyse in D-Circles and Charts. Percentages: last {stats.n || STATS_TICKS} ticks, live.</span>
+        <span className="hint">Percentages: last {stats.n || STATS_TICKS} ticks, live.</span>
       </section>
       <CreateBot market={statsMarket} currency={currency} stats={stats} ready={ready} engine={engine} siteKey={site.subdomain} preview={preview} isReal={!!account && !account.isVirtual} autoStop={autoStop} setAutoStop={setAutoStop} />
 

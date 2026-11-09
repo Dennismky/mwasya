@@ -226,7 +226,7 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
         <h2 style={{ fontSize: 18, fontWeight: 600 }}>Invite links</h2>
         <button className="btn btn-primary" disabled={busy || !canInvite} onClick={create}>{busy ? 'Creating…' : '+ New link'}</button>
       </div>
-      <p className="hint">Anyone who logs in through your link gets their own site, placed under you. Links work for 90 days or 100 sign-ups.</p>
+      <p className="hint">Links work for 90 days or 100 sign-ups.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {live.length === 0 ? <p className="muted">No active links.</p> : (
         <ul className="stack" style={{ listStyle: 'none', margin: 0, padding: 0, gap: 8 }}>

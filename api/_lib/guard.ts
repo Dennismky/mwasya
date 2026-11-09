@@ -12,6 +12,8 @@ export async function rateLimit(key: string, max: number, windowSec: number): Pr
      returning count`,
     [key, windowSec],
   );
+  // About 1 call in 100 clears old rows, so a flood from many addresses can't grow this table forever. Longest window in use is one hour.
+  if (Math.random() < 0.01) await query(`delete from rate_limits where window_start < now() - interval '1 day'`).catch(() => undefined);
   return row.count <= max;
 }
 

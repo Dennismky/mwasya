@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import BuyDomain from './BuyDomain';
 
-interface DnsRecord { type: string; name: string; value: string; why: string }
+interface DnsRecord { type: string; name: string; value: string }
 interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; registeredUntil?: string | null }
 
 /** Connect the mentor's own domain (e.g. statefx.pro): we attach it on Vercel and show the DNS records to set. */
@@ -52,7 +52,6 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
                   onChange={(e) => setInput(e.target.value.trim().toLowerCase())} aria-label="Your domain" />
                 <button className="btn btn-primary" disabled={busy || input.length < 4} onClick={connect}>{busy ? 'Connecting…' : 'Connect'}</button>
               </div>
-              <span className="hint">Bought it elsewhere (Namecheap, Truehost, GoDaddy…)? We check with the registry that it is registered and paid up, then show the DNS records to add.</span>
             </>
           )}
         </>
@@ -69,16 +68,16 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
           </div>
           {info?.registeredUntil && <p className="hint" style={{ color: 'var(--success)', fontWeight: 600 }}>✓ Registered and paid until {new Date(info.registeredUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
           {info?.status === 'verified' ? (
-            <p className="hint">Your trading site is live at <a href={`https://${d}`} target="_blank" rel="noreferrer">https://{d}</a>. HTTPS is automatic.</p>
+            <p className="hint">Your trading site is live at <a href={`https://${d}`} target="_blank" rel="noreferrer">https://{d}</a>.</p>
           ) : (
             <>
-              <p className="hint">At your domain provider, open the DNS settings and add {info?.records && info.records.length > 1 ? 'these records' : 'this record'}. Changes can take from a few minutes up to a few hours.</p>
+              <p className="hint">Add {info?.records && info.records.length > 1 ? 'these DNS records' : 'this DNS record'}.</p>
               <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflowX: 'auto' }}>
                 <table className="table">
-                  <thead><tr><th>Type</th><th>Name / Host</th><th>Value / Points to</th><th /></tr></thead>
+                  <thead><tr><th>Type</th><th>Name / Host</th><th>Value / Points to</th></tr></thead>
                   <tbody>
                     {(info?.records ?? []).map((r) => (
-                      <tr key={r.type + r.name + r.value}><td className="mono">{r.type}</td><td className="mono">{r.name}</td><td className="mono" style={{ overflowWrap: 'anywhere' }}>{r.value}</td><td className="hint">{r.why}</td></tr>
+                      <tr key={r.type + r.name + r.value}><td className="mono">{r.type}</td><td className="mono">{r.name}</td><td className="mono" style={{ overflowWrap: 'anywhere' }}>{r.value}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -86,7 +85,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
             </>
           )}
           <div className="notice" style={{ padding: '12px 14px' }}>
-            <span>In your <b>Deriv app</b>, also add the redirect URI <code className="mono">https://{d}/callback</code> so your clients can log in on this domain.</span>
+            <span>Add <code className="mono">https://{d}/callback</code> to your <b>Deriv app</b>.</span>
           </div>
         </>
       )}

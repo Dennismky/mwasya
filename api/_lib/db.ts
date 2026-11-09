@@ -14,6 +14,9 @@ export function db(): pg.Pool {
       connectionString: url,
       max: 3,
       idleTimeoutMillis: 10_000,
+      // Fail fast under load instead of letting requests pile up waiting on the database.
+      connectionTimeoutMillis: 5_000,
+      query_timeout: 10_000,
       ssl: /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: true },
     });
   }

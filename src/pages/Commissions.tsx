@@ -60,7 +60,7 @@ export default function Commissions() {
           <h2 style={{ fontSize: 20, fontWeight: 700 }}>Connect your earnings</h2>
           <p className="muted">To show your markup, Deriv needs your permission to read your app statistics. This is read-only: it can't trade, withdraw or change anything.</p>
           <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => startLogin({ returnTo: '/commissions', withEarnings: true })}>Connect earnings with Deriv</button>
-          <p className="hint">Earnings come from the Deriv apps you own, including your trader site's app. They're paid by Deriv directly to your Deriv account.</p>
+          <p className="hint">Deriv pays your earnings directly to your Deriv account.</p>
         </section>
       ) : (
         <>

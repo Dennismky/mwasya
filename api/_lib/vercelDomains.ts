@@ -19,7 +19,7 @@ async function call(path: string, init: RequestInit = {}) {
   return { ok: r.ok, status: r.status, j };
 }
 
-export interface DnsRecord { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string; why: string }
+export interface DnsRecord { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string }
 export interface DomainState { verified: boolean; configured: boolean; records: DnsRecord[]; error?: string }
 
 /** Is the domain the apex (statefx.pro) or a subdomain (trade.brand.com)? Simple heuristic incl. two-part TLDs like co.ke. */
@@ -32,11 +32,11 @@ export function isApex(domain: string): boolean {
 function recordsFor(domain: string, verification: { type: string; domain: string; value: string }[] = []): DnsRecord[] {
   const apex = isApex(domain);
   const recs: DnsRecord[] = apex
-    ? [{ type: 'A', name: '@', value: '76.76.21.21', why: 'Points your domain to your trading site' },
-       { type: 'CNAME', name: 'www', value: 'cname.vercel-dns.com', why: 'Makes www work too' }]
-    : [{ type: 'CNAME', name: domain.split('.')[0], value: 'cname.vercel-dns.com', why: 'Points this address to your trading site' }];
+    ? [{ type: 'A', name: '@', value: '76.76.21.21' },
+       { type: 'CNAME', name: 'www', value: 'cname.vercel-dns.com' }]
+    : [{ type: 'CNAME', name: domain.split('.')[0], value: 'cname.vercel-dns.com' }];
   for (const v of verification) {
-    if (v.type === 'TXT') recs.push({ type: 'TXT', name: v.domain.replace(`.${domain}`, '').replace(domain, '@'), value: v.value, why: 'Proves you own the domain' });
+    if (v.type === 'TXT') recs.push({ type: 'TXT', name: v.domain.replace(`.${domain}`, '').replace(domain, '@'), value: v.value });
   }
   return recs;
 }
@@ -46,7 +46,9 @@ export async function addDomain(domain: string): Promise<DomainState> {
   const r = await call(`/v10/projects/${pid}/domains`, { method: 'POST', body: JSON.stringify({ name: domain }) });
   const err = r.j.error as { code?: string; message?: string } | undefined;
   if (!r.ok && err?.code !== 'domain_already_in_use_by_project' && err?.code !== 'domain_already_exists') {
-    return { verified: false, configured: false, records: recordsFor(domain), error: err?.message ?? `Vercel error ${r.status}` };
+    // The real reason stays in the server log; the mentor sees a plain message.
+    console.error('addDomain', domain, r.status, err?.code, err?.message);
+    return { verified: false, configured: false, records: recordsFor(domain), error: 'Could not connect this domain. Check it and try again.' };
   }
   if (isApex(domain)) {
     // www → apex redirect (best effort).

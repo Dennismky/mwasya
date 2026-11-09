@@ -252,7 +252,7 @@ function TutorialVideos() {
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div className="stack" style={{ gap: 2 }}>
           <h2 style={{ fontSize: 18, fontWeight: 600 }}>Tutorial videos</h2>
-          <span className="hint">Paste a YouTube link. It shows as a banner at the top of Tutorials on your client site, with the video's own cover and title.</span>
+          <span className="hint">Paste a YouTube link.</span>
         </div>
         {sites && sites.length > 1 && (
           <select className="input" style={{ width: 'auto' }} value={id} onChange={(e) => setId(e.target.value)} aria-label="Website">

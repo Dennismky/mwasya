@@ -143,14 +143,14 @@ export default function Forge() {
     <div className="stack" style={{ gap: 24 }}>
       <div className="stack" style={{ gap: 6 }}>
         <h1 style={{ fontSize: 28, fontWeight: 700 }}>Bot Forge</h1>
-        <p className="muted">Build a bot, check its safety limits, test it on demo, then publish it to your site.</p>
+        <p className="muted">Build, test on demo, and publish.</p>
       </div>
 
       {status === 'relogin' && (
         <div className="notice">
           <div className="stack" style={{ gap: 4 }}>
             <b>Log in again to save bots</b>
-            <span className="hint">We need to link your Deriv login to your workspace. You can still build and test-run bots.</span>
+            <span className="hint">Log in once more to save your bots.</span>
           </div>
           <button className="btn btn-primary" onClick={() => startLogin({ returnTo: '/forge' }).catch((e: Error) => setError(e.message))}>Log in again</button>
         </div>
@@ -159,7 +159,7 @@ export default function Forge() {
         <div className="notice">
           <div className="stack" style={{ gap: 4 }}>
             <b>Saving is unavailable right now</b>
-            <span className="hint">We couldn't load your saved bots (is the database set up?). You can still build and test-run bots.</span>
+            <span className="hint">We couldn't load your saved bots. Try again shortly.</span>
           </div>
         </div>
       )}
@@ -306,8 +306,8 @@ export default function Forge() {
 
                 <section className="card stack" style={{ gap: 10 }}>
                   <h2 style={{ fontSize: 18, fontWeight: 600 }}>Where it runs</h2>
-                  <p className="hint">Published bots appear under <b>Quick Bot</b> on your trading site. Your clients run them on their own Deriv accounts, and you earn your markup on every trade.</p>
-                  <p className="hint">To test a bot, open your trading site, log in there and run it on a <b>demo</b> account.</p>
+                  <p className="hint">Published bots appear under <b>Quick Bot</b> on your site.</p>
+                  <p className="hint">Test on a <b>demo</b> account on your site first.</p>
                   {error && <p className="error" role="alert">{error}</p>}
                 </section>
               </aside>

@@ -85,7 +85,6 @@ export default function XmlBots() {
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={!file || !name.trim() || busy} onClick={upload}>{busy ? 'Uploading…' : 'Upload'}</button>
-        <p className="hint">Files are checked before saving and are only ever offered as downloads, never run on our servers.</p>
       </section>
 
       <section className="card stack" style={{ gap: 12 }}>

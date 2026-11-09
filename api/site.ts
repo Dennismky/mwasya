@@ -15,7 +15,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const t = await resolveTenant(req);
     if (t.kind === 'platform') {
-      res.setHeader('Cache-Control', 'public, max-age=300');
+      // EDIT HERE: s-maxage is how long Vercel's edge answers for us, so a flood of visits never reaches the database.
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
       // DERIV_EARNINGS_SCOPE=1 once application_read is enabled on Mwasya's Deriv app → studio logins also read markup stats.
       return res.status(200).json({ kind: 'platform', appId: process.env.DERIV_APP_ID ?? process.env.VITE_DERIV_APP_ID ?? null, earningsScope: process.env.DERIV_EARNINGS_SCOPE === '1' });
     }
@@ -25,7 +26,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ kind: 'held' });
     }
     if (t.kind === 'unknown') {
-      res.setHeader('Cache-Control', 'public, max-age=30');
+      res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
       return res.status(200).json({ kind: 'unknown', host: t.host });
     }
     const bots = await query<{ id: string; name: string; spec: unknown; risk: string; updated_at: string }>(
@@ -51,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const videos = await query<{ id: string; title: string; youtube_id: string }>(
       `select id, title, youtube_id from site_videos where site_id = $1 order by created_at desc limit 50`, [t.site.id],
     ).catch(() => []);
-    res.setHeader('Cache-Control', 'public, max-age=30');
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
     return res.status(200).json({
       kind: 'site',
       site: {

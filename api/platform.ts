@@ -881,19 +881,19 @@ function readiness(s: SiteFull) {
     ? { id: 'deployed', state: 'ok', title: 'Site is deployed', detail: 'Visitors can open it.' }
     : { id: 'deployed', state: 'todo', title: 'Deploy the site', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is still a draft.', fix: { label: 'Deploy', step: 'review' } });
   items.push(s.deriv_app_id
-    ? { id: 'app', state: 'ok', title: 'Deriv app connected', detail: `App ID ${s.deriv_app_id}. Markup is paid to you.` }
+    ? { id: 'app', state: 'ok', title: 'Deriv app connected', detail: `App ID ${s.deriv_app_id}.` }
     : { id: 'app', state: 'todo', title: 'Connect your Deriv app', detail: 'Clients log in through your app.', fix: { label: 'Add App ID', step: 'deriv' } });
   items.push(s.sub_login_at
     ? { id: 'login_sub', state: 'ok', title: `Client login works on ${s.subdomain}.${ROOT_DOMAIN}`, detail: 'A client has logged in successfully.' }
-    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Then log in once on that address to confirm. Without it, Deriv shows a redirect error.', fix: { label: 'Copy', copy: `${sub}/callback` } });
+    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Then log in once to confirm.', fix: { label: 'Copy', copy: `${sub}/callback` } });
   if (s.custom_domain) {
     const dom = `https://${s.custom_domain}`;
     items.push(s.domain_status === 'verified'
-      ? { id: 'domain', state: 'ok', title: `${s.custom_domain} is connected`, detail: 'HTTPS is set up automatically.' }
+      ? { id: 'domain', state: 'ok', title: `${s.custom_domain} is connected`, detail: 'Live.' }
       : { id: 'domain', state: 'todo', title: `Finish connecting ${s.custom_domain}`, detail: s.domain_status === 'error' ? 'There is a problem with the domain.' : 'Waiting for DNS.', fix: { label: 'Check DNS', step: 'domain' } });
     items.push(s.domain_login_at
       ? { id: 'login_domain', state: 'ok', title: `Client login works on ${s.custom_domain}`, detail: 'A client has logged in successfully.' }
-      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Then log in once on your domain to confirm.', fix: { label: 'Copy', copy: `${dom}/callback` } });
+      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Then log in once to confirm.', fix: { label: 'Copy', copy: `${dom}/callback` } });
   }
   const left = items.filter((i) => i.state !== 'ok').length;
   return { items, left, done: left === 0, clientLogins: s.client_logins };
@@ -1112,7 +1112,7 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
       const appId = String(b.derivAppId ?? '').trim();
       if (!appId) set('deriv_app_id', null);
       else if (!/^[A-Za-z0-9_-]{2,64}$/.test(appId)) errors.derivAppId = 'Paste the App ID from your Deriv app';
-      else if (appId === process.env.DERIV_APP_ID) errors.derivAppId = 'Use your own Deriv app, not Mwasya\'s, so markup is paid to you';
+      else if (appId === process.env.DERIV_APP_ID) errors.derivAppId = 'Use your own Deriv App ID';
       else set('deriv_app_id', appId);
     }
     if (b.markup !== undefined) {

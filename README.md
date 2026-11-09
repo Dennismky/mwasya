@@ -282,6 +282,8 @@ Laptops (1001–1599 px wide) get a compact layout at the end of the same file (
 - **Audit log:** owner actions, invites and payments are recorded in `audit_log`.
 - **Headers:** strict CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, COOP; API responses are `no-store`.
 - **Login redirects:** only same-app paths are allowed after login (open-redirect guard). Production dependencies show 0 known vulnerabilities in `npm audit --omit=dev`.
+- **Request floods:** `/api/site` is answered from Vercel's edge for 30 seconds (5 minutes on the studio), so repeat visits never reach the database. Every endpoint also has a per-visitor limit, sensitive actions have a second limit in Postgres, and database calls time out instead of piling up.
+- **What screens say:** mentor and client screens give the instruction only. Keep how the platform works out of on-screen text and error messages; the detail goes in the server log.
 
 ---
 
