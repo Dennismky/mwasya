@@ -5,6 +5,7 @@ import { LANGUAGES, useLang, useT, type Lang } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import { Icon } from './ui';
 import DuesBell from './DuesBell';
+import ProfilePhoto from './ProfilePhoto';
 import { Loader } from './Loader';
 import { ToTop } from './motion';
 
@@ -83,9 +84,10 @@ function Shell() {
     <div className={`shell ${open ? 'shell-open' : ''}`}>
       <aside className="sidebar" aria-label="Main">
         <div className="sidebar-brand">
-          <IosIcon name={who.name} logo={who.logo} />
+          <ProfilePhoto fallback={who.logo} enabled={Boolean(auth.operator)} />
           <div className="stack" style={{ minWidth: 0 }}>
-            <b className="sidebar-name" title={who.name}>{who.name}</b>
+            {/* EDIT HERE: the name at the top left. The owner sees the platform name; mentors see their own. */}
+            <b className="sidebar-name" title={who.name}>{auth.me?.operator.role === 'owner' ? 'mwasya.site' : who.name}</b>
             <span className="sidebar-sub">{auth.me?.operator.role === 'owner' ? t('nav.owner') : t('nav.studio')}</span>
           </div>
         </div>
@@ -154,15 +156,3 @@ function Shell() {
 }
 
 /** iOS-style app icon: their site logo in a squircle, or their initials on a gradient picked from their name. */
-function IosIcon({ name, logo }: { name: string; logo: string | null }) {
-  const initials = name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'M';
-  // A stable hue per name, kept in Mwasya's cool range (blues → violets → teals).
-  let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  const hue = 190 + (h % 110);
-  return (
-    <span className={`ios-icon ${logo ? 'has-logo' : ''}`} style={{ '--h': hue } as React.CSSProperties} aria-hidden="true">
-      {logo ? <img src={logo} alt="" /> : <b>{initials}</b>}
-      <i className="ios-gloss" />
-    </span>
-  );
-}

@@ -606,6 +606,25 @@ async function support(req: VercelRequest, res: VercelResponse, rest: string) {
 /* ------------------------------------------------------------------ settings (profile + language) */
 
 async function settingsRoute(req: VercelRequest, res: VercelResponse, rest: string) {
+  // Profile picture (top left of the studio). '' means the person deleted it, so the plain white picture shows.
+  if (rest === 'avatar') {
+    const me = await requireOperator(req, res);
+    if (!me) return;
+    if (req.method === 'GET') {
+      const rows = await query<{ avatar: string | null }>(`select avatar from operators where id = $1`, [me.id]).catch(() => []);
+      return res.status(200).json({ avatar: rows[0]?.avatar ?? null });
+    }
+    if (req.method === 'PUT') {
+      if (!(await rateLimit(`avatar:${me.id}`, 30, 3600))) return res.status(429).json({ error: 'too_many_requests' });
+      const raw = (req.body ?? {}).avatar;
+      const avatar = raw === '' ? '' : checkLogo(raw);
+      if (avatar === null || avatar === 'invalid') return res.status(422).json({ error: 'invalid_image' });
+      await query(`update operators set avatar = $2 where id = $1`, [me.id, avatar]);
+      await audit(me.id, 'profile.avatar', me.id, { removed: avatar === '' });
+      return res.status(200).json({ avatar });
+    }
+    return res.status(405).json({ error: 'method_not_allowed' });
+  }
   if (rest !== 'profile') return res.status(404).json({ error: 'not_found' });
   const op = await requireOperator(req, res);
   if (!op) return;

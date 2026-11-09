@@ -344,3 +344,6 @@ create index if not exists site_videos_site_idx on site_videos(site_id, created_
 
 -- ---------- Mentor socials (WhatsApp, Telegram, TikTok links shown in the client site's menu) ----------
 alter table sites add column if not exists socials jsonb not null default '{}'::jsonb;
+
+-- ---------- Studio profile picture. null = never set, '' = deleted on purpose ----------
+alter table operators add column if not exists avatar text;

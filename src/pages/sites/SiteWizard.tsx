@@ -5,6 +5,7 @@ import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../
 import DomainStep from './DomainStep';
 import FloatingCards from '../../components/FloatingCards';
 import { SocialFields, useSocials } from '../../components/Socials';
+import { squareImage } from '../../lib/imageFile';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
 
 interface Site {
@@ -294,22 +295,8 @@ function LogoPicker({ value, name, accent, onChange, error }: { value: string | 
   const pick = (f: File | undefined) => {
     setMsg('');
     if (!f) return;
-    if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return setMsg('Use PNG, JPG or WebP (SVG is not allowed).');
-    // Resize to 256×256 in the browser so uploads stay small.
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = 256; c.height = 256;
-      const ctx = c.getContext('2d')!;
-      const s = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
-      const url = c.toDataURL('image/png');
-      URL.revokeObjectURL(img.src);
-      if (url.length > 190_000) return setMsg('That image is too detailed. Try a simpler logo.');
-      onChange(url);
-    };
-    img.onerror = () => setMsg('Could not read that image.');
-    img.src = URL.createObjectURL(f);
+    // Resized to 256×256 in the browser so uploads stay small.
+    squareImage(f, 256).then((url) => (url.length > 190_000 ? setMsg('That image is too detailed. Try a simpler logo.') : onChange(url))).catch((e: Error) => setMsg(e.message));
   };
   return (
     <div className="row" style={{ gap: 16, alignItems: 'center', justifyContent: 'center' }}>
