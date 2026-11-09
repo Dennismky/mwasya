@@ -68,7 +68,7 @@ export default function ProfilePhoto({ fallback, enabled }: { fallback: string |
           {shown && <button type="button" role="menuitem" className="pf-del" onClick={() => { setOpen(false); void save('', 'Picture deleted'); }}>Delete</button>}
         </div>
       )}
-      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden aria-label="Choose a picture" onChange={(e) => void pick(e.target.files?.[0])} />
+      <input ref={input} type="file" accept="image/*" hidden aria-label="Choose a picture" onChange={(e) => void pick(e.target.files?.[0])} />
     </div>
   );
 }

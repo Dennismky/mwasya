@@ -295,8 +295,8 @@ function LogoPicker({ value, name, accent, onChange, error }: { value: string | 
   const pick = (f: File | undefined) => {
     setMsg('');
     if (!f) return;
-    // Resized to 256×256 in the browser so uploads stay small.
-    squareImage(f, 256).then((url) => (url.length > 190_000 ? setMsg('That image is too detailed. Try a simpler logo.') : onChange(url))).catch((e: Error) => setMsg(e.message));
+    // Any picture is shrunk to 256×256 in the browser, so it always fits.
+    squareImage(f, 256).then(onChange).catch((e: Error) => setMsg(e.message));
   };
   return (
     <div className="row" style={{ gap: 16, alignItems: 'center', justifyContent: 'center' }}>
@@ -304,7 +304,7 @@ function LogoPicker({ value, name, accent, onChange, error }: { value: string | 
       <div className="stack" style={{ gap: 8 }}>
         <button className="btn btn-secondary" onClick={() => input.current?.click()}>Upload logo</button>
         {value && <button className="btn btn-ghost" onClick={() => onChange(null)}>Remove</button>}
-        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => pick(e.target.files?.[0])} />
+        <input ref={input} type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
       </div>
       {(msg || error) && <p className="error" style={{ width: '100%', textAlign: 'center' }}>{msg || error}</p>}
     </div>
