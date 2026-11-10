@@ -100,8 +100,13 @@ export function RunPanel({ bot, currency, onCollapse, onRun, botName }: {
 ▶ Run
           </button>
         )}
-        <button className="bw-clear-ico" disabled={running || s.runs + bot.journal.length === 0} onClick={clear}
-          title={running ? 'Stop the bot to clear' : 'Clear transactions, journal and totals'} aria-label="Clear transactions and results">
+        {/* On the Journal tab the trash clears the journal only, at once, even while a bot runs.
+            On Summary / Transactions it clears everything (once the bot has stopped). */}
+        <button className="bw-clear-ico"
+          disabled={tab === 'journal' ? bot.journal.length === 0 : running || s.runs + bot.journal.length === 0}
+          onClick={tab === 'journal' ? bot.clearJournal : clear}
+          title={tab === 'journal' ? 'Clear the journal' : running ? 'Stop the bot to clear' : 'Clear transactions, journal and totals'}
+          aria-label={tab === 'journal' ? 'Clear the journal' : 'Clear transactions and results'}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
           </svg>
