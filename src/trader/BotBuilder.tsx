@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from '../components/motion';
 import { PREVIEW_ACCOUNT_ID, useAuth } from '../lib/auth';
-import { configToXml } from './blocks';
+import { MENU, configToXml } from './blocks';
 import type { EditorApi } from './BlockEditor';
 import { DEFAULT_CONFIG, type BotConfig } from './botEngine';
 import { useTrader } from './TraderApp';
@@ -143,6 +143,14 @@ export default function BotBuilder() {
       <section className="bw-main">
         <div className="bw-toolbar" role="toolbar" aria-label="Bot tools">
           <button className="bw-quick" onClick={() => setQuick(true)} disabled={running}>⚡ Quick strategy</button>
+          {/* EDIT HERE: the block menu, as a dropdown (Trade parameters, Purchase conditions, Restart trading…). */}
+          {!meta.fixed && (
+            <select className="bw-blocks" aria-label="Add blocks" disabled={running} value=""
+              onChange={(e) => { const i = Number(e.target.value); e.target.value = ''; if (Number.isInteger(i)) editor.current?.openMenu(i); }}>
+              <option value="" disabled>＋ Blocks</option>
+              {MENU.map((m, i) => <option key={m.id} value={i}>{m.name}</option>)}
+            </select>
+          )}
           <span className="bw-sep" />
           <button className="bw-tool" title="New bot" disabled={running} onClick={resetBot}>⟲</button>
           <button className="bw-tool" title="Import XML" disabled={running || busy} onClick={() => fileInput.current?.click()}>📂</button>

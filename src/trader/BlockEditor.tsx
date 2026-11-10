@@ -126,6 +126,8 @@ export interface EditorApi {
   setMarket: (symbol: string) => void;
   /** Readable size, scrolled to the top-left. */
   home: () => void;
+  /** Open one block menu category (index in MENU) as the slide-out list, or close it with -1. */
+  openMenu: (index: number) => void;
 }
 
 /**
@@ -202,11 +204,9 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
       const dom = Blockly.utils.xml.textToDom(xml);
       defineShapes(learnShapes(dom.ownerDocument));
       const dark = !!el.closest('.tp-dark');
-      // Phones: the block menu is a strip along the top (not a column), so the bot gets the full width.
-      // EDIT HERE: below this width (px) the block menu turns horizontal.
-      const phone = window.innerWidth < 700;
+      // The block menu itself is hidden (see .be .blocklyToolbox in styles.css): Bot Builder's "Blocks" dropdown opens
+      // each category instead, so the bot gets the whole workspace.
       workspace = Blockly.inject(el, {
-        horizontalLayout: phone, toolboxPosition: 'start',
         // Blockly's own pictures (trash can, cursors) served from this site; its default host is blocked by our security policy.
         media: '/blockly-media/',
         trashcan: !fixed, sounds: false, renderer: 'zelos', move: { scrollbars: true, drag: true, wheel: true },
@@ -241,6 +241,7 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
       });
       Blockly.Xml.domToWorkspace(dom, workspace);
       untangle(workspace);
+      Blockly.svgResize(workspace); // the menu column is hidden: give its width to the bot
       if (fixed) {
         for (const b of workspace.getAllBlocks(false)) { b.setMovable(false); b.setDeletable(false); b.contextMenu = false; }
         workspace.configureContextMenu = (items) => { items.length = 0; };
@@ -251,6 +252,13 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
         ws: w,
         tidy: () => { if (!untangle(w)) w.cleanUp(); },
         home: () => showStart(w),
+        openMenu: (index) => {
+          const tb = w.getToolbox();
+          if (!tb) return;
+          if (index < 0) { tb.clearSelection(); return; }
+          tb.clearSelection();
+          tb.selectItemByPosition(index);
+        },
         xml: () => Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(w)),
         showBlocks: (types) => w.getToolbox()?.getFlyout()?.show({ kind: 'flyoutToolbox', contents: types.map((type) => ({ kind: 'block', type })) }),
         setMarket: (symbol) => {
