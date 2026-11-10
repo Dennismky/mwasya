@@ -30,6 +30,7 @@ export default function Callback({ site }: { site?: SiteBrand }) {
     ran.current = true;
     completeLogin(window.location.search).then((r) => {
       if (r.ok) { void savePendingProfile(); if (r.notice) toast(r.notice, 'info'); navigate(r.returnTo, { replace: true }); }
+      else if (r.retry) void r.retry(); // quietly sign in again (keeps "Finishing sign-in…" on screen)
       else setError(r.error);
     });
   }, [navigate]);

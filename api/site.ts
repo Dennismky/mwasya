@@ -18,8 +18,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (t.kind === 'platform') {
       // EDIT HERE: s-maxage is how long Vercel's edge answers for us, so a flood of visits never reaches the database.
       res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
-      // DERIV_EARNINGS_SCOPE=1 once application_read is enabled on Mwasya's Deriv app → studio logins also read markup stats.
-      return res.status(200).json({ kind: 'platform', appId: process.env.DERIV_APP_ID ?? process.env.VITE_DERIV_APP_ID ?? null, earningsScope: process.env.DERIV_EARNINGS_SCOPE === '1' });
+      // Studio logins also read each mentor's markup (read-only application_read), so every mentor's commission syncs.
+      // On by default; DERIV_EARNINGS_SCOPE=0 turns it off. If Deriv ever refuses it, the login retries without it.
+      return res.status(200).json({ kind: 'platform', appId: process.env.DERIV_APP_ID ?? process.env.VITE_DERIV_APP_ID ?? null, earningsScope: process.env.DERIV_EARNINGS_SCOPE !== '0' });
     }
     // Suspended / unpaid owner: say nothing about why; the client site just keeps loading.
     if (t.kind === 'held') {

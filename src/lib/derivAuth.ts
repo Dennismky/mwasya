@@ -19,6 +19,8 @@ const KEY_VERIFIER = 'mw_oauth_verifier';
 const KEY_RETURN = 'mw_oauth_return';
 const KEY_PURPOSE = 'mw_oauth_purpose';
 const KEY_INTENT = 'mw_oauth_intent';
+const KEY_EARN = 'mw_oauth_earn';
+const KEY_NO_EARNINGS = 'mw_no_earnings';
 /** Invite code from mwasya.site/?invite=CODE — sent once with the login, then cleared. */
 export const KEY_INVITE = 'mw_invite';
 
@@ -52,7 +54,11 @@ export async function startLogin(opts: { signup?: boolean; returnTo?: string; wi
 
   // Studio logins also read the mentor's markup stats once the platform has enabled it (see DERIV_EARNINGS_SCOPE).
   const tenant = await loadTenant();
-  const studioEarnings = tenant.kind === 'platform' && tenant.earningsScope === true;
+  // Skipped for a week after Deriv refused it once (see completeLogin), so a refusal never blocks signing in.
+  const refused = Number(localStorage.getItem(KEY_NO_EARNINGS) ?? 0) > Date.now() - 7 * 864e5;
+  const studioEarnings = tenant.kind === 'platform' && tenant.earningsScope === true && !refused;
+  // 'auto': asked for by default (retried quietly if refused). A pressed "Connect earnings" button keeps its message.
+  if (studioEarnings && !opts.withEarnings && !opts.cashier) sessionStorage.setItem(KEY_EARN, 'auto'); else sessionStorage.removeItem(KEY_EARN);
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: await appId(),
@@ -69,7 +75,7 @@ export async function startLogin(opts: { signup?: boolean; returnTo?: string; wi
   window.location.assign(`${AUTHORIZE_URL}?${params.toString()}`);
 }
 
-export type CallbackResult = { ok: true; returnTo: string; notice?: string } | { ok: false; error: string };
+export type CallbackResult = { ok: true; returnTo: string; notice?: string } | { ok: false; error: string; retry?: () => Promise<void> };
 
 /** Run on /callback. Verifies state, strips the code from the URL, exchanges it server-side. */
 export async function completeLogin(search: string): Promise<CallbackResult> {
@@ -82,7 +88,15 @@ export async function completeLogin(search: string): Promise<CallbackResult> {
   sessionStorage.removeItem(KEY_PURPOSE);
   if (error === 'invalid_scope' && purpose === 'cashier') return { ok: false, error: 'Deposits and withdrawals are not enabled for this site yet. The site owner must allow the payment scope on their Deriv app.' };
   if (error === 'access_denied' && purpose === 'cashier') return { ok: true, returnTo: '/app' };
-  if (error === 'invalid_scope') return { ok: false, error: 'Earnings access is not enabled for this Deriv app yet. In the Deriv developer dashboard, allow the application_read scope, then try again.' };
+  // Deriv refused the read-only earnings permission on a normal sign-in: sign in again without it, straight away.
+  const askedEarnings = sessionStorage.getItem(KEY_EARN) === 'auto';
+  sessionStorage.removeItem(KEY_EARN);
+  if (error === 'invalid_scope' && askedEarnings && purpose !== 'cashier') {
+    localStorage.setItem(KEY_NO_EARNINGS, String(Date.now()));
+    const back = safeReturnPath(sessionStorage.getItem(KEY_RETURN));
+    return { ok: false, error: 'Signing you in…', retry: () => startLogin({ returnTo: back }) };
+  }
+  if (error === 'invalid_scope') return { ok: false, error: "Deriv didn't allow earnings access for this sign-in. You are still able to sign in; try connecting earnings again later." };
   if (error) return { ok: false, error: params.get('error_description') ?? error };
 
   const code = params.get('code');
