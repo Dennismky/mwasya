@@ -1459,9 +1459,11 @@ html, body { overflow-x: clip; }
   background: linear-gradient(135deg, #16B489, #0E8A69); box-shadow: 0 4px 12px -4px rgba(18, 160, 122, .6); white-space: nowrap; }
 .bw-go:hover { filter: brightness(1.07); }
 .bw-go-name { overflow: hidden; text-overflow: ellipsis; font-weight: 700; opacity: .92; }
-.bw-clear-ico { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 1px solid var(--tp-line, var(--border)); border-radius: 50%; background: none; font-size: 14px; cursor: pointer; }
-.bw-clear-ico:hover:not(:disabled) { background: color-mix(in srgb, var(--danger, #E5484D) 12%, transparent); border-color: var(--danger, #E5484D); }
-.bw-clear-ico:disabled { opacity: .4; cursor: default; }
+/* Clear: a red trash icon in a red-edged circle, always easy to see. EDIT HERE: size and colours. */
+.bw-clear-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 1.5px solid var(--danger, #E5484D); border-radius: 50%; cursor: pointer;
+  color: var(--danger, #E5484D); background: color-mix(in srgb, var(--danger, #E5484D) 10%, transparent); }
+.bw-clear-ico:hover:not(:disabled) { color: #fff; background: var(--danger, #E5484D); }
+.bw-clear-ico:disabled { opacity: .7; cursor: default; }
 .bw-clear { border: 1px solid color-mix(in srgb, var(--danger, #E5484D) 45%, transparent); border-radius: 99px; padding: 6px 16px; font: inherit; font-size: 13px; font-weight: 700;
   color: var(--danger, #E5484D); background: none; cursor: pointer; }
 .bw-clear:hover:not(:disabled) { color: #fff; background: var(--danger, #E5484D); border-color: transparent; }

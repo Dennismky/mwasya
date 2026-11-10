@@ -93,15 +93,19 @@ export function RunPanel({ bot, currency, onCollapse, onRun, botName }: {
       <div className="bw-stopline">
         {running ? (
           <button className="bw-stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
-            {bot.state === 'stopping' ? 'Stopping…' : '■ Stop bot'}
+            {bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}
           </button>
         ) : onRun && (
           <button className="bw-go" onClick={onRun} title={botName ? `Run ${botName}` : 'Set up a bot in Bot Builder'}>
-            <span>▶ Run</span>{botName ? <span className="bw-go-name">{botName}</span> : <span>bot</span>}
+▶ Run
           </button>
         )}
         <button className="bw-clear-ico" disabled={running || s.runs + bot.journal.length === 0} onClick={clear}
-          title={running ? 'Stop the bot to clear' : 'Clear transactions, journal and totals'} aria-label="Clear transactions and results">🗑</button>
+          title={running ? 'Stop the bot to clear' : 'Clear transactions, journal and totals'} aria-label="Clear transactions and results">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6" />
+          </svg>
+        </button>
       </div>
     </aside>
   );
