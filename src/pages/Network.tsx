@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../components/motion';
 import { useAuth } from '../lib/auth';
+import { TimelinePicker } from '../components/TimelinePicker';
+import { rangeLabel, type RangeId } from '../shared/timeline';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -9,8 +11,10 @@ interface Person {
   parent_site: string | null; parent_subdomain: string | null; accounts: string | null;
   bots_published: number; direct_children: number; clients: number;
   markup_30d: number | null; earnings_at: string | null; custom_domain: string | null;
+  /** Markup in the chosen timeline, summed from the daily record; days_have = days of that range on record. */
+  markup: number | null; days_have: number | null;
 }
-interface Summary { people: number; sites: number; suspended: number; paying: number; markup_30d: number }
+interface Summary { people: number; sites: number; suspended: number; paying: number; markup_30d: number; markup: number }
 const usd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const ago = (s: string) => { const h = Math.round((Date.now() - new Date(s).getTime()) / 36e5); return h < 1 ? 'just now' : h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
 interface Invite { code: string; max_uses: number; uses: number; revoked: boolean; expires_at: string; created_at: string }
@@ -22,6 +26,7 @@ interface Detail {
   payments: { id: string; amount: number; status: string; mpesa_receipt: string | null; phone: string; created_at: string }[];
   history: { action: string; meta: Record<string, unknown>; created_at: string }[];
   earnings: { markup_30d: number; volume_30d: number; contracts_30d: number; clients_30d: number; fetched_at: string } | null;
+  daily?: { day: string; markup: number; contracts: number; fetched_at: string }[];
 }
 
 const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -37,7 +42,9 @@ export default function Network() {
   const [scope, setScope] = useState<'all' | 'direct'>('all');
   const [status, setStatus] = useState<'' | 'active' | 'suspended'>('');
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<{ people: Person[]; total: number; pageSize: number; summary: Summary } | null>(null);
+  const [data, setData] = useState<{ people: Person[]; total: number; pageSize: number; summary: Summary; range?: { id: RangeId; from: string; to: string; days: number } } | null>(null);
+  // EDIT HERE: the markup timeline shown first.
+  const [range, setRange] = useState<RangeId>('today');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -53,7 +60,7 @@ export default function Network() {
     const id = ++reqId.current;
     setLoading(true); setError('');
     try {
-      const p = new URLSearchParams({ page: String(page), scope });
+      const p = new URLSearchParams({ page: String(page), scope, range });
       if (query) p.set('q', query);
       if (status) p.set('status', status);
       const r = await fetch(`/api/network?${p}`, { credentials: 'same-origin' });
@@ -66,7 +73,7 @@ export default function Network() {
     } finally {
       if (id === reqId.current) setLoading(false);
     }
-  }, [page, scope, query, status, auth]);
+  }, [page, scope, query, status, range, auth]);
 
   useEffect(() => { if (auth.operator) void load(); }, [load, auth.operator]);
 
@@ -101,7 +108,7 @@ Their client site will only show a loading screen and they can't make changes un
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
         <Stat label="PEOPLE" value={data?.summary.people} />
         <Stat label="SITES" value={data?.summary.sites} />
-        <Stat label="NETWORK MARKUP · 30 DAYS" text={data ? usd(data.summary.markup_30d ?? 0) : undefined} />
+        <Stat label={`NETWORK MARKUP · ${rangeLabel(range).toUpperCase()}`} text={data ? usd(data.summary.markup ?? 0) : undefined} />
         {(billing?.priceKes ?? 0) > 0 && <Stat label="PAID ACCESS" value={data?.summary.paying} />}
         <Stat label="SUSPENDED" value={data?.summary.suspended} />
       </div>
@@ -119,6 +126,7 @@ Their client site will only show a loading screen and they can't make changes un
             <option value="all">Everyone under me</option>
             <option value="direct">Only my direct invites</option>
           </select>
+          <TimelinePicker value={range} onChange={(v) => { if (v !== 'custom') { setRange(v); setPage(1); } }} />
           <select className="input" style={{ width: 'auto' }} value={status} onChange={(e) => { setStatus(e.target.value as ''); setPage(1); }} aria-label="Status">
             <option value="">Any status</option>
             <option value="active">Active</option>
@@ -131,7 +139,7 @@ Their client site will only show a loading screen and they can't make changes un
         <div style={{ overflowX: 'auto', opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
           <table className="table">
             <thead>
-              <tr><th>Site</th><th>Deriv accounts</th><th>Invited by</th><th>Markup · 30d</th><th>Clients</th><th>Under them</th><th>Bots</th>{(billing?.priceKes ?? 0) > 0 && <th>Access until</th>}<th>Joined</th><th>Status</th></tr>
+              <tr><th>Site</th><th>Deriv accounts</th><th>Invited by</th><th>Markup · {rangeLabel(range)}</th><th>Clients</th><th>Under them</th><th>Bots</th>{(billing?.priceKes ?? 0) > 0 && <th>Access until</th>}<th>Joined</th><th>Status</th></tr>
             </thead>
             <tbody>
               {data?.people.map((p) => (
@@ -142,7 +150,11 @@ Their client site will only show a loading screen and they can't make changes un
                   </td>
                   <td className="mono hint">{p.accounts ?? '—'}</td>
                   <td className="hint">{p.depth === 1 ? (isOwner ? 'You' : 'You') : (p.parent_site ?? '—')}</td>
-                  <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : "Not connected yet"}>{p.markup_30d === null ? <span className="hint">—</span> : <b style={{ color: "var(--success)" }}>{usd(p.markup_30d)}</b>}{p.earnings_at && <div className="hint" style={{ fontSize: 11 }}>{ago(p.earnings_at)}</div>}</td>
+                  <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : 'Not connected yet'}>
+                    {p.markup === null ? <span className="hint">{p.markup_30d === null ? '—' : 'Not synced'}</span> : <b style={{ color: 'var(--success)' }}>{usd(p.markup)}</b>}
+                    {p.markup !== null && data?.range && (p.days_have ?? 0) < data.range.days && <div className="hint" style={{ fontSize: 11 }} title="Days fill in each time this mentor opens mwasya">{p.days_have} of {data.range.days} days</div>}
+                    {p.earnings_at && <div className="hint" style={{ fontSize: 11 }}>synced {ago(p.earnings_at)}</div>}
+                  </td>
                   <td className="mono"><b>{p.clients}</b></td>
                   <td className="mono">{p.direct_children}</td>
                   <td className="mono">{p.bots_published}</td>
@@ -317,6 +329,7 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
       {!d ? <p className="muted"><span className="spinner" />Loading…</p> : (
         <>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
+            <Fact k="Markup today" v={d.daily?.length ? usd(d.daily.find((x) => x.day === new Date().toISOString().slice(0, 10))?.markup ?? 0) : 'Not synced yet'} />
             <Fact k="Markup · 30 days" v={d.earnings ? `${usd(Number(d.earnings.markup_30d))} · ${d.earnings.contracts_30d} trades · ${d.earnings.clients_30d} clients` : "Not connected yet"} />
             {d.earnings && <Fact k="Earnings updated" v={ago(d.earnings.fetched_at)} />}
             <Fact k="Status" v={p!.status} />
@@ -329,6 +342,24 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
             {p!.deriv_app_id && <Fact k="Deriv app ID" v={p!.deriv_app_id} />}
             {p!.markup !== null && <Fact k="Markup" v={`${p!.markup}%`} />}
           </div>
+          {!!d.daily?.length && (
+            <div className="stack" style={{ gap: 6 }}>
+              <b>Markup by day (last 30 days)</b>
+              <div className="tl-days">
+                {d.daily.map((x) => {
+                  const best = Math.max(...d.daily!.map((y) => y.markup), 0);
+                  return (
+                    <div key={x.day} className="tl-day">
+                      <span>{new Date(`${x.day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                      <span className="tl-bar"><i style={{ width: `${best ? Math.max(2, (x.markup / best) * 100) : 0}%` }} /></span>
+                      <b className="mono">{usd(x.markup)}</b>
+                      <small className="mono hint">{x.contracts} trades</small>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <SitesClients sites={d.sites} />
           <div className="stack" style={{ gap: 6 }}>
             <b>Deriv accounts</b>

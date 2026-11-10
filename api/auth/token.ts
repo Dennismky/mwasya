@@ -5,7 +5,7 @@ import { query, upsertOperator, type DerivAccount } from '../_lib/db.js';
 import { getSession, noStore, sameOrigin, setPaySession, setSession } from '../_lib/session.js';
 import { resolveTenant } from '../_lib/tenant.js';
 import { clientIp, rateLimit } from '../_lib/guard.js';
-import { snapshotEarnings, snapshotMonths } from '../_lib/earnings.js';
+import { snapshotDays, snapshotEarnings, snapshotMonths } from '../_lib/earnings.js';
 import { burst } from '../_lib/burst.js';
 
 /** Map the Deriv login to a Mwasya operator. Login still succeeds if this fails (Bot Forge will ask to re-login). */
@@ -95,7 +95,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     // Refresh this mentor's commission snapshot (works when the login included read-only application_read). Never blocks login.
     if (operatorId) await Promise.race([
-      Promise.all([snapshotEarnings(operatorId, data.access_token), snapshotMonths(operatorId, data.access_token)]).catch(() => null),
+      Promise.all([snapshotEarnings(operatorId, data.access_token), snapshotMonths(operatorId, data.access_token), snapshotDays(operatorId, data.access_token, 6)]).catch(() => null),
       new Promise((r) => setTimeout(r, 3500)),
     ]);
     setSession(res, { accessToken: data.access_token, expiresAt, operatorId, siteId: tenant.kind === 'site' ? tenant.site.id : undefined });

@@ -5,7 +5,8 @@ import { audit, clientIp, getBilling, hasAccess, rateLimit, requireOperator, req
 import { mpesaConfigured, normalizePhone, stkPush, stkQuery, type StkOutcome } from './_lib/mpesa.js';
 import { getSession, noStore, sameOrigin } from './_lib/session.js';
 import { derivFetch } from './_lib/deriv.js';
-import { saveEarnings, snapshotMonths, type MarkupStats } from './_lib/earnings.js';
+import { ensureDailyTable, saveEarnings, snapshotDays, snapshotMonths, type MarkupStats } from './_lib/earnings.js';
+import { isRange, rangeDates } from '../src/shared/timeline.js';
 import { addDomain, buyDomain, checkDomain, domainPrice, domainsConfigured, registrarOrder, removeDomain, searchDomains, type RegistrantContact } from './_lib/vercelDomains.js';
 import { RESERVED_SUBDOMAINS, ROOT_DOMAIN } from './_lib/tenant.js';
 import { verifyRegistered } from './_lib/domainCheck.js';
@@ -164,6 +165,10 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     const page = Math.max(1, Math.min(1000, Math.floor(Number(req.query.page ?? 1)) || 1));
     const direct = req.query.scope === 'direct';
     const status = ['active', 'suspended'].includes(String(req.query.status)) ? String(req.query.status) : '';
+    // Markup column: any range (today, yesterday, this month…), summed from each mentor's daily record.
+    const rangeId = isRange(req.query.range) ? req.query.range : 'today';
+    const range = rangeDates(rangeId);
+    await ensureDailyTable().catch(() => undefined);
 
     // Owner sees everyone; operators see their own subtree. Depth-limited recursive walk, indexed on parent_id.
     const rows = await query(
@@ -179,13 +184,18 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
               (select count(*) from bots b where b.operator_id = o.id and b.status = 'published')::int as bots_published,
               (select count(*) from operators c where c.parent_id = o.id)::int as direct_children,
               (select count(*) from site_clients sc join sites ss on ss.id = sc.site_id where ss.operator_id = o.id)::int as clients,
-              e.markup_30d::float as markup_30d, e.fetched_at as earnings_at, s.custom_domain,
+              e.markup_30d::float as markup_30d, s.custom_domain,
+              dm.markup, dm.days_have, coalesce(dm.updated, e.fetched_at) as earnings_at,
               count(*) over ()::int as total
          from tree t
          join operators o on o.id = t.id
          left join operator_primary_site s on s.operator_id = o.id
          left join operator_primary_site ps on ps.operator_id = o.parent_id
          left join operator_earnings e on e.operator_id = o.id
+         left join lateral (
+           select sum(d.markup_usd)::float as markup, count(*)::int as days_have, max(d.fetched_at) as updated
+             from operator_daily_earnings d where d.operator_id = o.id and d.day between $7::date and $8::date
+         ) dm on true
         where t.depth > 0
           and ($2::boolean is false or t.depth = 1)
           and ($3 = '' or o.status = $3)
@@ -193,9 +203,9 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
                or exists (select 1 from operator_accounts a where a.operator_id = o.id and a.account_id ilike $4))
         order by o.created_at desc
         limit $5 offset $6`,
-      [op.id, direct, status, like, PAGE_SIZE, (page - 1) * PAGE_SIZE],
+      [op.id, direct, status, like, PAGE_SIZE, (page - 1) * PAGE_SIZE, range.from, range.to],
     );
-    const [summary] = await query<{ people: number; sites: number; suspended: number; paying: number; markup_30d: number }>(
+    const [summary] = await query<{ people: number; sites: number; suspended: number; paying: number; markup_30d: number; markup: number }>(
       `with recursive tree as (
          select id, 0 as depth from operators where id = $1
          union all
@@ -205,13 +215,16 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
               coalesce(sum(s.site_count) filter (where t.depth > 0), 0)::int as sites,
               count(*) filter (where t.depth > 0 and o.status = 'suspended')::int as suspended,
               count(*) filter (where t.depth > 0 and o.paid_until > now())::int as paying,
-              coalesce(sum(e.markup_30d) filter (where t.depth > 0), 0)::float as markup_30d
+              coalesce(sum(e.markup_30d) filter (where t.depth > 0), 0)::float as markup_30d,
+              coalesce((select sum(d.markup_usd) from operator_daily_earnings d
+                         where d.operator_id in (select id from tree where depth > 0) and d.day between $2::date and $3::date), 0)::float as markup
          from tree t join operators o on o.id = t.id left join operator_primary_site s on s.operator_id = o.id
          left join operator_earnings e on e.operator_id = o.id`,
-      [op.id],
+      [op.id, range.from, range.to],
     );
     const total = (rows[0] as { total?: number } | undefined)?.total ?? 0;
-    return res.status(200).json({ people: rows, page, pageSize: PAGE_SIZE, total, summary });
+    const rangeDays = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1;
+    return res.status(200).json({ people: rows, page, pageSize: PAGE_SIZE, total, summary, range: { id: rangeId, ...range, days: rangeDays } });
   }
 
   const id = rest;
@@ -234,6 +247,9 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
         where o.id = $1`, [id, op.role === 'owner'],
     );
     const [earnings] = await query(`select markup_30d::float, volume_30d::float, contracts_30d, clients_30d, breakdown, fetched_at from operator_earnings where operator_id = $1`, [id]);
+    const daily = await query(
+      `select to_char(day, 'YYYY-MM-DD') as day, markup_usd::float as markup, contracts, fetched_at from operator_daily_earnings
+        where operator_id = $1 and day > current_date - 30 order by day desc`, [id]).catch(() => []);
     const accounts = await query(`select account_id, account_type, currency, seen_at from operator_accounts where operator_id = $1 order by account_type`, [id]);
     const bots = await query(`select id, name, risk, status, updated_at from bots where operator_id = $1 and status <> 'archived' order by updated_at desc limit 50`, [id]);
     // Every site this mentor runs, with its client numbers (unique clients, active this week, logins).
@@ -249,7 +265,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     const history = op.role === 'owner'
       ? await query(`select action, meta, created_at from audit_log where target_id = $1 order by created_at desc limit 20`, [id])
       : [];
-    return res.status(200).json({ person, accounts, bots, sites, payments, history, earnings: earnings ?? null });
+    return res.status(200).json({ person, accounts, bots, sites, payments, history, earnings: earnings ?? null, daily });
   }
 
   if (req.method === 'POST') {
@@ -422,22 +438,30 @@ async function commissions(req: VercelRequest, res: VercelResponse) {
   if (!op) return;
   const s = getSession(req);
   if (!s) return res.status(401).json({ error: 'not_logged_in' });
+  // ?range=today|yesterday|7d|month|lastmonth|30d|90d, or a custom ?from=&to= (UTC dates, both included).
   const re = /^\d{4}-\d{2}-\d{2}$/;
-  const to = re.test(String(req.query.to)) ? String(req.query.to) : ymd(new Date());
-  const from = re.test(String(req.query.from)) ? String(req.query.from) : ymd(new Date(Date.now() - 29 * 864e5));
-  if (from > to || (Date.parse(to) - Date.parse(from)) / 864e5 > 366) return res.status(422).json({ error: 'invalid_range' });
+  const named = isRange(req.query.range) ? rangeDates(req.query.range) : null;
+  const to = named?.to ?? (re.test(String(req.query.to)) ? String(req.query.to) : ymd(new Date()));
+  const from = named?.from ?? (re.test(String(req.query.from)) ? String(req.query.from) : ymd(new Date(Date.now() - 29 * 864e5)));
+  if (from > to || to > ymd(new Date()) || (Date.parse(to) - Date.parse(from)) / 864e5 > 366) return res.status(422).json({ error: 'invalid_range' });
   if (!(await rateLimit(`commissions:${op.id}`, 30, 60))) return res.status(429).json({ error: 'too_many_requests' });
 
   const r = await derivFetch(`/applications/v1/markup-statistics?date_from=${from}&date_to=${to}`, s.accessToken);
   if (r.status === 401 || r.status === 403) return res.status(200).json({ needsScope: true });
   if (!r.ok) return res.status(502).json({ error: 'deriv_error', status: r.status });
   const j = (await r.json()) as { data?: MarkupStats };
-  // The default 30-day view doubles as the snapshot the owner/uplines see in Network.
-  if (j.data && !req.query.from && !req.query.to) {
-    await saveEarnings(op.id, j.data).catch(() => undefined);
-    await snapshotMonths(op.id, s.accessToken).catch(() => undefined);
+  if (j.data) {
+    // The 30-day figure is still kept for fees; the daily record is what the owner and uplines see in Network.
+    if (req.query.range === '30d' || (!req.query.range && !req.query.from && !req.query.to)) {
+      await saveEarnings(op.id, j.data).catch(() => undefined);
+      await snapshotMonths(op.id, s.accessToken).catch(() => undefined);
+    }
+    await snapshotDays(op.id, s.accessToken);
   }
-  return res.status(200).json({ from, to, data: j.data ?? null });
+  const days = await query<{ day: string; markup: number; contracts: number }>(
+    `select to_char(day, 'YYYY-MM-DD') as day, markup_usd::float as markup, contracts from operator_daily_earnings
+      where operator_id = $1 and day between $2::date and $3::date order by day desc`, [op.id, from, to]).catch(() => []);
+  return res.status(200).json({ from, to, data: j.data ?? null, days, at: new Date().toISOString() });
 }
 
 /* ------------------------------------------------------------------ XML bots (Deriv Bot strategies) */

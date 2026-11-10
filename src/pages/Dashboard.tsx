@@ -35,7 +35,8 @@ export default function Dashboard() {
     void get('/api/bots').then((j) => setBots(j ? (j.bots as { status: string }[]).filter((b) => b.status === 'published').length : 0));
     void get('/api/xmlbots').then((j) => setXml(j ? (j.bots as { status: string }[]).filter((b) => b.status === 'published').length : 0));
     void get('/api/network').then((j) => setNetwork(j?.summary ?? null));
-    void get('/api/commissions').then((j) => setEarned(j?.needsScope ? 'connect' : j?.data ? Number(j.data.total_app_markup_usd ?? 0) : null));
+    // Today's markup, live from Deriv (this also records today in the daily history the owner sees).
+    void get('/api/commissions?range=today').then((j) => setEarned(j?.needsScope ? 'connect' : j?.data ? Number(j.data.total_app_markup_usd ?? 0) : null));
   }, [auth.operator]);
 
   const steps = [
@@ -71,7 +72,7 @@ export default function Dashboard() {
       )}
 
       <Reveal className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))' }}>
-        <Tile label="MARKUP · 30 DAYS" value={earned === 'connect' ? undefined : earned === null ? '—' : usd(earned)} action={earned === 'connect' ? <Link to="/commissions" className="hint">Connect earnings →</Link> : <Link to="/commissions" className="hint">View commissions →</Link>} strong />
+        <Tile label="MARKUP · TODAY" value={earned === 'connect' ? undefined : earned === null ? '—' : usd(earned)} action={earned === 'connect' ? <Link to="/commissions" className="hint">Connect earnings →</Link> : <Link to="/commissions" className="hint">View commissions →</Link>} strong />
         <Tile label="MENTORS UNDER YOU" value={network ? String(network.people) : '—'} action={<Link to="/network" className="hint">Open network →</Link>} />
         <Tile label="YOUR SITES" value={String(siteCount)} action={<Link to="/sites" className="hint">My websites →</Link>} />
         <Tile label="SITES IN YOUR NETWORK" value={network ? String(network.sites) : '—'} />

@@ -347,3 +347,17 @@ alter table sites add column if not exists socials jsonb not null default '{}'::
 
 -- ---------- Studio profile picture. null = never set, '' = deleted on purpose ----------
 alter table operators add column if not exists avatar text;
+
+-- ---------- Markup per day (UTC days, as Deriv counts them) ----------
+-- Filled from each mentor's own Deriv login (sign-in, dashboard, commissions). Lets the owner and uplines see any
+-- range (today, yesterday, this month…) instead of one 30-day figure. A day fetched before it ended is fetched again.
+create table if not exists operator_daily_earnings (
+  operator_id  uuid not null references operators(id) on delete cascade,
+  day          date not null,
+  markup_usd   numeric not null default 0,
+  volume_usd   numeric not null default 0,
+  contracts    integer not null default 0,
+  clients      integer not null default 0,
+  fetched_at   timestamptz not null default now(),
+  primary key (operator_id, day)
+);
