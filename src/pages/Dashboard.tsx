@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { startLogin } from '../lib/derivAuth';
-import { greeting } from '../lib/greeting';
+import { greet, useDerivName } from '../lib/greeting';
 
 interface MySite { id: string; name: string; subdomain: string; url: string; status: string; accent: string; logoUrl: string | null; custom_domain: string | null; domain_status: string }
 interface Summary { people: number; sites: number }
@@ -47,13 +47,14 @@ export default function Dashboard() {
   const done = steps.filter((s) => s.done).length;
 
   // The role comes from the server, so only the real owner is ever addressed as the owner.
-  const who = auth.me?.operator.role === 'owner' ? OWNER_NAME : profileName;
+  const derivName = useDerivName(auth.accounts[0]?.id);
+  const who = auth.me?.operator.role === 'owner' ? OWNER_NAME : profileName || derivName;
 
   return (
     <div className="stack" style={{ gap: 24 }}>
       <div className="card row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <div className="stack" style={{ gap: 6 }}>
-          <h1 style={{ fontSize: 28, fontWeight: 700 }}>{greeting()}{who ? `, ${who}` : ''}</h1>
+          <h1 style={{ fontSize: 28, fontWeight: 700 }}>{greet(who)}</h1>
           <p className="muted">Welcome back.</p>
         </div>
         {site && <a className="btn btn-primary" href={site.url} target="_blank" rel="noreferrer"><Icon.Globe /> Open {site.subdomain}.mwasya.site</a>}

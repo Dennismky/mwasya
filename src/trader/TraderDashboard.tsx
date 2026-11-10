@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { useTrader } from './TraderApp';
-import { greeting } from '../lib/greeting';
+import { greet, useDerivName } from '../lib/greeting';
 
 const TILES = [
   { to: '/quick-bot', label: 'Quick Bot', icon: <Icon.Chip />, text: 'Ready-made bots', f: 'bots' },
@@ -34,11 +34,12 @@ const FAQ = [
 export default function TraderDashboard() {
   const { site, bots, xmlBots, base } = useTrader();
   const auth = useAuth();
+  const name = useDerivName(auth.accounts[0]?.id);
   const has = (f: string) => !site.features?.length || site.features.includes(f);
   return (
     <div className="tp-dash">
       <section className="tp-hero">
-        <h1>{greeting()}{auth.account ? <>, <span className="mono">{auth.account.id}</span></> : ''}!</h1>
+        <h1>{greet(name)}</h1>
         <p>{site.tagline || 'Pick a ready-made bot, trade by hand, or study the market first. Everything runs on your own Deriv account.'}</p>
         <div className="tp-tiles">
           {TILES.filter((t) => has(t.f)).map((t) => (

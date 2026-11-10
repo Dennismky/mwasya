@@ -43,6 +43,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ ok: true });
     }
 
+    // The signed-in person's Deriv nickname, for the greeting (https://developers.deriv.com/llms/account-nickname.md).
+    if (req.query.who === '1') {
+      const n = await derivFetch('/account/v1/nickname', s.accessToken);
+      if (!n.ok) return res.status(200).json({ nickname: null });
+      const j = (await n.json().catch(() => ({}))) as { data?: { nickname?: unknown } };
+      const raw = typeof j.data?.nickname === 'string' ? j.data.nickname : '';
+      const nickname = raw.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 40);
+      return res.status(200).json({ nickname: nickname || null });
+    }
+
     const r = await derivFetch('/trading/v1/options/accounts', s.accessToken);
     if (r.status === 401) {
       clearSession(res); // Deriv issues no refresh tokens: user must log in again.
