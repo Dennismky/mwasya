@@ -1,4 +1,4 @@
-import { brandInk, onBrand } from '../lib/brandText';
+import { brandInk, brandNeon, onBrand } from '../lib/brandText';
 import { SocialLinks } from '../components/Socials';
 import type { Socials } from '../shared/socials';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode, useLayoutEffect } from 'react';
@@ -194,7 +194,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const live = Object.values(runner.runs).filter((r) => r.status !== 'stopped');
   const livePnl = live.reduce((s, r) => s + runPnL(r), 0);
   // Text stays visible whatever colour the mentor picks: see lib/brandText.ts.
-  const style = { '--primary': site.accent, '--primary-hover': site.accent, '--accent': site.accent, '--on-accent': onBrand(site.accent), '--accent-ink': brandInk(site.accent, dark) } as CSSProperties;
+  const style = { '--primary': site.accent, '--primary-hover': site.accent, '--accent': site.accent, '--on-accent': onBrand(site.accent), '--accent-ink': brandInk(site.accent, dark), '--accent-neon': brandNeon(site.accent) } as CSSProperties;
 
   return (
     <div className={`tp tpl-${site.template ?? 'bothub'} tp-l-${site.layout ?? 'classic'} ${dark ? 'tp-dark' : ''}`} style={style} data-theme={dark ? 'dark' : undefined}>

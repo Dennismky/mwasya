@@ -44,3 +44,22 @@ export function brandInk(accent: string, dark: boolean): string {
 export function brandPanel(accent: string): string {
   return onBrand(accent) === '#fff' ? accent : brandInk(accent, false);
 }
+
+/** A bright, saturated version of the brand colour for neon glows in dark mode. Greys and black glow near-white. */
+export function brandNeon(accent: string): string {
+  const c = toRgb(accent);
+  if (!c) return '#7CB7FF';
+  const [r, g, b] = c.map((v) => v / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  const sat = max === 0 ? 0 : d / max;
+  if (sat < 0.12) return '#E8EEF8';
+  let h = 0;
+  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + 360) % 360;
+  // EDIT HERE: neon brightness (lightness) and strength (saturation).
+  const S = 1, L = 0.62;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = S * Math.min(L, 1 - L);
+  const f = (n: number) => L - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return toHex([f(0) * 255, f(8) * 255, f(4) * 255]);
+}

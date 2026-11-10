@@ -2774,3 +2774,20 @@ h1 { line-height: 1.12; }
 .lg .lg-secure em, .lg .auth-link { color: var(--lg-ink); }
 /* Dark mode draws the selected Signals pills on the dark card, so their text stays white. */
 .tp-dark .sg2-kind.on, .tp-dark .sg2-digits button.on { color: #fff; }
+
+/* ---------- Dark mode: neon on the page you're on ----------
+   The active tab glows in a bright version of the site's colour, so it's clear where you are. */
+/* EDIT HERE: glow strength. */
+.tp-dark { --neon: var(--accent-neon, #7CB7FF); }
+.tp-dark .tp-tab.active, .tp-dark .tp-drawer-link.on, .tp-dark .tp-bottom .on {
+  color: #fff;
+  background: color-mix(in srgb, var(--neon) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--neon) 70%, transparent), 0 0 14px color-mix(in srgb, var(--neon) 45%, transparent), inset 0 0 12px color-mix(in srgb, var(--neon) 22%, transparent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--neon) 80%, transparent);
+}
+.tp-dark .tp-tab.active svg, .tp-dark .tp-drawer-link.on svg, .tp-dark .tp-bottom .on svg { color: var(--neon); filter: drop-shadow(0 0 5px var(--neon)); opacity: 1; }
+.tp-dark .tp-tab.active::after { background: var(--neon); box-shadow: 0 0 10px var(--neon); }
+.tp-dark .tp-bottom .on { border-radius: 12px; }
+/* Studio, dark mode: the selected menu item glows too. */
+[data-theme="dark"] .sidebar .side-link.active { color: #fff; background: rgba(77, 141, 255, .16); box-shadow: inset 0 0 0 1px rgba(77, 141, 255, .65), 0 0 14px rgba(77, 141, 255, .4); text-shadow: 0 0 10px rgba(77, 141, 255, .8); }
+[data-theme="dark"] .sidebar .side-link.active svg { color: #7CB7FF; filter: drop-shadow(0 0 5px #4D8DFF); opacity: 1; }
