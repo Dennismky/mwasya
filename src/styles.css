@@ -758,6 +758,11 @@ html, body { overflow-x: clip; }
 .bb-tx.won .bb-dot { background: #12A07A; } .bb-tx.lost .bb-dot { background: #E5484D; }
 .bb-tx.won b.mono { color: var(--success); } .bb-tx.lost b.mono { color: var(--danger); }
 .bb-tx.open .bb-dot { animation: pulse 1s ease-in-out infinite; background: var(--accent, var(--primary)); }
+/* Compact numbers in the Transactions list. EDIT HERE: sizes. */
+.bb-tx { padding: 7px 2px; gap: 8px; }
+.bb-tx b { font-size: 13px; }
+.bb-tx small, .bb-tx .hint { font-size: 11.5px; }
+.bb-tx b.mono { font-size: 13px; font-weight: 700; }
 .bb-journal li { display: flex; gap: 8px; padding: 6px 2px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .bb-journal small { color: var(--muted); flex: none; }
 .bb-j.win span { color: var(--success); } .bb-j.loss span { color: var(--danger); } .bb-j.error span { color: var(--danger); font-weight: 600; }
