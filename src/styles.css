@@ -1352,6 +1352,14 @@ html, body { overflow-x: clip; }
 @media (max-width: 1000px) {
   .mt2 { grid-template-columns: 1fr; min-height: 0; }
   .mt2-chart .tick-chart-box { padding: 70px 4px 46px; }
+  /* Phones and tablets: the buy buttons (Rise / Fall…) come straight under the chart, before duration and stake,
+     side by side, so the chart and the entry buttons are on screen together. EDIT HERE: the order. */
+  .mt2-panel > * { order: 3; }
+  .mt2-panel > .mt2-type { order: 1; }
+  .mt2-panel > .mt2-buys { order: 2; flex-direction: row; flex-wrap: wrap; }
+  .mt2-buys .mt2-buy { flex: 1 1 0; min-width: 0; padding: 12px 26px 12px 14px; }
+  .mt2-buys .mt2-buy-main { font-size: 16px; }
+  .mt2-buys > p { flex-basis: 100%; }
 }
 
 /* =================== Bot Builder workspace =================== */
@@ -1959,6 +1967,9 @@ html, body { overflow-x: clip; }
 .mt2-chart > .dc2 { position: absolute; inset: 0; height: auto; min-height: 0; border: 0; border-radius: inherit; }
 .mt2-chart .mt2-stats { z-index: 6; bottom: 62px; }
 @media (max-width: 1000px) { .mt2-chart { min-height: 460px; } }
+/* Phones: the chart takes part of the screen height, so the buy buttons under it are visible too (any phone size).
+   EDIT HERE: share of the screen height for the chart. */
+@media (max-width: 700px) { .mt2-chart { min-height: clamp(260px, 44dvh, 460px); } }
 
 /* =================== Studio sidebar: the person's own name + iOS-style icon =================== */
 .ios-icon { --h: 220; position: relative; flex: none; width: 44px; height: 44px; border-radius: 28%; overflow: hidden; display: grid; place-items: center;
