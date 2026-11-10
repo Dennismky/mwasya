@@ -2772,3 +2772,5 @@ h1 { line-height: 1.12; }
 /* Text placed ON the brand colour: white, or dark on pale colours. */
 .tp .btn-primary, .tp .btn-primary:hover:not(:disabled), .tp .tp-deposit, .tp .digits button.on, .tp .totop, .tp .dp-steps li > span, .tp .as-tick, .tp .sg-row:first-child .sg-rank, .tp .tu-num, .tp .tp-drawer-link.on, .tp .cx-primary, .tp .mt2-type-ic, .tp .bw-quick, .tp .qs-step header span, .tp .bb-step header span, .tp .fl-bell, .tp .an-new, .tp .dc2-mk-ic, .tp .dc2-tools > button i, .tp .sg2-kind.on, .tp .sg2-digits button.on, .tp .cm-side button em, .tp .dc2-placing, .tp .tk-live, .tp .brand-mark, .tp .sl-cta, .tp .sl-steps li::before { color: var(--on-accent); }
 .lg .lg-secure em, .lg .auth-link { color: var(--lg-ink); }
+/* Dark mode draws the selected Signals pills on the dark card, so their text stays white. */
+.tp-dark .sg2-kind.on, .tp-dark .sg2-digits button.on { color: #fff; }

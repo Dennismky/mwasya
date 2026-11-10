@@ -39,3 +39,8 @@ export function brandInk(accent: string, dark: boolean): string {
   }
   return toHex(DARK_TEXT);
 }
+
+/** Background for large areas that carry white text (the sign-in panel): pale colours are deepened until white reads well. */
+export function brandPanel(accent: string): string {
+  return onBrand(accent) === '#fff' ? accent : brandInk(accent, false);
+}

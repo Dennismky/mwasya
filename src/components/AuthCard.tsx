@@ -1,4 +1,4 @@
-import { brandInk, onBrand } from '../lib/brandText';
+import { brandInk, brandPanel } from '../lib/brandText';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from './ui';
 
@@ -75,7 +75,7 @@ export function AuthCard({ brand, checking, askName, initialView = 'login', noti
   const initials = brand.name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'M';
 
   return (
-    <div className="lg" style={{ '--lg-a': brand.accent ?? '#1F4FD1', '--lg-on': onBrand(brand.accent ?? '#1F4FD1'), '--lg-ink': brandInk(brand.accent ?? '#1F4FD1', false) } as CSSProperties}>
+    <div className="lg" style={{ '--lg-a': brandPanel(brand.accent ?? '#1F4FD1'), '--lg-ink': brandInk(brand.accent ?? '#1F4FD1', false) } as CSSProperties}>
       <div className="lg-bg" aria-hidden="true">
         {FLOAT.map((f, i) => (
           <span key={i} className={`lg-f ${f.k ? `lg-${f.k}` : 'lg-cur'}`}
