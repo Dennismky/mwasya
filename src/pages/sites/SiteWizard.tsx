@@ -230,7 +230,7 @@ export default function SiteWizard() {
                 <p>Your clients log in through <b>your</b> Deriv app, so Deriv pays the markup straight to you.</p>
                 {/* EDIT HERE: the Deriv app steps, and each card's glow colour. */}
                 <FloatingCards wide label="Connect your Deriv app" paused={draft.derivAppId !== undefined || draft.markup !== undefined} show={errors.derivAppId ? 3 : null} cards={[
-                  { title: 'Register your app', colour: '#2563EB', body: <>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and register an app with the <b>trade</b> scope.</> },
+                  { title: 'Register your app', colour: '#2563EB', body: <>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and register an app with the <b>trade</b> scope. Name it <b>{view.name || 'your site name'}</b> and add your logo: clients see these when they allow access.</> },
                   { title: 'Add these redirect URIs', colour: '#7C3AED', body: <><code className="mono fc3-code">{view.subdomainUrl}/callback</code>{view.custom_domain && <code className="mono fc3-code">https://{view.custom_domain}/callback</code>}</> },
                   { title: 'Set your markup', colour: '#F59E0B', body: <label className="stack" style={{ gap: 6, marginTop: 6 }}>
                     <span className="row" style={{ justifyContent: 'space-between' }}><span>Same as on Deriv</span><b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b></span>

@@ -4,8 +4,23 @@ import { completeLogin } from '../lib/derivAuth';
 import { Brand } from '../components/ui';
 import { KEY_PENDING_PROFILE } from './Login';
 import { toast } from '../components/motion';
+import { onBrand } from '../lib/brandText';
 
-export default function Callback() {
+type SiteBrand = { name: string; logoUrl?: string | null; accent: string };
+
+/** The mentor's logo and name on their own site (clients never see Mwasya branding there). */
+function SiteMark({ site }: { site: SiteBrand }) {
+  return (
+    <span className="brand" style={{ cursor: 'default' }}>
+      {site.logoUrl
+        ? <img className="brand-mark" src={site.logoUrl} alt="" style={{ objectFit: 'cover' }} />
+        : <span className="brand-mark" style={{ background: site.accent, color: onBrand(site.accent) }}>{site.name.charAt(0).toUpperCase()}</span>}
+      {site.name}
+    </span>
+  );
+}
+
+export default function Callback({ site }: { site?: SiteBrand }) {
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const ran = useRef(false);
@@ -21,12 +36,12 @@ export default function Callback() {
 
   return (
     <main className="container stack" style={{ minHeight: '100vh', alignItems: 'center', justifyContent: 'center', gap: 20, textAlign: 'center' }}>
-      <Brand />
+      {site ? <SiteMark site={site} /> : <Brand />}
       {error ? (
         <>
           <h1 style={{ fontSize: 24 }}>We couldn't sign you in</h1>
           <p className="muted" role="alert">{error}</p>
-          <Link className="btn btn-primary" to="/">Try again</Link>
+          <Link className="btn btn-primary" to="/" style={site ? { background: site.accent, color: onBrand(site.accent) } : undefined}>Try again</Link>
         </>
       ) : (
         <p className="muted" aria-live="polite">Finishing sign-in with Deriv…</p>

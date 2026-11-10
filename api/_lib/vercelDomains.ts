@@ -37,6 +37,24 @@ export function isApex(domain: string): boolean {
   return parts.length === (twoPartTld ? 3 : 2);
 }
 
+// EDIT HERE: how often we may ask Vercel for a certificate for the same domain (stays well inside Let's Encrypt limits).
+const CERT_RETRY_MS = 10 * 60_000;
+const certAsked = new Map<string, number>();
+
+/** Issue the https certificate for a domain (and its www) on Vercel. True if a certificate was issued. Never throws. */
+async function requestCert(domain: string): Promise<boolean> {
+  const last = certAsked.get(domain) ?? 0;
+  if (Date.now() - last < CERT_RETRY_MS) return false;
+  certAsked.set(domain, Date.now());
+  let issued = false;
+  for (const cn of isApex(domain) ? [domain, `www.${domain}`] : [domain]) {
+    const r = await call('/v8/certs', { method: 'POST', body: JSON.stringify({ cns: [cn] }) }).catch(() => null);
+    if (r?.ok) issued = issued || cn === domain;
+    else console.error('requestCert', cn, r?.status, (r?.j.error as { code?: string } | undefined)?.code);
+  }
+  return issued;
+}
+
 function recordsFor(domain: string, verification: { type: string; domain: string; value: string }[] = []): DnsRecord[] {
   const apex = isApex(domain);
   const recs: DnsRecord[] = apex
@@ -73,7 +91,9 @@ export async function checkDomain(domain: string): Promise<DomainState> {
   const verification = (d.j.verification as { type: string; domain: string; value: string }[] | undefined) ?? [];
   const cfg = await call(`/v6/domains/${encodeURIComponent(domain)}/config`);
   const configured = cfg.ok && cfg.j.misconfigured === false;
-  const secure = verified && configured ? await answersHttps(domain) : false;
+  let secure = verified && configured ? await answersHttps(domain) : false;
+  // DNS is right but no certificate yet: ask Vercel to issue one now instead of waiting on its own retry.
+  if (verified && configured && !secure && (await requestCert(domain))) secure = await answersHttps(domain);
   return { verified, configured, secure, records: recordsFor(domain, verified ? [] : verification) };
 }
 

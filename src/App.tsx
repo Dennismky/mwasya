@@ -38,7 +38,9 @@ export default function App() {
     return () => clearInterval(t);
   }, [tenant?.kind]);
 
-  if (!tenant || tenant.kind === 'held') return <Loader label="Loading" />;
+  // Only mwasya.site itself shows the Mwasya "M"; mentor sites load with a plain ring.
+  const onPlatform = /^(www\.)?mwasya\.site$/.test(window.location.hostname);
+  if (!tenant || tenant.kind === 'held') return <Loader label="Loading" mark={onPlatform ? undefined : ''} />;
 
   if (tenant.kind === 'unknown') {
     return (
@@ -46,7 +48,7 @@ export default function App() {
         <div className="login-card" style={{ textAlign: 'center' }}>
           <h1 style={{ fontSize: 24, fontWeight: 700 }}>No site here yet</h1>
           <p className="muted">There is no live trading site at this address.</p>
-          <a className="btn btn-primary" href="https://mwasya.site">Go to Mwasya</a>
+          {window.location.hostname.endsWith('mwasya.site') && <a className="btn btn-primary" href="https://mwasya.site">Go to Mwasya</a>}
         </div>
       </main>
     );
@@ -57,7 +59,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/" element={<SiteLanding site={tenant.site} />} />
-        <Route path="/callback" element={<Callback />} />
+        <Route path="/callback" element={<Callback site={tenant.site} />} />
         <Route path="/app/*" element={<TraderApp site={tenant.site} bots={tenant.bots} xmlBots={tenant.xmlBots ?? []} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
