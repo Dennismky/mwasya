@@ -8,7 +8,8 @@ interface Row { app_id?: string | number; app_name?: string; app_markup_usd?: nu
 interface Stats { total_app_markup_usd: number; total_volume_usd: number; total_payout_usd: number; total_contract_count: number; total_client_count: number; breakdown: Row[] }
 interface Day { day: string; markup: number; contracts: number }
 
-const usd = (n: number | undefined) => `$${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// Small markups keep their cents' fractions (e.g. $0.0042), so tiny days never show as $0.00.
+const usd = (n: number | undefined) => `$${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(n ?? 0) < 1 ? 4 : 2 })}`;
 const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 

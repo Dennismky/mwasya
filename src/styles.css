@@ -1425,6 +1425,23 @@ html, body { overflow-x: clip; }
 }
 @keyframes rp-scrim-in { from { opacity: 0; } }
 
+/* ---------- Bot Builder on phones: the block menu is ONE row you swipe sideways, so the bot keeps the space ---------- */
+@media (max-width: 699px) {
+  .be .blocklyToolbox .blocklyToolboxCategoryGroup { flex-wrap: nowrap !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .be .blocklyToolbox .blocklyToolboxCategoryGroup::-webkit-scrollbar { display: none; }
+  .be .blocklyToolbox .blocklyToolboxCategoryContainer { flex: none; }
+  .be .blocklyToolbox .blocklyToolboxCategory { padding: 2px 8px !important; margin: 3px 2px; border-left-width: 5px !important; white-space: nowrap; }
+  .be .blocklyToolbox .blocklyTreeLabel { font-size: 12px; }
+}
+
+/* ---------- Titles fit the screen ----------
+   Pages set their own title sizes (often inline); on tablets and phones every h1/h2 scales with the screen width.
+   EDIT HERE: smallest and largest title sizes on small screens. */
+@media (max-width: 900px) {
+  h1 { font-size: clamp(21px, 4.2vw + 6px, 30px) !important; line-height: 1.2 !important; overflow-wrap: anywhere; }
+}
+@media (max-width: 420px) { h1 { font-size: clamp(20px, 6vw, 24px) !important; } }
+
 /* ---------- Markup timeline: dropdown and day-by-day bars ---------- */
 .tl-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tl-sel { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; height: 42px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); font-weight: 600; }

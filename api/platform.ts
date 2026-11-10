@@ -8,7 +8,7 @@ import { derivFetch } from './_lib/deriv.js';
 import { ensureDailyTable, saveEarnings, snapshotDays, snapshotMonths, type MarkupStats } from './_lib/earnings.js';
 import { isRange, rangeDates } from '../src/shared/timeline.js';
 import { addDomain, buyDomain, checkDomain, domainPrice, domainsConfigured, registrarOrder, removeDomain, searchDomains, type RegistrantContact } from './_lib/vercelDomains.js';
-import { RESERVED_SUBDOMAINS, ROOT_DOMAIN } from './_lib/tenant.js';
+import { RESERVED_SUBDOMAINS, ROOT_DOMAIN, resolveTenant } from './_lib/tenant.js';
 import { verifyRegistered } from './_lib/domainCheck.js';
 import { burst } from './_lib/burst.js';
 import { youtubeId } from '../src/shared/youtube.js';
@@ -532,11 +532,16 @@ async function xmlDownload(req: VercelRequest, res: VercelResponse) {
   if (!isUuid(id)) return res.status(404).end();
   if (!(await rateLimit(`xml-dl:${clientIp(req)}`, 120, 600))) return res.status(429).end();
   const me = getSession(req)?.operatorId ?? null;
+  // A bot the mentor picked for their site (Free Bots list) loads there for clients too, even if it is still a draft.
+  const tenant = await resolveTenant(req).catch(() => null);
+  const siteId = tenant?.kind === 'site' ? tenant.site.id : null;
   const [bot] = await query<{ name: string; xml: string }>(
-    `update xml_bots b set downloads = downloads + case when b.status = 'published' then 1 else 0 end
+    `update xml_bots b set downloads = downloads + case when b.status = 'published' or $3::uuid is not null then 1 else 0 end
        from operators o
-      where b.id = $1 and o.id = b.operator_id and o.status = 'active' and (b.status = 'published' or b.catalog or b.operator_id = $2)
-      returning b.name, b.xml`, [id, me]);
+      where b.id = $1 and o.id = b.operator_id and o.status = 'active'
+        and (b.status = 'published' or b.catalog or b.operator_id = $2
+             or exists (select 1 from sites s where s.id = $3::uuid and s.operator_id = b.operator_id and s.free_bots ? b.id::text))
+      returning b.name, b.xml`, [id, me, siteId]);
   if (!bot) return res.status(404).end();
   const file = (bot.name.replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '_') || 'bot').slice(0, 60);
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');

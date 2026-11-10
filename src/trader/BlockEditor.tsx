@@ -169,7 +169,7 @@ const MIN_OPEN_SCALE = 0.72, MAX_OPEN_SCALE = 0.95;
 export function showStart(ws: Blockly.WorkspaceSvg) {
   ws.zoomToFit();
   const fit = fitScale(); // blocks follow the site's scale, so they don't look oversized next to everything else
-  ws.setScale(Math.min(MAX_OPEN_SCALE * fit, Math.max(ws.getScale(), (window.innerWidth < 700 ? 0.6 : MIN_OPEN_SCALE) * fit)));
+  ws.setScale(Math.min(MAX_OPEN_SCALE * fit, Math.max(ws.getScale(), (window.innerWidth < 700 ? 0.5 : MIN_OPEN_SCALE) * fit)));
   const c = ws.getMetricsManager().getContentMetrics();
   const v = ws.getMetricsManager().getViewMetrics();
   if (c.width <= v.width && c.height <= v.height) { ws.scrollCenter(); return; }
@@ -202,7 +202,11 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
       const dom = Blockly.utils.xml.textToDom(xml);
       defineShapes(learnShapes(dom.ownerDocument));
       const dark = !!el.closest('.tp-dark');
+      // Phones: the block menu is a strip along the top (not a column), so the bot gets the full width.
+      // EDIT HERE: below this width (px) the block menu turns horizontal.
+      const phone = window.innerWidth < 700;
       workspace = Blockly.inject(el, {
+        horizontalLayout: phone, toolboxPosition: 'start',
         // Blockly's own pictures (trash can, cursors) served from this site; its default host is blocked by our security policy.
         media: '/blockly-media/',
         trashcan: !fixed, sounds: false, renderer: 'zelos', move: { scrollbars: true, drag: true, wheel: true },

@@ -15,7 +15,7 @@ interface Person {
   markup: number | null; days_have: number | null;
 }
 interface Summary { people: number; sites: number; suspended: number; paying: number; markup_30d: number; markup: number }
-const usd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const usd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(n) < 1 ? 4 : 2 })}`;
 const ago = (s: string) => { const h = Math.round((Date.now() - new Date(s).getTime()) / 36e5); return h < 1 ? 'just now' : h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
 interface Invite { code: string; max_uses: number; uses: number; revoked: boolean; expires_at: string; created_at: string }
 interface Detail {

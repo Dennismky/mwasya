@@ -20,6 +20,7 @@ export default function MyWebsites() {
   const [menu, setMenu] = useState<string | null>(null);
   const [openReady, setOpenReady] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [toggling, setToggling] = useState<string | null>(null);
 
   const load = useCallback(() => {
     fetch('/api/sites', { credentials: 'same-origin' })
@@ -98,6 +99,18 @@ export default function MyWebsites() {
                       <span className="row" style={{ gap: 6, alignItems: 'center', fontSize: 13 }}><span className={`dot ${st.dot}`} />{st.label}</span>
                     </span>
                   </button>
+                  {/* EDIT HERE: the site's On / Off switch. Off: clients see nothing until it is switched back on. */}
+                  {s.status !== 'draft' && (
+                    <button role="switch" aria-checked={s.status === 'live'} className={`nw-switch ${s.status === 'live' ? 'on' : ''}`} disabled={toggling === s.id}
+                      title={s.status === 'live' ? 'Site is on: click to take it offline' : 'Site is off: click to put it back online'}
+                      aria-label={`${s.name} is ${s.status === 'live' ? 'on' : 'off'}`}
+                      onClick={async () => {
+                        if (s.status === 'live' && !confirm(`Take ${s.name} offline? Clients won't be able to open it until you switch it back on.`)) return;
+                        setToggling(s.id); await act(s, s.status === 'live' ? 'unpublish' : 'publish'); setToggling(null);
+                      }}>
+                      <span className="nw-knob" aria-hidden="true" /><b>{toggling === s.id ? '…' : s.status === 'live' ? 'On' : 'Off'}</b>
+                    </button>
+                  )}
                   <button className={`ready-badge ${s.ready.done ? 'ok' : ''}`} aria-expanded={openReady === s.id} onClick={() => setOpenReady(openReady === s.id ? null : s.id)}>
                     {s.ready.done ? '✓ Ready' : `${s.ready.left} to fix`}
                   </button>

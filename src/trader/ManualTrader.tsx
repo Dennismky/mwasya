@@ -113,7 +113,9 @@ export default function ManualTrader() {
         if (usesBarrier(kind)) req.barrier = barrier;
         s.subscribe(req, (m) => {
           if (!alive) return;
-          const err = m.error as { message?: string } | undefined;
+          const err = m.error as { message?: string; code?: string } | undefined;
+          // Dropped connection (e.g. while switching Demo ↔ Real): quietly ask for fresh prices again.
+          if (err?.code === 'Disconnected') { alive = false; setTimeout(() => setNonce((n) => n + 1), 1500); return; }
           if (err) return setQuotes((q) => ({ ...q, [side.type]: { id: '', ask: 0, payout: 0, error: err.message } }));
           const p = m.proposal as {
             id: string; ask_price: number; payout: number;

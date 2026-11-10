@@ -242,10 +242,22 @@ export function ChartView({ symbol: extSymbol, onSymbol, lines = [], defaultMode
       } catch { if (alive) setOlder(null); } finally { fetchingOlder = false; }
     };
 
-    ws.subscribe(req, (m) => {
+    // The connection can drop (Deriv closes idle sockets, a phone changes network, the account is switched):
+    // the chart reconnects by itself and carries on. EDIT HERE: wait before reconnecting (ms), doubling up to the max.
+    const RETRY_MS = 1500, RETRY_MAX_MS = 15_000;
+    let retryIn = RETRY_MS, retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => ws.subscribe(req, (m) => {
       if (!alive) return;
-      const err = m.error as { message?: string } | undefined;
+      const err = m.error as { message?: string; code?: string } | undefined;
+      if (err?.code === 'Disconnected') {
+        stop = undefined;
+        retryTimer = setTimeout(() => { if (alive) start(); }, retryIn);
+        retryIn = Math.min(retryIn * 2, RETRY_MAX_MS);
+        return;
+      }
       if (err) { setError(err.message ?? 'Could not load the chart.'); setLoading(false); return; }
+      retryIn = RETRY_MS;
+      setError('');
       if (m.candles) {
         bars = toBars(m);
         show(); setDecimals(); openTime.current = bars[bars.length - 1]?.time ?? 0;
@@ -271,7 +283,13 @@ export function ChartView({ symbol: extSymbol, onSymbol, lines = [], defaultMode
         main.update({ time: t(k.epoch), value: +k.quote }); report(+k.quote, prev);
         if (Date.now() - lastRedraw > 1000) { lastRedraw = Date.now(); redraw(); }
       }
-    }).then((u) => { stop = u; if (!alive) u(); }).catch((e: Error) => { setError(e.message); setLoading(false); });
+    }).then((u) => { stop = u; if (!alive) u(); }).catch(() => {
+      // Could not reach Deriv right now: try again shortly instead of leaving a dead chart.
+      if (!alive) return;
+      retryTimer = setTimeout(() => { if (alive) start(); }, retryIn);
+      retryIn = Math.min(retryIn * 2, RETRY_MAX_MS);
+    });
+    start();
 
     // Keep the price tag and drawings glued to the chart while zooming or scrolling.
     const onRange = () => {
@@ -307,7 +325,7 @@ export function ChartView({ symbol: extSymbol, onSymbol, lines = [], defaultMode
     chart.subscribeClick(onChartClick);
 
     return () => {
-      alive = false; stop?.(); ws.close();
+      alive = false; clearTimeout(retryTimer); stop?.(); ws.close();
       if (chartRef.current === chart) {
         try {
           chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRange); chart.unsubscribeCrosshairMove(onMove); chart.unsubscribeClick(onChartClick);
