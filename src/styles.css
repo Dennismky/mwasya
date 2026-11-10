@@ -1415,6 +1415,11 @@ html, body { overflow-x: clip; }
 .bw-reset:not(:disabled) { color: var(--danger, #E5484D); }
 .bw-reset:hover:not(:disabled) { color: #fff; background: var(--danger, #E5484D); }
 .bw-reset:disabled { opacity: .55; cursor: default; }
+/* While a bot runs: a small red Stop in the clear button's place. */
+.bw-stopline { display: flex; justify-content: center; padding: 8px; border-top: 1px solid var(--tp-line, var(--border)); }
+.bw-stop { border: 0; border-radius: 99px; padding: 6px 16px; font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: var(--danger, #E5484D); cursor: pointer; box-shadow: 0 4px 12px -4px rgba(229, 72, 77, .6); }
+.bw-stop:hover:not(:disabled) { filter: brightness(1.08); }
+.bw-stop:disabled { opacity: .6; cursor: default; }
 .bw-clearbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 8px; font-size: 12px; color: var(--muted); }
 .bw-clearbar button { border: 1px solid var(--tp-line, var(--border)); background: none; font: inherit; font-weight: 700; font-size: 12px; padding: 5px 10px; border-radius: 99px; color: var(--danger, #E5484D); cursor: pointer; }
 .bw-clearbar button:hover:not(:disabled) { background: var(--danger, #E5484D); border-color: transparent; color: #fff; }

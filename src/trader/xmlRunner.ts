@@ -1,5 +1,6 @@
 import type { DerivSocket } from '../lib/derivWs';
 import { decimalsOf, lastDigit } from './ticks';
+import { buyAndFollow, finalProfit, isFinal } from './fastBuy';
 
 /**
  * Runs a Deriv Bot (Blockly XML) file block by block, the way it was built:
@@ -54,6 +55,10 @@ export class XmlBot {
   private purchased: { id: number; price: number } | null = null;
   private tradeAgain = false;
   private sellRequested = false;
+  /** The contract bought by the last Purchase block, streaming on its own buy request (fastBuy.ts). */
+  private pending: { id: number; settled: Promise<Record<string, unknown> & { profit: number }> } | null = null;
+  /** Runs the "during purchase" blocks on each contract update while one is open. */
+  private onDuring: ((c: Record<string, unknown>) => void) | null = null;
   private steps = 0;
 
   constructor(xml: string, private h: RunnerHooks) {
@@ -128,8 +133,22 @@ export class XmlBot {
   }
 
   /** Watch the open contract; runs "during purchase" on each update. */
-  private follow(id: number) {
+  private follow(id: number): Promise<Record<string, unknown>> {
     const during = this.top('during_purchase') ?? this.all('during_purchase')[0];
+    // Fast path: the contract already streams back on the buy request itself (see fastBuy.ts).
+    const pending = this.pending;
+    if (pending && pending.id === id) {
+      this.sellRequested = false;
+      let busy = false;
+      this.onDuring = during ? () => {
+        if (busy) return;
+        busy = true;
+        this.execStatement(during, 'DURING_PURCHASE_STACK')
+          .catch((e) => { if (!(e instanceof Halt)) this.h.log('error', (e as Error).message); })
+          .finally(() => { busy = false; });
+      } : null;
+      return pending.settled.finally(() => { this.onDuring = null; this.pending = null; });
+    }
     return new Promise<Record<string, unknown>>((resolve, reject) => {
       let unsub: (() => void) | undefined;
       let done = false;
@@ -141,7 +160,7 @@ export class XmlBot {
         const c = m.proposal_open_contract as Record<string, unknown> | undefined;
         if (!c || done) return;
         this.openContract = c;
-        if (c.is_sold === 1) { done = true; unsub?.(); resolve(c); return; }
+        if (isFinal(c)) { done = true; unsub?.(); resolve({ ...c, profit: finalProfit(c) }); return; }
         if (during && !busy) {
           busy = true;
           this.execStatement(during, 'DURING_PURCHASE_STACK')
@@ -165,11 +184,15 @@ export class XmlBot {
       const off = fieldText(o, 'BARRIEROFFSETTYPE_LIST');
       req.barrier = off === '-' ? `-${Math.abs(num(b))}` : off === '+' ? `+${Math.abs(num(b))}` : String(b);
     }
-    const p = await this.h.socket.send<{ proposal: { id: string; ask_price: number; payout: number } }>(req);
-    const b = await this.h.socket.send<{ buy: { contract_id: number; buy_price: number } }>({ buy: p.proposal.id, price: p.proposal.ask_price });
-    this.purchased = { id: b.buy.contract_id, price: b.buy.buy_price };
-    this.h.onBuy({ id: b.buy.contract_id, type, stake: b.buy.buy_price, payout: p.proposal.payout });
-    this.h.log('info', `Bought ${type} #${b.buy.contract_id} for ${b.buy.buy_price.toFixed(2)} ${this.h.currency}.`);
+    // Speed: ONE request buys (contract details sent with the buy, no separate price request) and streams the
+    // contract back, so the entry lands on this tick. `price` = the stake, so it never pays more.
+    const { proposal: _p, ...parameters } = req; void _p;
+    const order = buyAndFollow(this.h.socket, { price: amount, parameters }, (c) => { this.openContract = c; this.onDuring?.(c); });
+    const b = await order.bought;
+    this.pending = { id: b.contract_id, settled: order.settled };
+    this.purchased = { id: b.contract_id, price: b.buy_price };
+    this.h.onBuy({ id: b.contract_id, type, stake: b.buy_price, payout: b.payout });
+    this.h.log('info', `Bought ${type} #${b.contract_id} for ${b.buy_price.toFixed(2)} ${this.h.currency}.`);
   }
 
   /* ---------------- statements ---------------- */

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { accountSocket, type DerivSocket } from '../lib/derivWs';
 import { decimalsOf, lastDigit, subscribeTicks, tickHistory } from './ticks';
 import { XmlBot } from './xmlRunner';
+import { buyAndFollow } from './fastBuy';
 
 /** A Bot Builder strategy. Everything a client sets in the builder steps. */
 export interface BotConfig {
@@ -45,6 +46,8 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
     if (!accountId || accountId === 'PREVIEW') return;
     const s = accountSocket(accountId);
     ws.current = s;
+    // Open the trading connection now, so pressing Run buys straight away (no connection wait on the first trade).
+    void s.connect().catch(() => undefined);
     return () => { stopFlag.current = true; s.close(); ws.current = null; };
   }, [accountId]);
 
@@ -57,17 +60,6 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
       if (stopFlag.current) { off(); return resolve(); }
       if (lastDigit(q, decimalsOf(seen.slice(-20))) === digit) { off(); resolve(); }
     });
-  });
-
-  const followContract = (s: DerivSocket, id: number) => new Promise<Record<string, unknown>>((resolve, reject) => {
-    let unsub: (() => void) | undefined;
-    let done = false;
-    s.subscribe({ proposal_open_contract: 1, contract_id: id }, (m) => {
-      const err = m.error as { message?: string } | undefined;
-      if (err) { done = true; unsub?.(); return reject(new Error(err.message ?? 'Contract error')); }
-      const c = m.proposal_open_contract as Record<string, unknown> | undefined;
-      if (c && c.is_sold === 1 && !done) { done = true; unsub?.(); resolve(c); }
-    }).then((u) => { unsub = u; if (done) u(); }).catch(reject);
   });
 
   const run = useCallback(async (cfg: BotConfig) => {
@@ -90,14 +82,15 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
         const amount = Number(stake.toFixed(2));
         const parameters: Record<string, unknown> = { amount, basis: 'stake', contract_type: cfg.contract, currency, underlying_symbol: cfg.symbol, duration: cfg.ticks, duration_unit: 't' };
         if (needsDigit(cfg.contract)) parameters.barrier = String(cfg.prediction);
-        const b = await s.send<{ buy: { contract_id: number; buy_price: number; payout: number } }>({ buy: '1', price: amount, parameters });
-        const p = { proposal: { payout: b.buy.payout } };
+        // One request buys and streams the contract back; the result counts the moment it is won or lost.
+        const order = buyAndFollow(s, { price: amount, parameters });
+        const bb = await order.bought;
         runs++;
-        const id = b.buy.contract_id;
-        setTrades((t) => [{ id, type: cfg.contract, stake: b.buy.buy_price, payout: p.proposal.payout, profit: 0, status: 'open' as const, time: Date.now() }, ...t].slice(0, 500));
-        log('info', `Bought #${id} for ${b.buy.buy_price.toFixed(2)} ${currency}.`);
-        const c = await followContract(s, id);
-        const profit = Number(c.profit ?? 0);
+        const id = bb.contract_id;
+        setTrades((t) => [{ id, type: cfg.contract, stake: bb.buy_price, payout: bb.payout, profit: 0, status: 'open' as const, time: Date.now() }, ...t].slice(0, 500));
+        log('info', `Bought #${id} for ${bb.buy_price.toFixed(2)} ${currency}.`);
+        const c = await order.settled;
+        const profit = c.profit;
         const won = profit > 0;
         pnl += profit;
         setTrades((t) => t.map((x) => (x.id === id ? { ...x, profit, status: won ? 'won' : 'lost', entry: Number(c.entry_spot ?? 0) || undefined, exit: Number(c.exit_spot ?? 0) || undefined } : x)));
