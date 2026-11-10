@@ -176,8 +176,12 @@ export function showStart(ws: Blockly.WorkspaceSvg) {
   ws.scroll(24 - c.left, 24 - c.top);
 }
 
-export default function BlockEditor({ xml, onChange, locked, onReady }: {
-  xml: string; onChange: (xml: string) => void; locked?: boolean; onReady?: (api: EditorApi | null) => void;
+/**
+ * `fixed`: a mentor's bot. The client may change the values inside the blocks (numbers, choices, text) but not the bot
+ * itself: no block menu, and blocks cannot be moved, deleted, duplicated or added.
+ */
+export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
+  xml: string; onChange: (xml: string) => void; locked?: boolean; fixed?: boolean; onReady?: (api: EditorApi | null) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
@@ -199,10 +203,12 @@ export default function BlockEditor({ xml, onChange, locked, onReady }: {
       defineShapes(learnShapes(dom.ownerDocument));
       const dark = !!el.closest('.tp-dark');
       workspace = Blockly.inject(el, {
-        trashcan: true, sounds: false, renderer: 'zelos', move: { scrollbars: true, drag: true, wheel: true },
+        // Blockly's own pictures (trash can, cursors) served from this site; its default host is blocked by our security policy.
+        media: '/blockly-media/',
+        trashcan: !fixed, sounds: false, renderer: 'zelos', move: { scrollbars: true, drag: true, wheel: true },
         zoom: { controls: false, wheel: true, startScale: 0.85 * fitScale(), maxScale: 2, minScale: 0.3 },
         grid: { spacing: 24, length: 2, colour: dark ? '#263041' : '#E3E7EE', snap: true },
-        toolbox: {
+        toolbox: fixed ? undefined : {
           kind: 'categoryToolbox',
           // EDIT HERE: block menu categories come from MENU in blocks.ts. Variables and Functions are Blockly's own (with Create buttons).
           contents: MENU.map((m) => (m.id === 'vars' || m.id === 'funcs'
@@ -231,6 +237,10 @@ export default function BlockEditor({ xml, onChange, locked, onReady }: {
       });
       Blockly.Xml.domToWorkspace(dom, workspace);
       untangle(workspace);
+      if (fixed) {
+        for (const b of workspace.getAllBlocks(false)) { b.setMovable(false); b.setDeletable(false); b.contextMenu = false; }
+        workspace.configureContextMenu = (items) => { items.length = 0; };
+      }
       showStart(workspace);
       const w = workspace;
       readyRef.current?.({
@@ -259,12 +269,14 @@ export default function BlockEditor({ xml, onChange, locked, onReady }: {
     const ro = new ResizeObserver(() => { if (workspace) Blockly.svgResize(workspace); });
     ro.observe(el);
     return () => { ro.disconnect(); if (timer) { clearTimeout(timer); save(); } readyRef.current?.(null); workspace?.dispose(); };
-  }, [xml]);
+  }, [xml, fixed]);
 
   return (
-    <div className="be">
+    <div className={`be ${fixed ? 'be-fixed' : ''}`}>
       <div className="be-ws" ref={box} />
-      {locked && <div className="be-lock" aria-live="polite">Bot running · blocks are locked</div>}
+      {locked
+        ? <div className="be-lock" aria-live="polite">Bot running · blocks are locked</div>
+        : fixed && <div className="be-lock be-lock-soft" aria-live="polite">🔒 Mentor bot · you can change the values, not the blocks</div>}
       {error && <p className="error be-err">{error}</p>}
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { RunCard } from '../components/RunCard';
+import BotLogo from '../components/BotLogo';
 import { Icon } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import type { PublishedBot } from '../lib/tenant';
@@ -109,9 +110,12 @@ export default function QuickBot() {
             const p = bot.spec.params;
             const mine = runner.launch.key === bot.id ? runner.launch : null;
             return (
-              <article key={bot.id} className="card stack" style={{ gap: 14 }}>
+              <article key={bot.id} className="card stack qb-card" style={{ gap: 14 }}>
                 <div className="row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'flex-start' }}>
-                  <h2 style={{ fontSize: 18, fontWeight: 700 }}>{bot.name}</h2>
+                  <div className="row" style={{ gap: 12, alignItems: 'center', minWidth: 0 }}>
+                    <BotLogo seed={bot.id} size={52} />
+                    <h2 style={{ fontSize: 18, fontWeight: 700 }}>{bot.name}</h2>
+                  </div>
                   <span className="badge" style={RISK_STYLE[bot.risk]}>{RISK_LABEL[bot.risk]}</span>
                 </div>
                 <span className="hint">{d.what} · {d.len}</span>

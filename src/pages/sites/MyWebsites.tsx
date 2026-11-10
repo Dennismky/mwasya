@@ -28,6 +28,16 @@ export default function MyWebsites() {
       .catch((e: Error) => setError(e.message));
   }, []);
   useEffect(load, [load]);
+  // Domains still connecting are checked by themselves here (the check also asks for the https certificate), so the
+  // mentor never has to press anything. Once per visit to this page.
+  const [autoChecked, setAutoChecked] = useState(false);
+  useEffect(() => {
+    if (autoChecked || !sites) return;
+    const waiting = sites.filter((s) => s.custom_domain && s.domain_status !== 'verified');
+    if (!waiting.length) return;
+    setAutoChecked(true);
+    void Promise.all(waiting.map((s) => fetch(`/api/sites/${s.id}/domain`, { credentials: 'same-origin' }).catch(() => undefined))).then(load);
+  }, [sites, autoChecked, load]);
 
   const act = async (s: SiteSummary, action: 'publish' | 'unpublish' | 'delete') => {
     setMenu(null);

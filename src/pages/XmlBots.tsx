@@ -1,51 +1,60 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Icon } from '../components/ui';
 import { useT } from '../lib/i18n';
 import { useAuth } from '../lib/auth';
+import BotLogo, { botHue } from '../components/BotLogo';
 
 interface XmlBot { id: string; name: string; description: string; status: 'draft' | 'published'; catalog?: boolean; downloads: number; size: number; updated_at: string }
+/** A file waiting to be uploaded, with the title and note the mentor gives it. */
+interface Queued { key: string; file: File; name: string; description: string; error?: string }
 
 const kb = (n: number) => `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`;
+// EDIT HERE: the largest bot file a mentor can upload, and how many files at once.
+const MAX_BYTES = 400_000, MAX_AT_ONCE = 20;
+const titleFrom = (file: string) => file.replace(/\.xml$/i, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 export default function XmlBots() {
   const t = useT();
   const isOwner = useAuth().me?.operator.role === 'owner';
   const [bots, setBots] = useState<XmlBot[]>([]);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [queue, setQueue] = useState<Queued[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [over, setOver] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   const load = () => fetch('/api/xmlbots', { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : { bots: [] })).then((j) => setBots(j.bots ?? [])).catch(() => undefined);
   useEffect(() => { void load(); }, []);
 
-  const pick = (f: File | null) => {
+  const add = (files: FileList | File[] | null) => {
     setError('');
-    if (!f) return setFile(null);
-    if (!/\.xml$/i.test(f.name)) return setError('Choose a .xml file exported from Deriv Bot.');
-    if (f.size > 400_000) return setError('File is too large (max 400 KB).');
-    setFile(f);
-    if (!name) setName(f.name.replace(/\.xml$/i, '').replace(/[_-]+/g, ' ').slice(0, 80));
+    const list = Array.from(files ?? []);
+    const xml = list.filter((f) => /\.xml$/i.test(f.name));
+    if (list.length && !xml.length) return setError('Choose .xml files exported from Deriv Bot.');
+    const big = xml.filter((f) => f.size > MAX_BYTES);
+    if (big.length) setError(`${big.map((f) => f.name).join(', ')} ${big.length > 1 ? 'are' : 'is'} too large (max 400 KB).`);
+    setQueue((q) => [...q, ...xml.filter((f) => f.size <= MAX_BYTES).map((file) => ({ key: `${file.name}-${file.size}-${Math.random()}`, file, name: titleFrom(file.name), description: '' }))].slice(0, MAX_AT_ONCE));
+    if (input.current) input.current.value = '';
   };
+  const edit = (key: string, patch: Partial<Queued>) => setQueue((q) => q.map((x) => (x.key === key ? { ...x, ...patch, error: undefined } : x)));
 
-  const upload = async () => {
-    if (!file) return;
+  const uploadAll = async () => {
     setBusy(true); setError('');
-    try {
-      const xml = await file.text();
-      const r = await fetch('/api/xmlbots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ name, description, xml }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error && j.error !== 'server_error' ? j.error : 'Upload failed.');
-      setBots((b) => [j.bot, ...b]);
-      setName(''); setDescription(''); setFile(null);
-      if (input.current) input.current.value = '';
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
+    const left: Queued[] = [];
+    for (const q of queue) {
+      if (!q.name.trim()) { left.push({ ...q, error: 'Give this bot a title' }); continue; }
+      try {
+        const r = await fetch('/api/xmlbots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ name: q.name.trim(), description: q.description.trim(), xml: await q.file.text() }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error && j.error !== 'server_error' ? j.error : 'Upload failed.');
+        setBots((b) => [j.bot, ...b]);
+      } catch (e) {
+        left.push({ ...q, error: (e as Error).message });
+      }
     }
+    setQueue(left);
+    setBusy(false);
   };
 
   const patch = async (id: string, body: Record<string, unknown>) => {
@@ -53,11 +62,20 @@ export default function XmlBots() {
     if (r.status === 402) return setError('Activate your account in Billing to publish.');
     if (r.ok) { const { bot } = await r.json(); setBots((b) => b.map((x) => (x.id === id ? bot : x))); }
   };
+  const saveTitle = async () => {
+    if (!editing) return;
+    const name = editing.name.trim();
+    const was = bots.find((b) => b.id === editing.id)?.name;
+    setEditing(null);
+    if (name && name !== was) await patch(editing.id, { name });
+  };
   const remove = async (id: string) => {
-    if (!confirm('Delete this XML bot? Traders will no longer be able to download it.')) return;
+    if (!confirm('Delete this bot? Clients will no longer see it.')) return;
     const r = await fetch(`/api/xmlbots/${id}`, { method: 'DELETE', credentials: 'same-origin' });
     if (r.ok) setBots((b) => b.filter((x) => x.id !== id));
   };
+
+  const live = bots.filter((b) => b.status === 'published').length;
 
   return (
     <div className="stack" style={{ gap: 24 }}>
@@ -66,51 +84,76 @@ export default function XmlBots() {
         <p className="muted">{t('xml.sub')}</p>
       </div>
 
-      <section className="card stack" style={{ gap: 16, maxWidth: 760 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600 }}>Upload a bot</h2>
-        <label className="dropzone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); pick(e.dataTransfer.files[0] ?? null); }}>
+      <section className="card stack" style={{ gap: 16, maxWidth: 900 }}>
+        <h2 style={{ fontSize: 18, fontWeight: 600 }}>Add bots</h2>
+        <label className={`dropzone ${over ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={(e) => { e.preventDefault(); setOver(false); add(e.dataTransfer.files); }}>
           <Icon.Upload />
-          <span>{file ? <b>{file.name} · {kb(file.size)}</b> : <>Drop a <b>.xml</b> file here or <u>browse</u></>}</span>
-          <input ref={input} type="file" accept=".xml,application/xml,text/xml" hidden onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+          <span>Drop one or more <b>.xml</b> files here or <u>browse</u></span>
+          <input ref={input} type="file" multiple accept=".xml,application/xml,text/xml" hidden onChange={(e) => add(e.target.files)} />
         </label>
-        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 14 }}>
-          <div className="field">
-            <label className="label" htmlFor="xname">Name</label>
-            <input id="xname" className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Over 3 Recovery" />
+        {queue.length > 0 && (
+          <div className="xb-queue">
+            <p className="hint">Give each bot the title clients will see.</p>
+            {queue.map((q) => (
+              <div key={q.key} className="xb-q">
+                <BotLogo seed={q.key} size={40} still />
+                <div className="field" style={{ margin: 0 }}>
+                  <input className="input" aria-label={`Title for ${q.file.name}`} maxLength={80} value={q.name} placeholder="Bot title" onChange={(e) => edit(q.key, { name: e.target.value })} />
+                  <small>{q.file.name} · {kb(q.file.size)}</small>
+                  {q.error && <small className="error" role="alert">{q.error}</small>}
+                </div>
+                <input className="input xb-desc" aria-label={`Description for ${q.file.name}`} maxLength={500} value={q.description} placeholder="Short description (optional)" onChange={(e) => edit(q.key, { description: e.target.value })} />
+                <button className="xb-x" aria-label={`Remove ${q.file.name}`} onClick={() => setQueue((x) => x.filter((y) => y.key !== q.key))}>✕</button>
+              </div>
+            ))}
           </div>
-          <div className="field">
-            <label className="label" htmlFor="xdesc">Short description (optional)</label>
-            <input id="xdesc" className="input" maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Market, contract, how it manages risk" />
-          </div>
-        </div>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={!file || !name.trim() || busy} onClick={upload}>{busy ? 'Uploading…' : 'Upload'}</button>
+        {queue.length > 0 && (
+          <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={busy || queue.some((q) => !q.name.trim())} onClick={uploadAll}>
+            {busy ? 'Uploading…' : `Upload ${queue.length} bot${queue.length > 1 ? 's' : ''}`}
+          </button>
+        )}
       </section>
 
-      <section className="card stack" style={{ gap: 12 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 600 }}>Your XML bots</h2>
-        {bots.length === 0 ? <p className="muted">No XML bots yet.</p> : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="table">
-              <thead><tr><th>Name</th><th>Size</th><th>Downloads</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {bots.map((b) => (
-                  <tr key={b.id}>
-                    <td><b>{b.name}</b>{b.description && <div className="hint">{b.description}</div>}</td>
-                    <td className="mono hint">{kb(b.size)}</td>
-                    <td className="mono">{b.downloads}</td>
-                    <td><span className={`badge ${b.status === 'published' ? 'badge-green' : 'badge-blue'}`}>{b.status}</span>{isOwner && <label className="row hint" style={{ gap: 6, marginTop: 6, alignItems: 'center' }}><input type="checkbox" checked={!!b.catalog} onChange={(e) => patch(b.id, { catalog: e.target.checked })} /> Catalog</label>}</td>
-                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <button className="btn btn-secondary" style={{ padding: '6px 12px' }} onClick={() => patch(b.id, { status: b.status === 'published' ? 'draft' : 'published' })}>
-                        {b.status === 'published' ? 'Unpublish' : 'Publish to my site'}
-                      </button>{' '}
-                      <a className="btn btn-secondary" style={{ padding: '6px 12px' }} href={`/api/xmlbots/download?id=${b.id}`}><Icon.Download /></a>{' '}
-                      <button className="btn btn-secondary" style={{ padding: '6px 12px' }} onClick={() => remove(b.id)}>Delete</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="stack" style={{ gap: 14 }}>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+          <h2 style={{ fontSize: 18, fontWeight: 600 }}>Your bots</h2>
+          {bots.length > 0 && <span className="hint">{live} of {bots.length} on your site</span>}
+        </div>
+        {bots.length === 0 ? <section className="card"><p className="muted">No bots yet. Drop your Deriv Bot files above.</p></section> : (
+          <div className="fb-grid">
+            {bots.map((b) => (
+              <article key={b.id} className="fb-card xb-card" style={{ '--h': botHue(b.id) } as CSSProperties}>
+                <div className="fb-stage">
+                  <span className="fb-num">{kb(b.size)}</span>
+                  <span className="fb-tag">{b.status === 'published' ? '● Live' : 'Draft'}</span>
+                  <BotLogo seed={b.id} size={88} />
+                </div>
+                {editing?.id === b.id ? (
+                  <div className="xb-title">
+                    <input className="input" autoFocus maxLength={80} aria-label="Bot title" value={editing.name}
+                      onChange={(e) => setEditing({ id: b.id, name: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === 'Enter') void saveTitle(); if (e.key === 'Escape') setEditing(null); }} onBlur={() => void saveTitle()} />
+                  </div>
+                ) : (
+                  <div className="xb-title">
+                    <h2 style={{ flex: 1, minWidth: 0 }}>{b.name}</h2>
+                    <button className="xb-edit" title="Rename" aria-label={`Rename ${b.name}`} onClick={() => setEditing({ id: b.id, name: b.name })}>✎</button>
+                  </div>
+                )}
+                {b.description && <p className="hint">{b.description}</p>}
+                <div className="xb-stats"><span><b>{b.downloads}</b> downloads</span>{isOwner && <label className="row" style={{ gap: 6, alignItems: 'center' }}><input type="checkbox" checked={!!b.catalog} onChange={(e) => patch(b.id, { catalog: e.target.checked })} /> Catalog</label>}</div>
+                <div className="fb-actions">
+                  <button className={`btn ${b.status === 'published' ? 'btn-secondary' : 'btn-primary'}`} onClick={() => patch(b.id, { status: b.status === 'published' ? 'draft' : 'published' })}>
+                    {b.status === 'published' ? 'Unpublish' : 'Publish to my site'}
+                  </button>
+                  <a className="btn btn-secondary" title="Download .xml" aria-label="Download .xml" href={`/api/xmlbots/download?id=${b.id}`} style={{ flex: '0 0 auto' }}><Icon.Download /></a>
+                  <button className="btn btn-secondary" style={{ flex: '0 0 auto' }} onClick={() => remove(b.id)}>Delete</button>
+                </div>
+              </article>
+            ))}
           </div>
         )}
       </section>

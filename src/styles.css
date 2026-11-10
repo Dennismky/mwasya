@@ -2791,3 +2791,54 @@ h1 { line-height: 1.12; }
 /* Studio, dark mode: the selected menu item glows too. */
 [data-theme="dark"] .sidebar .side-link.active { color: #fff; background: rgba(77, 141, 255, .16); box-shadow: inset 0 0 0 1px rgba(77, 141, 255, .65), 0 0 14px rgba(77, 141, 255, .4); text-shadow: 0 0 10px rgba(77, 141, 255, .8); }
 [data-theme="dark"] .sidebar .side-link.active svg { color: #7CB7FF; filter: drop-shadow(0 0 5px #4D8DFF); opacity: 1; }
+
+/* ---------- 3D bot logos ----------
+   EDIT HERE: float height, hover tilt and glow. */
+.bot3d { display: inline-grid; place-items: center; perspective: 520px; flex: none; position: relative; }
+.bot3d::before { content: ""; position: absolute; inset: 14%; border-radius: 50%; background: var(--bot-glow); filter: blur(16px); opacity: .9; z-index: 0; }
+.bot3d-in { position: relative; z-index: 1; display: block; transform-style: preserve-3d; animation: bot3d-float 4.2s cubic-bezier(.45,.05,.55,.95) infinite; transition: transform .45s cubic-bezier(.2,.8,.2,1); }
+.bot3d svg { display: block; overflow: visible; filter: drop-shadow(0 6px 10px rgba(5, 12, 30, .35)); }
+.bot3d-eyes { animation: bot3d-blink 5.5s infinite; transform-origin: 50% 51%; transform-box: view-box; }
+.bot3d-blink-slow { animation: bot3d-pulse 2.4s ease-in-out infinite; }
+:where(.fb-card, .xb-card, .qb-card):hover .bot3d-in { animation-play-state: paused; transform: rotateY(-20deg) rotateX(12deg) translateZ(14px) scale(1.06); }
+@keyframes bot3d-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6%; } }
+@keyframes bot3d-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes bot3d-pulse { 50% { opacity: .45; } }
+.bot3d.still .bot3d-in, .bot3d.still .bot3d-eyes { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bot3d-in, .bot3d-eyes, .bot3d-blink-slow { animation: none; } }
+
+/* ---------- Bot cards (client Free Bots and the mentor's bot shelf) ---------- */
+.fb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 18px; }
+.fb-card { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 0 18px 18px; border-radius: 18px; overflow: hidden;
+  background: var(--bg, #fff); border: 1px solid var(--border); box-shadow: 0 1px 2px rgba(11, 31, 58, .06);
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, border-color .35s; }
+.fb-card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -18px hsl(var(--h) 80% 40% / .55); border-color: hsl(var(--h) 70% 60% / .55); }
+.fb-stage { margin: 0 -18px; height: 132px; display: grid; place-items: center; position: relative;
+  background: radial-gradient(120% 90% at 50% 0%, hsl(var(--h) 90% 62% / .28), transparent 70%), linear-gradient(180deg, hsl(var(--h) 60% 50% / .10), transparent); }
+.fb-stage::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, hsl(var(--h) 80% 60% / .5), transparent); }
+.fb-num { position: absolute; top: 10px; left: 12px; font: 700 11px/1 var(--mono, monospace); letter-spacing: .08em; color: hsl(var(--h) 60% 45%); opacity: .9; }
+.fb-tag { position: absolute; top: 10px; right: 12px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: hsl(var(--h) 90% 60% / .16); color: hsl(var(--h) 70% 38%); }
+.fb-card h2 { font-size: 17px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.fb-card .hint { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fb-actions { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+.fb-actions .btn { flex: 1 1 auto; justify-content: center; }
+[data-theme="dark"] .fb-card, .tp-dark .fb-card { border-color: rgba(255, 255, 255, .08); }
+[data-theme="dark"] .fb-num, .tp-dark .fb-num, [data-theme="dark"] .fb-tag, .tp-dark .fb-tag { color: hsl(var(--h) 90% 75%); }
+
+/* Mentor shelf extras: title edited in place, status pill, stats row. */
+.xb-title { display: flex; align-items: center; gap: 6px; }
+.xb-title input { font: inherit; font-size: 16px; font-weight: 800; flex: 1; min-width: 0; }
+.xb-edit { border: 0; background: none; color: var(--muted, #64748B); cursor: pointer; padding: 4px; border-radius: 6px; font-size: 14px; }
+.xb-edit:hover { background: var(--border); color: inherit; }
+.xb-stats { display: flex; gap: 14px; font-size: 12px; color: var(--muted, #64748B); }
+.xb-stats b { color: inherit; font-family: var(--mono, monospace); }
+.xb-queue { display: grid; gap: 10px; }
+.xb-q { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--border); border-radius: 12px; }
+.xb-q small { display: block; color: var(--muted, #64748B); font-size: 11px; }
+.xb-q .xb-x { border: 0; background: none; font-size: 16px; cursor: pointer; color: var(--muted, #64748B); }
+@media (max-width: 640px) { .xb-q { grid-template-columns: auto 1fr auto; } .xb-q .xb-desc { grid-column: 1 / -1; } }
+
+/* Client Bot Builder: a mentor's bot is pinned; the notice sits quietly at the bottom. */
+.be-lock.be-lock-soft { inset: auto auto 14px 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; pointer-events: none; cursor: default;
+  background: rgba(11, 31, 58, .82); color: #fff; font-size: 12px; white-space: nowrap; box-shadow: 0 6px 18px rgba(11, 31, 58, .25); }
+.be-lock.be-lock-soft::before { content: none; }

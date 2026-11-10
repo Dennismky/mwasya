@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { useBotEngine } from './botEngine';
+import { showMoney, useDisplayCurrency } from '../lib/fx';
 
 type Engine = ReturnType<typeof useBotEngine>;
 type Tab = 'summary' | 'transactions' | 'journal';
@@ -7,6 +8,14 @@ type Tab = 'summary' | 'transactions' | 'journal';
 /** Summary / Transactions / Journal: the same results panel on every page of the client site. */
 export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency: string; onCollapse: () => void }) {
   const [tab, setTab] = useState<Tab>('summary');
+  // Amounts follow the USD / KSh switch in the account menu, like the balance does.
+  const fx = useDisplayCurrency();
+  const inKes = fx.cur === 'KES' && currency.toUpperCase() === 'USD' && !!fx.rate;
+  const money = (n: number) => showMoney(n, currency, fx);
+  const signed = (n: number, plusSign = true) => `${n > 0 && plusSign ? '+' : n < 0 ? '-' : ''}${money(Math.abs(n))}`;
+  const num = (n: number) => (inKes ? (n * fx.rate!).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(2));
+  // Journal lines carry amounts as text ("Won 0.95 USD. Total +1.20."): every 2-decimal amount is money.
+  const journalText = (s: string) => (inKes ? s.replace(/([+-]?)(\d+\.\d{2})(?: USD)?/g, (_m, sign: string, v: string) => `${sign}KSh ${num(Number(v))}`) : s);
   const s = bot.summary;
   const running = bot.state !== 'idle';
   // Phones: drag the handle down (or tap it) to minimise the card into the floating Results button.
@@ -39,7 +48,7 @@ export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency:
           ? <p className="bw-empty">When you're ready to trade, hit <b>Run</b> or buy a contract. You can follow every result here.</p>
           : (
             <div className="rp-sum">
-              <div className={`rp-pnl ${s.pnl > 0 ? 'up' : s.pnl < 0 ? 'down' : ''}`}><small>Total profit/loss</small><b className="mono">{s.pnl >= 0 ? '+' : '-'}{Math.abs(s.pnl).toFixed(2)} {currency}</b></div>
+              <div className={`rp-pnl ${s.pnl > 0 ? 'up' : s.pnl < 0 ? 'down' : ''}`}><small>Total profit/loss</small><b className="mono">{s.pnl >= 0 ? '+' : '-'}{money(Math.abs(s.pnl))}</b></div>
               <div className="rp-bar"><span className="w" style={{ flex: s.won || 0.0001 }} /><span className="l" style={{ flex: s.lost || 0.0001 }} /></div>
               <div className="rp-wl"><span>{s.won} won</span><span>{s.lost} lost</span></div>
               {running && <p className="hint" style={{ textAlign: 'center' }}><span className="bb-pulse" style={{ display: 'inline-block', background: '#12A07A' }} /> Bot running</p>}
@@ -51,8 +60,8 @@ export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency:
               <li key={t.id} className={`bb-tx ${t.status}`}>
                 <span className="bb-dot" />
                 <span className="stack" style={{ minWidth: 0 }}><b>{t.type}</b><small className="mono hint">{t.entry ? `${t.entry} → ${t.exit ?? '…'}` : `#${t.id}`}</small></span>
-                <span className="stack" style={{ alignItems: 'flex-end' }}><small className="mono">{t.stake.toFixed(2)}</small>
-                  <b className="mono">{t.status === 'open' ? '…' : `${t.profit >= 0 ? '+' : ''}${t.profit.toFixed(2)}`}</b></span>
+                <span className="stack" style={{ alignItems: 'flex-end' }}><small className="mono">{inKes ? `KSh ${num(t.stake)}` : t.stake.toFixed(2)}</small>
+                  <b className="mono">{t.status === 'open' ? '…' : `${t.profit >= 0 ? '+' : '-'}${inKes ? 'KSh ' : ''}${num(Math.abs(t.profit))}`}</b></span>
               </li>
             ))}
           </ul>
@@ -60,18 +69,18 @@ export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency:
         {tab === 'journal' && (bot.journal.length === 0 ? <p className="bw-empty">Every executed trade and every bot step is logged here.</p> : (
           <ul className="bb-list bb-journal">
             {bot.journal.map((j, i) => (
-              <li key={i} className={`bb-j ${j.level}`}><small className="mono">{new Date(j.t).toLocaleTimeString()}</small><span>{j.text}</span></li>
+              <li key={i} className={`bb-j ${j.level}`}><small className="mono">{new Date(j.t).toLocaleTimeString()}</small><span>{journalText(j.text)}</span></li>
             ))}
           </ul>
         ))}
       </div>
       <div className="bw-stats">
-        <Stat k="Total stake" v={`${s.stake.toFixed(2)} ${currency}`} />
-        <Stat k="Total payout" v={`${s.payout.toFixed(2)} ${currency}`} />
+        <Stat k="Total stake" v={money(s.stake)} />
+        <Stat k="Total payout" v={money(s.payout)} />
         <Stat k="No. of runs" v={String(s.runs)} />
         <Stat k="Contracts lost" v={String(s.lost)} tone={s.lost ? 'bad' : undefined} />
         <Stat k="Contracts won" v={String(s.won)} tone={s.won ? 'ok' : undefined} />
-        <Stat k="Total profit/loss" v={`${s.pnl >= 0 ? '' : '-'}${Math.abs(s.pnl).toFixed(2)} ${currency}`} tone={s.pnl > 0 ? 'ok' : s.pnl < 0 ? 'bad' : undefined} />
+        <Stat k="Total profit/loss" v={signed(s.pnl, false)} tone={s.pnl > 0 ? 'ok' : s.pnl < 0 ? 'bad' : undefined} />
       </div>
       <button className="bw-reset" disabled={running} onClick={bot.reset}>Reset results</button>
     </aside>

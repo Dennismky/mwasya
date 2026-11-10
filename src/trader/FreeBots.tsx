@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
+import BotLogo, { botHue } from '../components/BotLogo';
 import { Icon } from '../components/ui';
 import { fetchBotXml, preloadEditor, whenIdle } from './botFiles';
 import { Link } from 'react-router-dom';
@@ -7,7 +8,8 @@ import { useTrader } from './TraderApp';
 /** Deriv Bot XML files the mentor published. Download, then Import in Deriv Bot. */
 export default function FreeBots() {
   const { xmlBots, base, site } = useTrader();
-  const builder = !site.features || site.features.includes('bots');
+  // Same rule as the rest of the site: no feature list means every feature is on.
+  const builder = !site.features?.length || site.features.includes('bots');
   // Fetch every bot file (and the builder) quietly in the background, so "Load in Bot Builder" opens at once.
   const ids = xmlBots.map((x) => x.id).join(',');
   useEffect(() => { if (builder && ids) whenIdle(() => { void preloadEditor(); ids.split(',').forEach((id) => fetchBotXml(id).catch(() => undefined)); }); }, [ids, builder]);
@@ -15,18 +17,20 @@ export default function FreeBots() {
     <div className="stack" style={{ gap: 20 }}>
       <div className="stack" style={{ gap: 4 }}>
         <h1 style={{ fontSize: 24, fontWeight: 700 }}>Free Bots</h1>
-        <p className="muted">Load a bot into Bot Builder. Run it on Demo first.</p>
+        <p className="muted">Load a bot into Bot Builder, set its values, and run it on Demo first.</p>
       </div>
       {xmlBots.length === 0 ? <section className="card empty-state"><span className="empty-ico" aria-hidden="true">{"</>"}</span><b>No bot files yet</b><p className="muted">Ready-made bots will appear here. Meanwhile, build one in Bot Builder or try a Quick Bot.</p></section> : (
-        <div className="grid">
-          {xmlBots.map((x) => (
-            <article key={x.id} className="card stack" style={{ gap: 12 }}>
-              <div className="row" style={{ alignItems: 'center', gap: 10 }}>
-                <span className="tp-tile-icon"><Icon.Code /></span>
-                <h2 style={{ fontSize: 17, fontWeight: 700 }}>{x.name}</h2>
+        <div className="fb-grid">
+          {xmlBots.map((x, i) => (
+            <article key={x.id} className="fb-card" style={{ '--h': botHue(x.id) } as CSSProperties}>
+              <div className="fb-stage">
+                <span className="fb-num">#{String(i + 1).padStart(2, '0')}</span>
+                <span className="fb-tag">Free</span>
+                <BotLogo seed={x.id} size={92} />
               </div>
+              <h2>{x.name}</h2>
               {x.description && <p className="hint">{x.description}</p>}
-              <div className="row" style={{ gap: 8, marginTop: 'auto', flexWrap: 'wrap' }}>
+              <div className="fb-actions">
                 {builder && <Link className="btn btn-primary" to={`${base}/bot-builder?bot=${x.id}`}><Icon.Chip /> Load in Bot Builder</Link>}
                 <a className="btn btn-secondary" href={`/api/xmlbots/download?id=${x.id}`}><Icon.Download /> Download .xml</a>
               </div>

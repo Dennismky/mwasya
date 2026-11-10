@@ -22,6 +22,19 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
   };
   const check = async () => { setBusy(true); setMsg(''); await handle(await fetch(`/api/sites/${siteId}/domain`, { credentials: 'same-origin' })); setBusy(false); };
   useEffect(() => { void check(); }, [siteId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // While the domain is still connecting, check again by itself (this also asks for the https certificate).
+  // EDIT HERE: how often (ms) and for how long the domain step re-checks on its own.
+  const AUTO_EVERY = 45_000, AUTO_FOR = 30 * 60_000;
+  const waiting = info?.status === 'pending';
+  useEffect(() => {
+    if (!waiting) return;
+    const until = Date.now() + AUTO_FOR;
+    const t = setInterval(() => {
+      if (Date.now() > until) return clearInterval(t);
+      if (document.visibilityState === 'visible') void fetch(`/api/sites/${siteId}/domain`, { credentials: 'same-origin' }).then(handle).catch(() => undefined);
+    }, AUTO_EVERY);
+    return () => clearInterval(t);
+  }, [waiting, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const connect = async () => {
     setBusy(true); setMsg('');

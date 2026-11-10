@@ -15,7 +15,8 @@ const BlockEditor = lazy(() => preloadEditor() as Promise<typeof import('./Block
 /** The bot always trades the site-wide market (the one the client analyses), when it is a Volatility index. */
 const onMarket = (xml: string, market: string) => (isBotMarket(market) ? setXmlSymbol(xml, market, marketOfSymbol(market)) : xml);
 
-type Meta = Pick<LoadedBot, 'name' | 'params' | 'notes'>;
+/** `fixed`: a mentor's free bot. The client edits its values only (see BlockEditor). */
+type Meta = Pick<LoadedBot, 'name' | 'params' | 'notes'> & { fixed?: boolean };
 
 /** Bot Builder: blocks menu (left) · toolbar + workspace (centre) · Summary / Transactions / Journal (right) · Run bar. */
 export default function BotBuilder() {
@@ -49,20 +50,21 @@ export default function BotBuilder() {
     latestXml.current = xml;
     try { localStorage.setItem(`${key}_xml`, xml); localStorage.setItem(`${key}_name`, JSON.stringify(m)); setSavedAt(Date.now()); } catch { /* storage full */ }
   };
-  const openBot = (raw: string, name: string) => {
+  const openBot = (raw: string, name: string, fixed = false) => {
     const b = parseDerivXml(raw, name);
     const own = xmlSymbol(raw);
     const xml = onMarket(raw, market);
-    const m = { name: b.name, params: b.params, notes: b.notes };
+    // A mentor's bot keeps the title the mentor gave it.
+    const m = { name: fixed ? name : b.name, params: b.params, notes: b.notes, fixed };
     setMeta(m); setBotXml(xml); remember(xml, m);
     const moved = own && own !== xmlSymbol(xml);
-    toast(moved ? `${b.name} loaded · set to ${BOT_MARKETS.find((x) => x.id === market)?.name ?? market}` : `${b.name} loaded`);
+    toast(moved ? `${m.name} loaded · set to ${BOT_MARKETS.find((x) => x.id === market)?.name ?? market}` : `${m.name} loaded`);
   };
   const onBlocksChange = (xml: string) => {
     // Changing the market inside the blocks changes it for the whole site (D-Circles, Charts, Quick Bot follow).
     const sym = xmlSymbol(xml);
     if (sym && sym !== market && isBotMarket(sym)) setMarket(sym);
-    try { const b = parseDerivXml(xml, meta.name); const m = { name: meta.name, params: b.params, notes: b.notes }; setMeta(m); remember(xml, m); }
+    try { const b = parseDerivXml(xml, meta.name); const m = { name: meta.name, params: b.params, notes: b.notes, fixed: meta.fixed }; setMeta(m); remember(xml, m); }
     catch { latestXml.current = xml; try { localStorage.setItem(`${key}_xml`, xml); setSavedAt(Date.now()); } catch { /* storage full */ } }
   };
   // The client picked another market (here, D-Circles, Charts, Signals…): move the bot onto it.
@@ -81,7 +83,7 @@ export default function BotBuilder() {
   const loadFree = async (id: string) => {
     const name = xmlBots.find((x) => x.id === id)?.name ?? 'Free bot';
     setLoadError(''); setBusy(true); setLoadingName(name);
-    try { openBot(await fetchBotXml(id), name); } catch (e) { setLoadError((e as Error).message); } finally { setBusy(false); setLoadingName(''); }
+    try { openBot(await fetchBotXml(id), name, true); } catch (e) { setLoadError((e as Error).message); } finally { setBusy(false); setLoadingName(''); }
   };
   useEffect(() => {
     // ?quick=1 (Daily Plan's "Use this plan in Bot Builder"): open Quick strategy filled with the saved plan.
@@ -149,7 +151,7 @@ export default function BotBuilder() {
           <span className="bw-sep" />
           <button className="bw-tool" title="Undo" disabled={running} onClick={() => editor.current?.ws.undo(false)}>↶</button>
           <button className="bw-tool" title="Redo" disabled={running} onClick={() => editor.current?.ws.undo(true)}>↷</button>
-          <button className="bw-tool" title="Tidy blocks" disabled={running} onClick={() => editor.current?.tidy()}>☷</button>
+          {!meta.fixed && <button className="bw-tool" title="Tidy blocks" disabled={running} onClick={() => editor.current?.tidy()}>☷</button>}
           <span className="bw-sep" />
           <button className="bw-tool" title="Zoom in" onClick={() => editor.current?.ws.zoomCenter(1)}>＋</button>
           <button className="bw-tool" title="Zoom out" onClick={() => editor.current?.ws.zoomCenter(-1)}>－</button>
@@ -177,7 +179,7 @@ export default function BotBuilder() {
         {loadError && <p className="error bw-err">{loadError}</p>}
         <div className="bw-canvas">
           <Suspense fallback={<div className="bb-blocks-wait"><span className="spinner" /> Opening the workspace…</div>}>
-            {!loadingName && <BlockEditor xml={botXml} locked={running} onChange={onBlocksChange} onReady={(api) => { editor.current = api; if (api && isBotMarket(market) && xmlSymbol(latestXml.current) !== market) api.setMarket(market); }} />}
+            {!loadingName && <BlockEditor xml={botXml} locked={running} fixed={!!meta.fixed} onChange={onBlocksChange} onReady={(api) => { editor.current = api; if (api && isBotMarket(market) && xmlSymbol(latestXml.current) !== market) api.setMarket(market); }} />}
           </Suspense>
           {loadingName && <div className="bb-blocks-wait"><span className="spinner" /> Opening {loadingName}…</div>}
         </div>
@@ -201,7 +203,7 @@ export default function BotBuilder() {
           <div className="cx" onClick={(e) => e.stopPropagation()}>
             <header className="cx-head"><h2>Bot settings</h2><span className="cx-acct">{meta.name}</span><button className="cx-x" aria-label="Close" onClick={() => setSettings(false)}>✕</button></header>
             <div className="cx-body">
-              {meta.params.length === 0 ? <p className="hint">This bot has no start-up numbers. Edit it in the workspace.</p> : (
+              {meta.params.length === 0 ? <p className="hint">This bot has no start-up numbers. {meta.fixed ? 'Change its values in the workspace.' : 'Edit it in the workspace.'}</p> : (
                 <div className="bb-row">{meta.params.map((p) => <Field key={p.name} id={`bs-${p.name}`} label={p.name} value={p.value} onChange={(v) => { if (v !== '' && Number.isFinite(Number(v))) setVar(p.name, Number(v)); }} />)}</div>
               )}
               {meta.notes.map((n) => <p key={n} className="hint">• {n}</p>)}
