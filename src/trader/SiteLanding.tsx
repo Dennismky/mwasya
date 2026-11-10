@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AuthCard } from '../components/AuthCard';
+import ClientAuth from './ClientAuth';
 import { getSession, safeReturnPath, startLogin } from '../lib/derivAuth';
 import type { SiteBranding } from '../lib/tenant';
 import { templateOf } from '../shared/templates';
@@ -37,18 +37,12 @@ export default function SiteLanding({ site }: { site: SiteBranding }) {
   }, [navigate, returnTo]);
 
   return (
-    <AuthCard
-      brand={{
-        name: site.name,
-        logoUrl: site.logoUrl,
-        accent: site.accent,
-        kicker: 'DERIV BOTS · TOOLS · LIVE MARKETS',
-        blurb: site.tagline || t.hero,
-        chips: <><LiveChip symbol="1HZ100V" /><LiveChip symbol="R_50" /></>,
-      }}
+    <ClientAuth
+      brand={{ name: site.name, logoUrl: site.logoUrl, accent: site.accent, blurb: site.tagline || t.hero, seed: site.subdomain }}
+      live={<><LiveChip symbol="1HZ100V" /><LiveChip symbol="R_50" /><LiveChip symbol="1HZ75V" /></>}
       checking={checking}
       error={state.error}
-      onStart={(signup, { email }) => startLogin({ signup, returnTo, fresh: !signup, email: email || undefined })}
+      onStart={(signup, email) => startLogin({ signup, returnTo, fresh: !signup, email: email || undefined })}
       legal={<>© {new Date().getFullYear()} {site.name} · Built on the Deriv API · Trading derivatives involves risk.</>}
     />
   );

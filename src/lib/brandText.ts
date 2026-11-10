@@ -45,6 +45,17 @@ export function brandPanel(accent: string): string {
   return onBrand(accent) === '#fff' ? accent : brandInk(accent, false);
 }
 
+/**
+ * The brand colour for buttons on a very dark page: dark colours (navy, black) are lifted towards their bright neon
+ * version so they still stand out. EDIT HERE: how dark counts as too dark, and how far it is lifted.
+ */
+export function brandOnDark(accent: string): string {
+  const c = toRgb(accent);
+  if (!c || contrast(c, DARK_TEXT) >= 3) return accent;
+  const n = toRgb(brandNeon(accent))!;
+  return toHex(c.map((v, i) => v + (n[i] - v) * 0.55) as Rgb);
+}
+
 /** A bright, saturated version of the brand colour for neon glows in dark mode. Greys and black glow near-white. */
 export function brandNeon(accent: string): string {
   const c = toRgb(accent);

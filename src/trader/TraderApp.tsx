@@ -124,7 +124,23 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const bot = useBotEngine(auth.account?.id, auth.account?.currency ?? 'USD', auth.refreshBalance);
   // Phones and small screens start with the results card minimised; a client's own choice is remembered.
   const [panelOpen, setPanelOpen] = useState(() => { const saved = localStorage.getItem('mw_panel'); return saved === null ? window.innerWidth > 1000 : saved !== '0'; });
-  const togglePanel = (o: boolean) => { setPanelOpen(o); localStorage.setItem('mw_panel', o ? '1' : '0'); };
+  // EDIT HERE: below this width the results card is a sheet over the page (same width as in styles.css).
+  const PHONE = 1000;
+  const togglePanel = (o: boolean) => {
+    setPanelOpen(o); localStorage.setItem('mw_panel', o ? '1' : '0');
+    if (window.innerWidth > PHONE) return;
+    // Phones: opening adds a step to the browser history, so the phone's Back button closes the sheet (not the page).
+    const marked = (history.state as { rp?: boolean } | null)?.rp;
+    if (o && !marked) history.pushState({ ...(history.state ?? {}), rp: true }, '');
+    else if (!o && marked) history.back();
+  };
+  useEffect(() => {
+    const onBack = () => { if (!(history.state as { rp?: boolean } | null)?.rp) { setPanelOpen(false); localStorage.setItem('mw_panel', '0'); } };
+    addEventListener('popstate', onBack);
+    // Opened at load (remembered from last time): Back should still close it first.
+    if (panelOpen && window.innerWidth <= PHONE && !(history.state as { rp?: boolean } | null)?.rp) history.pushState({ ...(history.state ?? {}), rp: true }, '');
+    return () => removeEventListener('popstate', onBack);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Daily Plan does not trade, and Manual Trader has its own trade panel on the right (like a trading terminal), so the results panel stays out of the way there.
   const noPanel = /\/(manual|reports|risk)$/.test(location.pathname);
   const showPanel = panelOpen && !noPanel;
@@ -249,7 +265,11 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
           <PageBoundary resetKey={location.pathname}><Outlet context={{ site, bots, xmlBots, videos, runner, bot, dark, autoStop, setAutoStop, base, preview } satisfies TraderCtx} /></PageBoundary>
         </div>
         {noPanel ? null : panelOpen
-          ? <RunPanel bot={bot} currency={auth.account?.currency ?? 'USD'} onCollapse={() => togglePanel(false)} />
+          ? <>
+              {/* Phones: tapping the dimmed page above the sheet closes it. */}
+              <button className="rp-scrim" aria-label="Close results" tabIndex={-1} onClick={() => togglePanel(false)} />
+              <RunPanel bot={bot} currency={auth.account?.currency ?? 'USD'} onCollapse={() => togglePanel(false)} />
+            </>
           : <>
               <button className="rp-open" aria-label="Show results panel" title="Results" onClick={() => togglePanel(true)}>«<span>Results</span></button>
               {/* EDIT HERE: phones and small screens: the minimised results card, a slim bar in the page (green Stopped, red Bot running). */}

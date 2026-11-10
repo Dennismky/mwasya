@@ -1411,6 +1411,19 @@ html, body { overflow-x: clip; }
 .bw-stat b { font-size: 13px; }
 .bw-reset { border: 0; border-top: 1px solid var(--tp-line, var(--border)); padding: 10px; background: none; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
 .bw-reset:hover:not(:disabled) { color: var(--text); }
+/* Clear: a clear action above the lists, and the bottom button reads as a button (red on hover). */
+.bw-reset:not(:disabled) { color: var(--danger, #E5484D); }
+.bw-reset:hover:not(:disabled) { color: #fff; background: var(--danger, #E5484D); }
+.bw-reset:disabled { opacity: .55; cursor: default; }
+.bw-clearbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 8px; font-size: 12px; color: var(--muted); }
+.bw-clearbar button { border: 1px solid var(--tp-line, var(--border)); background: none; font: inherit; font-weight: 700; font-size: 12px; padding: 5px 10px; border-radius: 99px; color: var(--danger, #E5484D); cursor: pointer; }
+.bw-clearbar button:hover:not(:disabled) { background: var(--danger, #E5484D); border-color: transparent; color: #fff; }
+.bw-clearbar button:disabled { opacity: .5; cursor: default; }
+/* Phones: the results sheet floats over the page; a tap on the dimmed page above it closes it. */
+@media (max-width: 700px) {
+  .tp-main.tp-fit.with-panel .rp-scrim { display: block; position: fixed; inset: 0; z-index: 79; border: 0; padding: 0; background: rgba(6, 13, 32, .38); animation: rp-scrim-in .25s ease both; }
+}
+@keyframes rp-scrim-in { from { opacity: 0; } }
 
 .bw-runbar { grid-area: run; display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--tp-line, var(--border)); box-shadow: 0 -6px 20px rgba(11, 31, 58, .05); }
 .bw-run { margin-left: auto; min-width: 170px; height: 46px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 800; font-size: 16px; color: #fff; letter-spacing: .02em;
@@ -2626,11 +2639,14 @@ h1 { line-height: 1.12; }
 }
 
 /* =================== Phones and small screens: results card minimises to a small status bar =================== */
-.rp-grip, .rp-bar { display: none; }
+.rp-grip, .rp-bar, .rp-close, .rp-scrim { display: none; }
 @media (max-width: 1000px) {
   .rp-open, .rp-collapse { display: none; }
   .rp-grip { flex: none; display: grid; place-items: center; width: 100%; height: 26px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
   .rp-grip span { width: 44px; height: 5px; border-radius: 99px; background: var(--border-strong); }
+  /* Ways back from the open sheet: ✕ in its corner, or a tap on the dimmed page above it (and the phone's Back button). */
+  .rp-close { display: grid; place-items: center; position: absolute; top: 2px; right: 8px; z-index: 4; width: 26px; height: 26px; font-size: 12px !important; border: 0; border-radius: 50%;
+    background: var(--bg-alt, rgba(127, 127, 127, .12)); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer; }
   /* EDIT HERE: the slim status bar in the page: green when stopped, red while a bot runs. */
   .rp-bar { flex: none; display: flex; align-items: center; gap: 7px; width: 100%; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .rp-bar.stopped { background: #16A34A; }
@@ -2842,3 +2858,79 @@ h1 { line-height: 1.12; }
 .be-lock.be-lock-soft { inset: auto auto 14px 50%; transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; pointer-events: none; cursor: default;
   background: rgba(11, 31, 58, .82); color: #fff; font-size: 12px; white-space: nowrap; box-shadow: 0 6px 18px rgba(11, 31, 58, .25); }
 .be-lock.be-lock-soft::before { content: none; }
+
+/* ---------- Client site sign-in (its own look, not the mwasya.site card) ----------
+   EDIT HERE: --ca-a is the site colour, --ca-neon its bright glow. Scene tilt is set in ClientAuth.tsx. */
+.ca { position: relative; min-height: 100vh; min-height: 100dvh; overflow: hidden; color: #EAF0FA; background: #050B18; display: flex; flex-direction: column; justify-content: center; padding: 32px 20px 20px; isolation: isolate; }
+.ca-sky { position: absolute; inset: 0; z-index: -2; background: radial-gradient(70% 60% at 20% 20%, color-mix(in srgb, var(--ca-a) 38%, transparent), transparent 70%), radial-gradient(60% 60% at 90% 90%, color-mix(in srgb, var(--ca-neon) 18%, transparent), transparent 70%), linear-gradient(180deg, #060D1E, #040812); }
+/* Soft glows are gradients (no blur filter) and only move, so the page stays smooth on phones. */
+.ca-orb { position: absolute; border-radius: 50%; opacity: .55; will-change: transform; animation: ca-drift 18s ease-in-out infinite alternate; }
+.ca-orb.o1 { width: 620px; height: 620px; left: -220px; top: -5%; background: radial-gradient(circle, var(--ca-a), transparent 65%); }
+.ca-orb.o2 { width: 460px; height: 460px; right: 0; top: -180px; background: radial-gradient(circle, var(--ca-neon), transparent 65%); opacity: .2; animation-duration: 22s; }
+.ca-orb.o3 { width: 560px; height: 560px; right: -200px; bottom: -220px; background: radial-gradient(circle, var(--ca-a), transparent 65%); opacity: .4; animation-duration: 26s; }
+@keyframes ca-drift { to { transform: translate(40px, 30px) scale(1.1); } }
+.ca-floor { position: absolute; left: -50%; right: -50%; bottom: -10%; height: 60%; z-index: -1; overflow: hidden; transform: perspective(600px) rotateX(62deg); transform-origin: bottom;
+  mask-image: linear-gradient(to top, #000 10%, transparent 85%); -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 85%); }
+.ca-floor::before { content: ""; position: absolute; inset: -56px 0 0; will-change: transform; animation: ca-grid 3s linear infinite;
+  background-image: linear-gradient(color-mix(in srgb, var(--ca-neon) 30%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--ca-neon) 30%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px; }
+@keyframes ca-grid { to { transform: translateY(56px); } }
+
+.ca-wrap { width: min(1100px, 100%); margin: 0 auto; display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }
+
+/* The 3D stack */
+.ca-scene { --rx: 0deg; --ry: 0deg; perspective: 1100px; height: 440px; display: grid; place-items: center; }
+.ca-stack { position: relative; width: 340px; height: 420px; transform-style: preserve-3d; transform: rotateX(calc(14deg + var(--rx))) rotateY(calc(-24deg + var(--ry))); transition: transform .6s cubic-bezier(.2,.8,.2,1); }
+.ca-c { position: absolute; width: 300px; padding: 18px 20px; border-radius: 22px; transform-style: preserve-3d;
+  background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.18), 0 0 40px -12px var(--ca-neon); animation: ca-float 6s ease-in-out infinite; }
+.ca-c small { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(234,240,250,.6); margin-bottom: 8px; }
+.ca-c1 { left: 0; top: 0; transform: translateZ(-60px); animation-delay: -1s; }
+.ca-c2 { left: 40px; top: 168px; transform: translateZ(40px); display: flex; align-items: center; gap: 14px; background: linear-gradient(145deg, color-mix(in srgb, var(--ca-a) 70%, transparent), rgba(255,255,255,.06)); animation-delay: -3s; }
+.ca-c2 b { font-size: 18px; display: block; } .ca-c2 small { margin: 4px 0 0; letter-spacing: 0; text-transform: none; font-size: 12px; color: rgba(255,255,255,.75); }
+.ca-c3 { left: 10px; top: 292px; transform: translateZ(-10px); animation-delay: -4.5s; }
+@keyframes ca-float { 50% { translate: 0 -10px; } }
+.ca-live { display: grid; gap: 6px; font: 600 13px/1.3 var(--mono, ui-monospace, monospace); }
+.ca-live span { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; white-space: nowrap; }
+.ca-live b { font-family: inherit; color: #fff; } .ca-live em { font-style: normal; } .ca-live .up { color: #3EE6A8; } .ca-live .down { color: #FF7A7F; }
+.ca-spark { width: 100%; height: 54px; } .ca-spark path { fill: none; stroke: var(--ca-neon); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px var(--ca-neon)); stroke-dasharray: 300; animation: ca-draw 3.5s ease-in-out infinite alternate; }
+@keyframes ca-draw { from { stroke-dashoffset: 300; } to { stroke-dashoffset: 0; } }
+.ca-pills { display: flex; gap: 6px; margin-top: 8px; } .ca-pills span { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.1); }
+
+/* Glass sign-in panel */
+.ca-panel { position: relative; padding: 34px 32px 26px; border-radius: 26px; background: rgba(10, 18, 36, .78); border: 1px solid rgba(255,255,255,.12);
+  box-shadow: 0 40px 80px -30px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.1); }
+.ca-panel::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, var(--ca-neon), transparent 40%, transparent 60%, color-mix(in srgb, var(--ca-a) 80%, #fff)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .7; }
+.ca-brand { display: flex; align-items: center; gap: 10px; font-size: 17px; margin-bottom: 22px; }
+.ca-brand img, .ca-brand span { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; display: grid; place-items: center; font-weight: 800; background: var(--ca-a); color: var(--ca-on); box-shadow: 0 0 18px -4px var(--ca-neon); }
+.ca-panel h1 { font-size: clamp(26px, 3.2vw, 34px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; animation: ca-in .5s cubic-bezier(.2,.8,.2,1); }
+@keyframes ca-in { from { opacity: 0; translate: 0 8px; } }
+.ca-sub { color: rgba(234,240,250,.7); margin: 10px 0 22px; line-height: 1.5; }
+.ca-form { display: grid; gap: 14px; }
+.ca-in { display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 50px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: rgba(234,240,250,.6); transition: border-color .2s, box-shadow .2s; }
+.ca-in:focus-within { border-color: var(--ca-neon); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ca-neon) 25%, transparent); }
+.ca-in input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #fff; font: inherit; font-size: 15px; }
+.ca-in input::placeholder { color: rgba(234,240,250,.45); }
+.ca-btn { height: 52px; border: 0; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 800; cursor: pointer; color: var(--ca-on); display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--ca-a), color-mix(in srgb, var(--ca-a) 70%, var(--ca-neon))); box-shadow: 0 12px 30px -10px var(--ca-neon); transition: transform .2s, box-shadow .2s; }
+.ca-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 18px 36px -10px var(--ca-neon); }
+.ca-btn:disabled { opacity: .7; cursor: default; }
+.ca-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ca-link { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; color: var(--ca-neon); cursor: pointer; font-weight: 600; }
+.ca-link:hover { text-decoration: underline; }
+.ca-err { color: #FF8A8E; font-size: 14px; }
+.ca-check { color: rgba(234,240,250,.7); display: flex; gap: 10px; align-items: center; }
+.ca-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: rgba(234,240,250,.85); }
+.ca-safe { margin-top: 20px; font-size: 12px; color: rgba(234,240,250,.55); line-height: 1.5; }
+.ca-legal { text-align: center; font-size: 12px; color: rgba(234,240,250,.45); margin-top: 24px; }
+
+@media (max-width: 900px) {
+  .ca { justify-content: flex-start; }
+  .ca-wrap { grid-template-columns: 1fr; gap: 8px; }
+  .ca-scene { height: 236px; order: -1; margin-top: -10px; }
+  .ca-stack { height: 280px; transform: scale(.72) rotateX(calc(12deg + var(--rx))) rotateY(calc(-18deg + var(--ry))); }
+  .ca-c3 { display: none; }
+  .ca-panel { padding: 26px 20px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .ca-orb, .ca-floor::before, .ca-c, .ca-spark path { animation: none; } }
