@@ -10,6 +10,7 @@ import { Cashier } from './Cashier';
 import { Bell } from './Bell';
 import { Floating } from '../components/Floating';
 import { RunPanel } from './RunPanel';
+import { RealCelebration } from './RealCelebration';
 import { PageBoundary } from '../components/PageBoundary';
 import { useBotEngine } from './botEngine';
 import { AuthProvider, PreviewAuthProvider, useAuth } from '../lib/auth';
@@ -259,9 +260,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
         <div className="tp-page">
         {notice && <div className="tp-preview" role="status">{notice}</div>}
         {preview && <div className="tp-preview"><b>Client preview.</b> This is exactly what your clients see. Prices and charts are live; trading is off until a client logs in on your deployed site.</div>}
-        {account && !account.isVirtual && (
-          <div className="tp-real">You're on your <b>real</b> account. Switch to Demo in the top bar to practise.</div>
-        )}
+        {/* Real account: no standing banner; switching to Real shows a short celebration instead (RealCelebration). */}
+          <RealCelebration accountId={auth.account?.id} isReal={!!auth.account && !auth.account.isVirtual} />
           <PageBoundary resetKey={location.pathname}><Outlet context={{ site, bots, xmlBots, videos, runner, bot, dark, autoStop, setAutoStop, base, preview } satisfies TraderCtx} /></PageBoundary>
         </div>
         {noPanel ? null : panelOpen

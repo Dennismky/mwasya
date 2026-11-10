@@ -96,7 +96,7 @@ export default function QuickBot() {
         </select>
         <span className="hint">Percentages: last {stats.n || STATS_TICKS} ticks, live.</span>
       </section>
-      <CreateBot market={statsMarket} currency={currency} stats={stats} ready={ready} engine={engine} siteKey={site.subdomain} preview={preview} isReal={!!account && !account.isVirtual} autoStop={autoStop} setAutoStop={setAutoStop} />
+      <CreateBot market={statsMarket} currency={currency} stats={stats} ready={ready} engine={engine} siteKey={site.subdomain} preview={preview} autoStop={autoStop} setAutoStop={setAutoStop} />
 
       {runner.conn === 'error' && <p className="error" role="alert">Can't reach your Deriv account: {runner.connError}</p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -167,9 +167,9 @@ export default function QuickBot() {
  * It trades from this browser on the client's own Deriv account, buying in a single request so it catches the tick it waits for.
  * Results show in the Summary / Transactions / Journal panel.
  */
-function CreateBot({ market, currency, stats, ready, engine, siteKey, preview, isReal, autoStop, setAutoStop }: {
+function CreateBot({ market, currency, stats, ready, engine, siteKey, preview, autoStop, setAutoStop }: {
   market: string; currency: string; stats: { pct: number[]; n: number; rise: number; last?: number }; ready: boolean;
-  engine: ReturnType<typeof useTrader>['bot']; siteKey: string; preview: boolean; isReal: boolean; autoStop: boolean; setAutoStop: (on: boolean) => void;
+  engine: ReturnType<typeof useTrader>['bot']; siteKey: string; preview: boolean; autoStop: boolean; setAutoStop: (on: boolean) => void;
 }) {
   // EDIT HERE: settings a new client starts with in "Create your bot".
   const key = `mw_qb_own_${siteKey}`;
@@ -187,7 +187,6 @@ function CreateBot({ market, currency, stats, ready, engine, siteKey, preview, i
   const m = useMoney(currency);
 
   const run = () => {
-    if (isReal && !confirm(`Run your bot on your REAL account?\n\nMarket: ${symbolName(cfg.symbol)}\n${contractName(cfg)} · ${cfg.ticks} tick${cfg.ticks === 1 ? '' : 's'} · stake ${cfg.stake} ${currency}\nStops at +${cfg.takeProfit} / −${cfg.stopLoss} ${currency}.`)) return;
     void engine.run({ ...cfg, symbol: market });
   };
   const toggle = () => { setOpen((o) => { localStorage.setItem(`${key}_open`, o ? '0' : '1'); return !o; }); };

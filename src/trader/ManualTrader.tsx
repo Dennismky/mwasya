@@ -159,7 +159,6 @@ export default function ManualTrader() {
   const buy = async (type: string) => {
     const s = ws.current, q = quotes[type];
     if (!s || !q?.id || !account) return;
-    if (!account.isVirtual && !confirm(`Buy ${type} for ${q.ask.toFixed(2)} ${currency} on your REAL account?`)) return;
     setBuying(type); setError('');
     try {
       const r = await s.send<{ buy: { contract_id: number; buy_price: number; longcode?: string } }>({ buy: q.id, price: q.ask });

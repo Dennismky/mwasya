@@ -132,8 +132,6 @@ export default function BotBuilder() {
     let xml = editor.current?.xml() ?? latestXml.current;
     // Last check: the bot trades the market the client is looking at.
     if (isBotMarket(market) && xmlSymbol(xml) && xmlSymbol(xml) !== market) { editor.current?.setMarket(market); xml = onMarket(xml, market); }
-    const where = BOT_MARKETS.find((x) => x.id === xmlSymbol(xml))?.name ?? xmlSymbol(xml);
-    if (account && !account.isVirtual && !confirm(`Run ${meta.name} on your REAL account?\n\nMarket: ${where}\nIt trades exactly as built, using its own limits.`)) return;
     void bot.runXml(xml);
   };
 
