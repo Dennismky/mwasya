@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import BuyDomain from './BuyDomain';
 
 interface DnsRecord { type: string; name: string; value: string }
-interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; registeredUntil?: string | null }
+interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; registeredUntil?: string | null; verified?: boolean; configured?: boolean; secure?: boolean }
 
 /** Connect the mentor's own domain (e.g. statefx.pro): we attach it on Vercel and show the DNS records to set. */
 /** Connect a domain to one site: buy a new one, or connect one the mentor already owns. */
@@ -36,6 +36,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
   };
 
   const d = info?.domain;
+  const securing = info?.status === 'pending' && info.verified && info.configured && !info.secure;
   return (
     <div className="stack" style={{ gap: 14, padding: 16, borderRadius: 10, border: '1px solid var(--border)' }}>
       <b>Your own domain</b>
@@ -60,7 +61,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
           <div className="row" style={{ gap: 10, alignItems: 'center' }}>
             <span className="mono" style={{ fontWeight: 700 }}>{d}</span>
             <span className={`badge ${info?.status === 'verified' ? 'badge-green' : 'badge-blue'}`} style={info?.status === 'error' ? { background: 'var(--danger-tint)', color: 'var(--danger)' } : undefined}>
-              {info?.status === 'verified' ? 'Live' : info?.status === 'error' ? 'Problem' : 'Waiting for DNS'}
+              {info?.status === 'verified' ? 'Live' : info?.status === 'error' ? 'Problem' : securing ? 'Securing (https)' : 'Waiting for DNS'}
             </span>
             <span style={{ flex: 1 }} />
             <button className="btn btn-secondary" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check again'}</button>
@@ -69,6 +70,8 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
           {info?.registeredUntil && <p className="hint" style={{ color: 'var(--success)', fontWeight: 600 }}>✓ Registered and paid until {new Date(info.registeredUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
           {info?.status === 'verified' ? (
             <p className="hint">Your trading site is live at <a href={`https://${d}`} target="_blank" rel="noreferrer">https://{d}</a>.</p>
+          ) : securing ? (
+            <p className="hint">DNS is set. Your secure certificate is being issued; this usually takes a few minutes. Press Check again shortly. Share the link only once this says Live.</p>
           ) : (
             <>
               <p className="hint">Add {info?.records && info.records.length > 1 ? 'these DNS records' : 'this DNS record'}.</p>

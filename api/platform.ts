@@ -1169,7 +1169,8 @@ const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61
 /** /api/sites/:id/domain — POST { domain } connect one you own · GET re-check DNS · DELETE disconnect. */
 async function siteDomain(req: VercelRequest, res: VercelResponse, op: Operator, site: SiteFull) {
   if (!domainsConfigured()) return res.status(503).json({ error: 'Custom domains are not enabled yet. Ask the platform owner.' });
-  const verdict = (st: { verified: boolean; configured: boolean; error?: string }) => (st.error ? 'error' : st.verified && st.configured ? 'verified' : 'pending');
+  // Live only once https works too, so clients never land on a "not secure" warning.
+  const verdict = (st: { verified: boolean; configured: boolean; secure?: boolean; error?: string }) => (st.error ? 'error' : st.verified && st.configured && st.secure ? 'verified' : 'pending');
   if (req.method === 'POST') {
     if (!hasAccess(op, await getBilling())) return res.status(402).json({ error: 'payment_required' });
     if (!(await rateLimit(`domain:${op.id}`, 10, 3600))) return res.status(429).json({ error: 'Too many changes. Try again later.' });

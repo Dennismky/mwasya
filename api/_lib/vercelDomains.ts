@@ -20,7 +20,15 @@ async function call(path: string, init: RequestInit = {}) {
 }
 
 export interface DnsRecord { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string }
-export interface DomainState { verified: boolean; configured: boolean; records: DnsRecord[]; error?: string }
+export interface DomainState { verified: boolean; configured: boolean; secure?: boolean; records: DnsRecord[]; error?: string }
+
+/** True once the domain answers over https (its certificate is issued). DNS can be right minutes or hours before this. */
+async function answersHttps(domain: string): Promise<boolean> {
+  try {
+    const r = await fetch(`https://${domain}/`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(6000) });
+    return r.status > 0;
+  } catch { return false; }
+}
 
 /** Is the domain the apex (statefx.pro) or a subdomain (trade.brand.com)? Simple heuristic incl. two-part TLDs like co.ke. */
 export function isApex(domain: string): boolean {
@@ -65,7 +73,8 @@ export async function checkDomain(domain: string): Promise<DomainState> {
   const verification = (d.j.verification as { type: string; domain: string; value: string }[] | undefined) ?? [];
   const cfg = await call(`/v6/domains/${encodeURIComponent(domain)}/config`);
   const configured = cfg.ok && cfg.j.misconfigured === false;
-  return { verified, configured, records: recordsFor(domain, verified ? [] : verification) };
+  const secure = verified && configured ? await answersHttps(domain) : false;
+  return { verified, configured, secure, records: recordsFor(domain, verified ? [] : verification) };
 }
 
 /* ---------- Registrar (buying domains) — https://vercel.com/docs/rest-api/domains-registrar ---------- */
