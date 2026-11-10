@@ -2,7 +2,7 @@ import { brandInk, brandNeon, onBrand } from '../lib/brandText';
 import { SocialLinks } from '../components/Socials';
 import type { Socials } from '../shared/socials';
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode, useLayoutEffect } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation, useOutletContext, Outlet } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useOutletContext, Outlet } from 'react-router-dom';
 import { Icon } from '../components/ui';
 import { ToTop } from '../components/motion';
 import { AccountSwitcher } from './AccountSwitcher';
@@ -161,13 +161,31 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
     document.addEventListener('visibilitychange', onHide);
     return () => document.removeEventListener('visibilitychange', onHide);
   }, [autoStop]);
-  // …and when the client leaves the bot pages (Bot Builder / Quick Bot) for another tool.
+  // …and when the client leaves the page the bot was started on (moving between Bot Builder and Quick Bot is fine).
+  // A bot started from the results panel on D-Circles keeps running while the client stays on D-Circles.
+  const BOT_PAGES = /\/(bot-builder|quick-bot)$/;
+  const startedOn = useRef<string | null>(null);
   useEffect(() => {
-    if (autoStop && !/\/(bot-builder|quick-bot)$/.test(location.pathname) && botRef.current.state === 'running') {
-      botRef.current.log('info', 'You left the bot pages, so the bot is stopping after its open trade.');
-      botRef.current.stop();
-    }
-  }, [location.pathname, autoStop]);
+    if (bot.state === 'running' && startedOn.current === null) startedOn.current = location.pathname;
+    if (bot.state === 'idle') startedOn.current = null;
+  }, [bot.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const from = startedOn.current;
+    if (!autoStop || botRef.current.state !== 'running' || !from || from === location.pathname) return;
+    if (BOT_PAGES.test(from) && BOT_PAGES.test(location.pathname)) return;
+    botRef.current.log('info', 'You left the page the bot was started on, so it is stopping after its open trade.');
+    botRef.current.stop();
+  }, [location.pathname, autoStop]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Run from the results panel (any page): the bot last set up in Bot Builder, saved on this device.
+  const navigate = useNavigate();
+  const runSaved = () => {
+    const xml = localStorage.getItem(`mw_bot_${site.subdomain}_xml`);
+    if (!xml) { navigate(`${base}/bot-builder`); return; }
+    startedOn.current = location.pathname;
+    void bot.runXml(xml);
+  };
+  const savedBotName = (() => { try { return (JSON.parse(localStorage.getItem(`mw_bot_${site.subdomain}_name`) ?? 'null') as { name?: string } | null)?.name ?? null; } catch { return null; } })();
   const modeKey = `mw_mode_${site.subdomain}`;
   const [mode, setMode] = useState<'dark' | 'light'>(() => (localStorage.getItem(modeKey) === 'dark' || localStorage.getItem(modeKey) === 'light' ? localStorage.getItem(modeKey) as 'dark' | 'light' : site.theme === 'dark' ? 'dark' : 'light'));
   const toggleMode = () => setMode((m) => { const n = m === 'dark' ? 'light' : 'dark'; localStorage.setItem(modeKey, n); return n; });
@@ -268,7 +286,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
           ? <>
               {/* Phones: tapping the dimmed page above the sheet closes it. */}
               <button className="rp-scrim" aria-label="Close results" tabIndex={-1} onClick={() => togglePanel(false)} />
-              <RunPanel bot={bot} currency={auth.account?.currency ?? 'USD'} onCollapse={() => togglePanel(false)} />
+              <RunPanel bot={bot} currency={auth.account?.currency ?? 'USD'} onCollapse={() => togglePanel(false)}
+                onRun={preview || !auth.account ? undefined : runSaved} botName={savedBotName} />
             </>
           : <>
               <button className="rp-open" aria-label="Show results panel" title="Results" onClick={() => togglePanel(true)}>«<span>Results</span></button>

@@ -6,7 +6,11 @@ type Engine = ReturnType<typeof useBotEngine>;
 type Tab = 'summary' | 'transactions' | 'journal';
 
 /** Summary / Transactions / Journal: the same results panel on every page of the client site. */
-export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency: string; onCollapse: () => void }) {
+export function RunPanel({ bot, currency, onCollapse, onRun, botName }: {
+  bot: Engine; currency: string; onCollapse: () => void;
+  /** Runs the saved Bot Builder bot from here (any page). Missing in the preview. */
+  onRun?: () => void; botName?: string | null;
+}) {
   const [tab, setTab] = useState<Tab>('summary');
   // Amounts follow the USD / KSh switch in the account menu, like the balance does (journal lines included).
   const m$ = useMoney(currency);
@@ -85,15 +89,19 @@ export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency:
         <Stat k="Total profit/loss" v={signed(s.pnl, false)} tone={s.pnl > 0 ? 'ok' : s.pnl < 0 ? 'bad' : undefined} />
       </div>
       {/* EDIT HERE: while a bot runs, a small Stop sits where the clear button is (any page: D-Circles, Charts…). */}
-      {/* A small button at the bottom: Stop while a bot runs, Clear otherwise. */}
+      {/* EDIT HERE: the bottom row. Run (the bot last set up in Bot Builder) / Stop while it runs, plus a small clear icon. */}
       <div className="bw-stopline">
         {running ? (
           <button className="bw-stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
             {bot.state === 'stopping' ? 'Stopping…' : '■ Stop bot'}
           </button>
-        ) : (
-          <button className="bw-clear" disabled={s.runs + bot.journal.length === 0} onClick={clear} title="Clear transactions, journal and totals">🗑 Clear</button>
+        ) : onRun && (
+          <button className="bw-go" onClick={onRun} title={botName ? `Run ${botName}` : 'Set up a bot in Bot Builder'}>
+            <span>▶ Run</span>{botName ? <span className="bw-go-name">{botName}</span> : <span>bot</span>}
+          </button>
         )}
+        <button className="bw-clear-ico" disabled={running || s.runs + bot.journal.length === 0} onClick={clear}
+          title={running ? 'Stop the bot to clear' : 'Clear transactions, journal and totals'} aria-label="Clear transactions and results">🗑</button>
       </div>
     </aside>
   );
