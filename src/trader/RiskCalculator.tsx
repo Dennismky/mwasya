@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { toast } from '../components/motion';
 import { DEFAULT_CONFIG } from './botEngine';
 import { useTrader } from './TraderApp';
+import { useMoney } from '../lib/fx';
 
 // EDIT HERE: Daily Plan presets (target %, stop loss %, losing trades allowed).
 const PLANS = {
@@ -13,7 +14,6 @@ const PLANS = {
 } as const;
 type PlanKey = keyof typeof PLANS | 'custom';
 
-const money = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** Daily plan: a profit target, a stop loss and a stake that fits them. Pure maths, nothing is sent anywhere. */
 export default function RiskCalculator() {
@@ -22,6 +22,8 @@ export default function RiskCalculator() {
   const navigate = useNavigate();
   const live = Number(String(auth.balance).replace(/[^\d.]/g, ''));
   const currency = auth.account?.currency ?? 'USD';
+  // The plan's results follow the USD / KSh switch; the boxes you type in stay in the account's currency.
+  const money = useMoney(currency).money;
 
   const [balance, setBalance] = useState(live > 0 ? String(live) : '100');
   const [plan, setPlan] = useState<PlanKey>('safe');
@@ -96,8 +98,8 @@ export default function RiskCalculator() {
       {!r ? <p className="error">Enter positive numbers. Stop loss must be below 100%.</p> : (
         <>
           <div className="dp-tiles">
-            <section className="card dp-tile dp-win spot"><small>STOP AT PROFIT</small><b className="mono">+{money(r.goal)}</b><span>Balance {money(r.up)} {currency}</span></section>
-            <section className="card dp-tile dp-loss spot"><small>STOP AT LOSS</small><b className="mono">−{money(r.loss)}</b><span>Balance {money(r.down)} {currency}</span></section>
+            <section className="card dp-tile dp-win spot"><small>STOP AT PROFIT</small><b className="mono">+{money(r.goal)}</b><span>Balance {money(r.up)}</span></section>
+            <section className="card dp-tile dp-loss spot"><small>STOP AT LOSS</small><b className="mono">−{money(r.loss)}</b><span>Balance {money(r.down)}</span></section>
             <section className="card dp-tile spot"><small>STAKE PER TRADE</small><b className="mono">{money(r.stake)}</b><span>{r.tooSmall ? 'Raised to the 0.35 minimum' : `${trades} losses reach your limit`}</span></section>
             <section className="card dp-tile spot"><small>WINS TO HIT TARGET</small><b className="mono">{r.wins}</b><span>Net wins at this stake</span></section>
           </div>
@@ -114,7 +116,7 @@ export default function RiskCalculator() {
           </section>
 
           <ol className="dp-steps">
-            <li><span>1</span>Trade at <b className="mono">{money(r.stake)} {currency}</b> per trade.</li>
+            <li><span>1</span>Trade at <b className="mono">{money(r.stake)}</b> per trade.</li>
             <li><span>2</span>Stop for the day at <b className="mono">+{money(r.goal)}</b>.</li>
             <li><span>3</span>Stop for the day at <b className="mono">−{money(r.loss)}</b>.</li>
           </ol>

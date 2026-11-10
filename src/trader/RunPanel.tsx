@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { useBotEngine } from './botEngine';
-import { showMoney, useDisplayCurrency } from '../lib/fx';
+import { useMoney } from '../lib/fx';
 
 type Engine = ReturnType<typeof useBotEngine>;
 type Tab = 'summary' | 'transactions' | 'journal';
@@ -8,14 +8,10 @@ type Tab = 'summary' | 'transactions' | 'journal';
 /** Summary / Transactions / Journal: the same results panel on every page of the client site. */
 export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency: string; onCollapse: () => void }) {
   const [tab, setTab] = useState<Tab>('summary');
-  // Amounts follow the USD / KSh switch in the account menu, like the balance does.
-  const fx = useDisplayCurrency();
-  const inKes = fx.cur === 'KES' && currency.toUpperCase() === 'USD' && !!fx.rate;
-  const money = (n: number) => showMoney(n, currency, fx);
+  // Amounts follow the USD / KSh switch in the account menu, like the balance does (journal lines included).
+  const m$ = useMoney(currency);
+  const inKes = m$.kes, money = m$.money, num = m$.num, journalText = m$.text;
   const signed = (n: number, plusSign = true) => `${n > 0 && plusSign ? '+' : n < 0 ? '-' : ''}${money(Math.abs(n))}`;
-  const num = (n: number) => (inKes ? (n * fx.rate!).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : n.toFixed(2));
-  // Journal lines carry amounts as text ("Won 0.95 USD. Total +1.20."): every 2-decimal amount is money.
-  const journalText = (s: string) => (inKes ? s.replace(/([+-]?)(\d+\.\d{2})(?: USD)?/g, (_m, sign: string, v: string) => `${sign}KSh ${num(Number(v))}`) : s);
   const s = bot.summary;
   const running = bot.state !== 'idle';
   // Clears transactions, journal and the totals together (they are one record of this session).
@@ -71,7 +67,8 @@ export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency:
           </ul>
         </>))}
         {tab === 'journal' && (bot.journal.length === 0 ? <p className="bw-empty">Every executed trade and every bot step is logged here.</p> : (<>
-          <ClearBar count={bot.journal.length} what="entry" plural="entries" running={running} onClear={clear} />
+          {/* The Journal clears on its own, at once, even while a bot runs (trades and totals stay). */}
+          <ClearBar count={bot.journal.length} what="entry" plural="entries" label="Clear" title="Clear the journal" onClear={bot.clearJournal} />
           <ul className="bb-list bb-journal">
             {bot.journal.map((j, i) => (
               <li key={i} className={`bb-j ${j.level}`}><small className="mono">{new Date(j.t).toLocaleTimeString()}</small><span>{journalText(j.text)}</span></li>
@@ -95,11 +92,13 @@ export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency:
 }
 
 /** "6 transactions · 🗑 Clear" above a list. Clearing waits until the bot has stopped (its open trade is still tracked). */
-function ClearBar({ count, what, plural, running, onClear }: { count: number; what: string; plural?: string; running: boolean; onClear: () => void }) {
+function ClearBar({ count, what, plural, running = false, label = '🗑 Clear', title = 'Clear transactions, journal and totals', onClear }: {
+  count: number; what: string; plural?: string; running?: boolean; label?: string; title?: string; onClear: () => void;
+}) {
   return (
     <div className="bw-clearbar">
       <span>{count} {count === 1 ? what : plural ?? `${what}s`}</span>
-      <button disabled={running} title={running ? 'Stop the bot to clear' : 'Clear transactions, journal and totals'} onClick={onClear}>🗑 Clear</button>
+      <button disabled={running} title={running ? 'Stop the bot to clear' : title} onClick={onClear}>{label}</button>
     </div>
   );
 }

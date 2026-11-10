@@ -8,6 +8,7 @@ import type { ChartLine } from './TickChart';
 import { ChartView } from './Charts';
 import { symbolName } from './ticks';
 import { useMarket } from './market';
+import { useMoney } from '../lib/fx';
 
 type Kind = 'risefall' | 'higherlower' | 'touch' | 'overunder' | 'evenodd' | 'matchdiff' | 'accu' | 'multipliers';
 const KINDS: { id: Kind; label: string; needs: string }[] = [
@@ -45,6 +46,7 @@ export default function ManualTrader() {
   const { bot: journal } = useTrader();
   const account = auth.account;
   const currency = account?.currency ?? 'USD';
+  const m = useMoney(currency); // prices and results follow the USD / KSh switch (the stake is typed in the account's currency)
   const isPreview = account?.id === PREVIEW_ACCOUNT_ID;
   const [symbol, setSymbol] = useMarket(); // shared with D-Circles, Charts, Signals and the bots
   const [kind, setKind] = useState<Kind>('risefall');
@@ -277,7 +279,7 @@ export default function ManualTrader() {
 
         {kind === 'accu' && accuQuote?.maxPayout !== undefined && (
           <div className="mt2-box mt2-facts">
-            <span>Max. payout</span><b className="mono">{accuQuote.maxPayout.toLocaleString(undefined, { minimumFractionDigits: 2 })} {currency}</b>
+            <span>Max. payout</span><b className="mono">{m.money(accuQuote.maxPayout)}</b>
             <span>Max. ticks</span><b className="mono">{accuQuote.maxTicks} ticks</b>
           </div>
         )}
@@ -290,7 +292,7 @@ export default function ManualTrader() {
             return (
               <button key={side.type} className={`mt2-buy ${side.tone}`} disabled={isPreview || !q?.id || buying !== null || oneSideBusy} onClick={() => buy(side.type)}>
                 <span className="mt2-buy-main">{buying === side.type ? 'Buying…' : `${side.label}${pred}`}</span>
-                <span className="mt2-buy-sub mono">{q?.error ? '—' : q ? (showPayout ? `Payout ${q.payout.toFixed(2)} ${currency}` : `${q.ask.toFixed(2)} ${currency}`) : '…'}</span>
+                <span className="mt2-buy-sub mono">{q?.error ? '—' : q ? (showPayout ? `Payout ${m.money(q.payout)}` : m.money(q.ask)) : '…'}</span>
               </button>
             );
           })}
@@ -307,10 +309,10 @@ export default function ManualTrader() {
               <div key={c.id} className="pos-row">
                 <div className="stack" style={{ gap: 2, minWidth: 0 }}>
                   <span style={{ fontWeight: 600 }}>{c.type} · {symbolName(c.symbol).replace(' Index', '')}</span>
-                  <span className="hint">{c.sold ? (c.status === 'won' || c.profit > 0 ? 'Won' : c.status === 'lost' || c.profit < 0 ? 'Lost' : 'Closed') : `Open${c.ticks ? ` · ${c.ticks} ticks` : ''}`} · stake {c.buy.toFixed(2)}</span>
+                  <span className="hint">{c.sold ? (c.status === 'won' || c.profit > 0 ? 'Won' : c.status === 'lost' || c.profit < 0 ? 'Lost' : 'Closed') : `Open${c.ticks ? ` · ${c.ticks} ticks` : ''}`} · stake {m.money(c.buy)}</span>
                 </div>
                 <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                  <b className="mono" style={{ color: c.profit > 0 ? 'var(--success)' : c.profit < 0 ? 'var(--danger)' : undefined }}>{c.profit >= 0 ? '+' : ''}{c.profit.toFixed(2)}</b>
+                  <b className="mono" style={{ color: c.profit > 0 ? 'var(--success)' : c.profit < 0 ? 'var(--danger)' : undefined }}>{m.signed(c.profit)}</b>
                   {c.validToSell && SELLABLE.has(c.type) && <button className="btn btn-secondary" style={{ padding: '4px 10px' }} onClick={() => sell(c.id)}>Sell</button>}
                 </div>
               </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PREVIEW_ACCOUNT_ID, useAuth } from '../lib/auth';
 import { accountSocket, type DerivSocket } from '../lib/derivWs';
 import { symbolName } from './ticks';
+import { useMoney } from '../lib/fx';
 
 type Tab = 'open' | 'statement' | 'profit';
 interface OpenPos { contract_id: number; contract_type: string; symbol: string; buy_price: number; bid_price?: number; profit: number; is_valid_to_sell: boolean; purchase_time: number; display?: string }
@@ -11,7 +12,6 @@ interface Closed { contract_id: number; contract_type?: string; buy_price: numbe
 const PAGE = 25;
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? 0 : Number(v));
 const when = (e: number) => new Date(e * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-const money = (n: number) => `${n >= 0 ? '' : '−'}${Math.abs(n).toFixed(2)}`;
 
 /** Deriv account reports: open positions (live), statement and profit table. */
 export default function Reports() {
@@ -51,6 +51,7 @@ export default function Reports() {
 }
 
 function OpenPositions({ ws, currency, onChange }: { ws: DerivSocket; currency: string; onChange: () => void }) {
+  const m = useMoney(currency);
   const [pos, setPos] = useState<Record<number, OpenPos>>({});
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -98,7 +99,7 @@ function OpenPositions({ ws, currency, onChange }: { ws: DerivSocket; currency: 
     <section className="card stack" style={{ gap: 10 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <b>{list.length} open position{list.length === 1 ? '' : 's'}</b>
-        {list.length > 0 && <b className="mono" style={{ color: total >= 0 ? 'var(--success)' : 'var(--danger)' }}>{total >= 0 ? '+' : ''}{total.toFixed(2)} {currency}</b>}
+        {list.length > 0 && <b className="mono" style={{ color: total >= 0 ? 'var(--success)' : 'var(--danger)' }}>{m.signed(total)}</b>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {!loaded ? <p className="muted"><span className="spinner" />Loading…</p> : list.length === 0 ? <p className="muted">No open trades right now.</p> : (
@@ -110,9 +111,9 @@ function OpenPositions({ ws, currency, onChange }: { ws: DerivSocket; currency: 
                 <tr key={p.contract_id}>
                   <td><b>{p.contract_type}</b><div className="hint mono">#{p.contract_id}</div></td>
                   <td>{p.display || symbolName(p.symbol)}</td>
-                  <td className="mono">{p.buy_price.toFixed(2)}</td>
-                  <td className="mono">{p.bid_price ? p.bid_price.toFixed(2) : '—'}</td>
-                  <td className="mono" style={{ color: p.profit >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{p.profit >= 0 ? '+' : ''}{p.profit.toFixed(2)}</td>
+                  <td className="mono">{m.num(p.buy_price)}</td>
+                  <td className="mono">{p.bid_price ? m.num(p.bid_price) : '—'}</td>
+                  <td className="mono" style={{ color: p.profit >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{m.signed(p.profit, false)}</td>
                   <td>{p.is_valid_to_sell && <button className="btn btn-secondary" style={{ padding: '4px 10px' }} onClick={() => sell(p.contract_id)}>Sell</button>}</td>
                 </tr>
               ))}
@@ -147,6 +148,7 @@ function Pager({ page, setPage, count }: { page: number; setPage: (p: number) =>
 }
 
 function Statement({ ws, currency }: { ws: DerivSocket; currency: string }) {
+  const m = useMoney(currency);
   const load = useCallback(async (offset: number) => {
     const r = await ws.send<{ statement?: { transactions?: Record<string, unknown>[] } }>({ statement: 1, description: 1, limit: PAGE, offset });
     return (r.statement?.transactions ?? []).map((t) => ({
@@ -168,8 +170,8 @@ function Statement({ ws, currency }: { ws: DerivSocket; currency: string }) {
                   <td className="hint" style={{ whiteSpace: 'nowrap' }}>{when(t.transaction_time)}</td>
                   <td style={{ textTransform: 'capitalize' }}>{t.action_type}</td>
                   <td className="hint" style={{ minWidth: 220 }}>{t.longcode ?? (t.contract_id ? `#${t.contract_id}` : '—')}</td>
-                  <td className="mono" style={{ color: t.amount >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{money(t.amount)}</td>
-                  <td className="mono">{t.balance_after.toFixed(2)} {currency}</td>
+                  <td className="mono" style={{ color: t.amount >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{m.signed(t.amount, false)}</td>
+                  <td className="mono">{m.money(t.balance_after)}</td>
                 </tr>
               ))}
             </tbody>
@@ -182,6 +184,7 @@ function Statement({ ws, currency }: { ws: DerivSocket; currency: string }) {
 }
 
 function ProfitTable({ ws, currency }: { ws: DerivSocket; currency: string }) {
+  const m = useMoney(currency);
   const load = useCallback(async (offset: number) => {
     const r = await ws.send<{ profit_table?: { transactions?: Record<string, unknown>[] } }>({ profit_table: 1, description: 1, limit: PAGE, offset, sort: 'DESC' });
     return (r.profit_table?.transactions ?? []).map((t) => ({
@@ -195,7 +198,7 @@ function ProfitTable({ ws, currency }: { ws: DerivSocket; currency: string }) {
   return (
     <section className="card stack" style={{ gap: 10 }}>
       {error && <p className="error" role="alert">{error}</p>}
-      {rows && rows.length > 0 && <b className="mono" style={{ color: total >= 0 ? 'var(--success)' : 'var(--danger)' }}>Page total: {total >= 0 ? '+' : ''}{total.toFixed(2)} {currency}</b>}
+      {rows && rows.length > 0 && <b className="mono" style={{ color: total >= 0 ? 'var(--success)' : 'var(--danger)' }}>Page total: {m.signed(total)}</b>}
       {!rows ? <p className="muted"><span className="spinner" />Loading…</p> : rows.length === 0 ? <p className="muted">No closed trades yet.</p> : (
         <div style={{ overflowX: 'auto' }}>
           <table className="table">
@@ -207,9 +210,9 @@ function ProfitTable({ ws, currency }: { ws: DerivSocket; currency: string }) {
                   <tr key={r.contract_id}>
                     <td className="hint" style={{ whiteSpace: 'nowrap' }}>{when(r.purchase_time)}</td>
                     <td style={{ minWidth: 200 }}><b>{r.contract_type ?? r.shortcode?.split('_')[0] ?? 'Contract'}</b><div className="hint">{r.longcode ?? (r.underlying_symbol ? symbolName(r.underlying_symbol) : '')}</div></td>
-                    <td className="mono">{r.buy_price.toFixed(2)}</td>
-                    <td className="mono">{r.sell_price.toFixed(2)}</td>
-                    <td className="mono" style={{ color: pl >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{pl >= 0 ? '+' : ''}{pl.toFixed(2)}</td>
+                    <td className="mono">{m.num(r.buy_price)}</td>
+                    <td className="mono">{m.num(r.sell_price)}</td>
+                    <td className="mono" style={{ color: pl >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 700 }}>{m.signed(pl, false)}</td>
                   </tr>
                 );
               })}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { InfoTip, TIPS } from '../components/InfoTip';
 import type { BotConfig } from './botEngine';
 import { BOT_MARKETS } from './market';
+import { useMoney } from '../lib/fx';
 
 /**
  * The strategy settings a client fills in: market, contract, digit, ticks, entry, stake, martingale, limits.
@@ -83,6 +84,9 @@ export function StrategyFields({ cfg, setCfg, currency, market = true, disabled 
 export function Field({ id, label, value, onChange, suffix, tip }: { id: string; label: string; value: number; onChange: (v: string) => void; suffix?: string; tip?: string }) {
   const [text, setText] = useState(String(value));
   useEffect(() => { if (Number(text) !== value) setText(String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Amounts are typed in the account's currency (Deriv trades in it); with KSh chosen, the shilling value shows under the box.
+  const m = useMoney(suffix ?? 'USD');
+  const typed = Number(text);
   return (
     <div className="field" style={{ flex: 1, minWidth: 130 }}>
       <label className="label" htmlFor={id}>{label}{tip && <InfoTip>{tip}</InfoTip>}</label>
@@ -90,6 +94,7 @@ export function Field({ id, label, value, onChange, suffix, tip }: { id: string;
         <input id={id} className="input mono" inputMode="decimal" value={text} onChange={(e) => { const v = e.target.value.replace(/[^\d.]/g, ''); setText(v); onChange(v); }} />
         {suffix && <span className="addon">{suffix}</span>}
       </div>
+      {m.kes && suffix && text !== '' && Number.isFinite(typed) && <small className="hint mono fx-hint">≈ {m.money(typed)}</small>}
     </div>
   );
 }

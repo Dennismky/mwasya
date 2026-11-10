@@ -10,6 +10,7 @@ import { BOT_MARKETS, isBotMarket, useMarket } from './market';
 import { decimalsOf, lastDigit, symbolName, useTicks } from './ticks';
 import { DEFAULT_CONFIG, type BotConfig } from './botEngine';
 import { StrategyFields, contractName, strategyProblems } from './StrategyForm';
+import { useMoney } from '../lib/fx';
 
 // EDIT HERE: how many recent ticks the percentages on each Quick Bot card are worked out from.
 const STATS_TICKS = 1000;
@@ -50,6 +51,7 @@ export default function QuickBot() {
   const [error, setError] = useState('');
   const account = auth.account;
   const currency = account?.currency ?? 'USD';
+  const m = useMoney(currency); // amounts follow the USD / KSh switch
   const runList = Object.values(runner.runs).sort((a, b) => b.start_time - a.start_time);
   // One market for every bot: the one the client analyses in D-Circles / Charts. Volatility bots run on it, so a bot
   // never trades a different volatility than the one studied. Bots built for other markets keep their own.
@@ -126,9 +128,9 @@ export default function QuickBot() {
                   </div>
                 )}
                 <dl className="bot-facts">
-                  <div><dt>Stake</dt><dd className="mono">{p.initial_stake} {currency}</dd></div>
-                  <div><dt>Take profit</dt><dd className="mono">{p.take_profit} {currency}</dd></div>
-                  <div><dt>Stop loss</dt><dd className="mono">{p.stop_loss} {currency}</dd></div>
+                  <div><dt>Stake</dt><dd className="mono">{m.money(Number(p.initial_stake))}</dd></div>
+                  <div><dt>Take profit</dt><dd className="mono">{m.money(Number(p.take_profit))}</dd></div>
+                  <div><dt>Stop loss</dt><dd className="mono">{m.money(Number(p.stop_loss))}</dd></div>
                   <div><dt>Max trades</dt><dd className="mono">{p.max_contracts}</dd></div>
                 </dl>
                 <span className="hint">{d.after}</span>
@@ -182,6 +184,7 @@ function CreateBot({ market, currency, stats, ready, engine, siteKey, preview, i
   const wins = winningDigits(cfg.contract, String(cfg.prediction));
   const winPct = wins ? stats.pct.reduce((s, p, d) => s + (wins(d) ? p : 0), 0) : cfg.contract === 'CALL' ? stats.rise : 100 - stats.rise;
   const s = engine.summary;
+  const m = useMoney(currency);
 
   const run = () => {
     if (isReal && !confirm(`Run your bot on your REAL account?\n\nMarket: ${symbolName(cfg.symbol)}\n${contractName(cfg)} · ${cfg.ticks} tick${cfg.ticks === 1 ? '' : 's'} · stake ${cfg.stake} ${currency}\nStops at +${cfg.takeProfit} / −${cfg.stopLoss} ${currency}.`)) return;
@@ -202,7 +205,7 @@ function CreateBot({ market, currency, stats, ready, engine, siteKey, preview, i
       {open && <StrategyFields cfg={cfg} setCfg={setCfg} currency={currency} market={false} disabled={running} />}
       <div className="qb-create-foot">
         <div className="qb-win"><b className="mono">{ready && stats.n ? `${winPct.toFixed(1)}%` : '…'}</b><span>{contractName(cfg)} · of the last {stats.n || 1000} ticks</span></div>
-        {running && <span className="mono qb-live">{s.runs} runs · <b style={{ color: s.pnl >= 0 ? 'var(--success)' : 'var(--danger)' }}>{s.pnl >= 0 ? '+' : ''}{s.pnl.toFixed(2)} {currency}</b></span>}
+        {running && <span className="mono qb-live">{s.runs} runs · <b style={{ color: s.pnl >= 0 ? 'var(--success)' : 'var(--danger)' }}>{m.signed(s.pnl)}</b></span>}
         <label className="bw-autostop" title="Stops after the open trade when you switch browser tab, minimise, lock your phone, or open a page other than the bots.">
           <input type="checkbox" checked={autoStop} onChange={(e) => setAutoStop(e.target.checked)} />
           <span className="bw-switch" aria-hidden="true" />Stop when I leave

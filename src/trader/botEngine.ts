@@ -162,6 +162,8 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
   }, [state, log]);
 
   const reset = useCallback(() => { if (state === 'idle') { setTrades([]); setJournal([]); } }, [state]);
+  /** Empty the Journal only (any time, even while a bot runs). Trades and totals stay. */
+  const clearJournal = useCallback(() => setJournal([]), []);
 
   // Other tools (Manual Trader, …) log their trades here too, so every page shows one Journal.
   const recordBuy = useCallback((t: { id: number; type: string; stake: number; payout: number; source: string }) => {
@@ -183,5 +185,5 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
     lost: settled.filter((t) => t.status === 'lost').length,
     pnl: settled.reduce((s, t) => s + t.profit, 0),
   };
-  return { state, trades, journal, summary, run, runXml, stop, reset, recordBuy, recordSettle, log, ready: !!ws.current };
+  return { state, trades, journal, summary, run, runXml, stop, reset, clearJournal, recordBuy, recordSettle, log, ready: !!ws.current };
 }
