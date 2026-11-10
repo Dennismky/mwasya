@@ -2758,15 +2758,17 @@ h1 { line-height: 1.12; }
 .pf-menu button:hover { background: var(--bg-alt); }
 .pf-menu .pf-del { color: var(--danger); }
 
-/* ---------- Client site, dark mode: text in the brand colour ----------
-   A dark brand colour (navy, charcoal) disappears on the dark background, so text uses a light tint of it.
+/* ---------- Client site: text in the brand colour ----------
+   --accent-ink and --on-accent are worked out from the chosen colour in lib/brandText.ts, so text stays visible with any colour.
    Buttons and backgrounds keep the exact brand colour. */
-/* EDIT HERE: how light the tint is. The percentage is how much brand colour stays in it. */
-.tp-dark { --accent-ink: color-mix(in srgb, var(--accent, var(--primary)) 42%, #fff); }
-.tp-dark a:not([class]), .tp-dark a:not([class]):hover, .tp-dark .eyebrow, .tp-dark .icon-tile, .tp-dark .badge-blue, .tp-dark .step-num,
-.tp-dark .tp-tile-icon, .tp-dark .link-btn, .tp-dark .tp-bottom .on, .tp-dark .tp-sheet-item.on, .tp-dark .infotip-btn:hover, .tp-dark .infotip-btn:focus-visible,
-.tp-dark .sg-top small, .tp-dark .cx-tabs button.on, .tp-dark .cx-secondary, .tp-dark .cx-chips span, .tp-dark .mt2-stats span.now, .tp-dark .mt2-type-list button.on,
-.tp-dark .bw-pill, .tp-dark .dc2-pop > button.on, .tp-dark .cm-ic, .tp-dark .cm-act, .tp-dark .cm-save button, .tp-dark .cm-clear, .tp-dark .empty-ico,
-.tp-dark .qb-win b, .tp-dark .qb-digits span.win b, .tp-dark .an-text a, .tp-dark .tp-tab.active, .tp-dark .fc3-card a,
-.tp-dark .sg2-board .sg-th.col-even .c-even, .tp-dark .sg2-board .sg-th.col-odd .c-odd, .tp-dark .sg2-board .sg-th.col-match .c-match,
-.tp-dark .sg2-board .sg-th.col-differ .c-differ, .tp-dark .sg2-board .sg-th.col-rise .c-rise, .tp-dark .sg2-board .sg-th.col-fall .c-fall { color: var(--accent-ink); }
+.tp a:not([class]), .tp a:not([class]):hover, .tp .eyebrow, .tp .icon-tile, .tp .badge-blue, .tp .step-num,
+.tp .tp-tile-icon, .tp .link-btn, .tp .tp-bottom .on, .tp .tp-sheet-item.on, .tp .infotip-btn:hover, .tp .infotip-btn:focus-visible,
+.tp .sg-top small, .tp .cx-tabs button.on, .tp .cx-secondary, .tp .cx-chips span, .tp .mt2-stats span.now, .tp .mt2-type-list button.on,
+.tp .bw-pill, .tp .dc2-pop > button.on, .tp .cm-ic, .tp .cm-act, .tp .cm-save button, .tp .cm-clear, .tp .empty-ico,
+.tp .qb-win b, .tp .qb-digits span.win b, .tp .an-text a, .tp .tp-tab.active, .tp .fc3-card a,
+.tp .sg2-board .sg-th.col-even .c-even, .tp .sg2-board .sg-th.col-odd .c-odd, .tp .sg2-board .sg-th.col-match .c-match,
+.tp .sg2-board .sg-th.col-differ .c-differ, .tp .sg2-board .sg-th.col-rise .c-rise, .tp .sg2-board .sg-th.col-fall .c-fall { color: var(--accent-ink); }
+
+/* Text placed ON the brand colour: white, or dark on pale colours. */
+.tp .btn-primary, .tp .btn-primary:hover:not(:disabled), .tp .tp-deposit, .tp .digits button.on, .tp .totop, .tp .dp-steps li > span, .tp .as-tick, .tp .sg-row:first-child .sg-rank, .tp .tu-num, .tp .tp-drawer-link.on, .tp .cx-primary, .tp .mt2-type-ic, .tp .bw-quick, .tp .qs-step header span, .tp .bb-step header span, .tp .fl-bell, .tp .an-new, .tp .dc2-mk-ic, .tp .dc2-tools > button i, .tp .sg2-kind.on, .tp .sg2-digits button.on, .tp .cm-side button em, .tp .dc2-placing, .tp .tk-live, .tp .brand-mark, .tp .sl-cta, .tp .sl-steps li::before { color: var(--on-accent); }
+.lg .lg-secure em, .lg .auth-link { color: var(--lg-ink); }

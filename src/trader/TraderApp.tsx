@@ -1,6 +1,7 @@
+import { brandInk, onBrand } from '../lib/brandText';
 import { SocialLinks } from '../components/Socials';
 import type { Socials } from '../shared/socials';
-import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ReactNode, useLayoutEffect } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation, useOutletContext, Outlet } from 'react-router-dom';
 import { Icon } from '../components/ui';
 import { ToTop } from '../components/motion';
@@ -154,6 +155,14 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const [mode, setMode] = useState<'dark' | 'light'>(() => (localStorage.getItem(modeKey) === 'dark' || localStorage.getItem(modeKey) === 'light' ? localStorage.getItem(modeKey) as 'dark' | 'light' : site.theme === 'dark' ? 'dark' : 'light'));
   const toggleMode = () => setMode((m) => { const n = m === 'dark' ? 'light' : 'dark'; localStorage.setItem(modeKey, n); return n; });
   const dark = mode === 'dark';
+  // The client site's own switch decides the page's mode, even inside the studio preview when the studio is set to dark.
+  // The studio's own mode comes back when the preview closes.
+  useLayoutEffect(() => {
+    const html = document.documentElement;
+    const before = html.getAttribute('data-theme');
+    html.setAttribute('data-theme', dark ? 'dark' : 'light');
+    return () => { if (before === null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', before); };
+  }, [dark]);
   // Older sites have no feature list yet: show everything.
   const has = (f?: string) => !f || !site.features?.length || site.features.includes(f);
   const tabs = TABS.filter((t) => has(t.feature));
@@ -184,7 +193,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const account = auth.account;
   const live = Object.values(runner.runs).filter((r) => r.status !== 'stopped');
   const livePnl = live.reduce((s, r) => s + runPnL(r), 0);
-  const style = { '--primary': site.accent, '--primary-hover': site.accent, '--accent': site.accent } as CSSProperties;
+  // Text stays visible whatever colour the mentor picks: see lib/brandText.ts.
+  const style = { '--primary': site.accent, '--primary-hover': site.accent, '--accent': site.accent, '--on-accent': onBrand(site.accent), '--accent-ink': brandInk(site.accent, dark) } as CSSProperties;
 
   return (
     <div className={`tp tpl-${site.template ?? 'bothub'} tp-l-${site.layout ?? 'classic'} ${dark ? 'tp-dark' : ''}`} style={style} data-theme={dark ? 'dark' : undefined}>

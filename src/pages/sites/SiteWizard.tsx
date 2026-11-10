@@ -6,6 +6,7 @@ import DomainStep from './DomainStep';
 import FloatingCards from '../../components/FloatingCards';
 import { SocialFields, useSocials } from '../../components/Socials';
 import { squareImage } from '../../lib/imageFile';
+import { onBrand } from '../../lib/brandText';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
 
 interface Site {
@@ -300,7 +301,7 @@ function LogoPicker({ value, name, accent, onChange, error }: { value: string | 
   };
   return (
     <div className="row" style={{ gap: 16, alignItems: 'center', justifyContent: 'center' }}>
-      {value ? <img className="wiz-logo" src={value} alt="Logo" /> : <span className="wiz-logo" style={{ background: accent }}>{name.slice(0, 2).toUpperCase()}</span>}
+      {value ? <img className="wiz-logo" src={value} alt="Logo" /> : <span className="wiz-logo" style={{ background: accent, color: onBrand(accent) }}>{name.slice(0, 2).toUpperCase()}</span>}
       <div className="stack" style={{ gap: 8 }}>
         <button className="btn btn-secondary" onClick={() => input.current?.click()}>Upload logo</button>
         {value && <button className="btn btn-ghost" onClick={() => onChange(null)}>Remove</button>}
@@ -319,7 +320,7 @@ function Preview({ site }: { site: Site }) {
     <div className="wiz-preview" style={{ '--p-accent': site.accent, background: dark ? '#0B1530' : '#fff', color: dark ? '#E6ECF5' : '#0B1F3A' } as CSSProperties} aria-label="Live preview">
       <div className="wp-bar"><span /><span /><span /><em>{site.custom_domain ?? `${site.subdomain}.mwasya.site`}</em></div>
       <div className="wp-head">
-        {site.logoUrl ? <img src={site.logoUrl} alt="" /> : <i style={{ background: site.accent }}>{site.name.slice(0, 2).toUpperCase()}</i>}
+        {site.logoUrl ? <img src={site.logoUrl} alt="" /> : <i style={{ background: site.accent, color: onBrand(site.accent) }}>{site.name.slice(0, 2).toUpperCase()}</i>}
         <b>{site.name}</b>
         {site.features.includes('deposit') && <u>Deposit</u>}
       </div>
