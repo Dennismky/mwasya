@@ -1435,6 +1435,14 @@ html, body { overflow-x: clip; }
   color: #fff; background: var(--accent, var(--primary)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;
   -webkit-appearance: none; appearance: none; color: var(--on-accent, #fff); }
 .bw-blocks:disabled { opacity: .55; cursor: default; }
+/* Phones: a short toolbar. Rarely used tools hide (pinch to zoom), the bot's name line goes, the free-bot list is compact. */
+@media (max-width: 699px) {
+  .bw-toolbar .bw-desk { display: none !important; }
+  .bw-toolbar .bw-name { display: none; }
+  .bw-toolbar .bw-free { max-width: 118px; }
+  .bw-toolbar .bw-quick { padding: 0 10px; height: 34px; font-size: 12.5px; }
+  .bw-toolbar .bw-save span { display: none; }
+}
 /* A dropdown is as wide as its longest option; keep it compact (the options still show in full when it opens). */
 .bw-toolbar .bw-blocks { flex: 0 0 auto !important; width: 112px !important; min-width: 0 !important; }
 .bw-blocks option { color: #0B1220; background: #fff; }

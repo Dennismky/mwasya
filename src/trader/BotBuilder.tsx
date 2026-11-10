@@ -159,13 +159,14 @@ export default function BotBuilder() {
           <span className="bw-sep" />
           <button className="bw-tool" title="Undo" disabled={running} onClick={() => editor.current?.ws.undo(false)}>↶</button>
           <button className="bw-tool" title="Redo" disabled={running} onClick={() => editor.current?.ws.undo(true)}>↷</button>
-          {!meta.fixed && <button className="bw-tool" title="Tidy blocks" disabled={running} onClick={() => editor.current?.tidy()}>☷</button>}
-          <span className="bw-sep" />
-          <button className="bw-tool" title="Zoom in" onClick={() => editor.current?.ws.zoomCenter(1)}>＋</button>
-          <button className="bw-tool" title="Zoom out" onClick={() => editor.current?.ws.zoomCenter(-1)}>－</button>
+          {/* bw-desk: hidden on phones (pinch to zoom there), so the toolbar stays short and the bot gets the room. */}
+          {!meta.fixed && <button className="bw-tool bw-desk" title="Tidy blocks" disabled={running} onClick={() => editor.current?.tidy()}>☷</button>}
+          <span className="bw-sep bw-desk" />
+          <button className="bw-tool bw-desk" title="Zoom in" onClick={() => editor.current?.ws.zoomCenter(1)}>＋</button>
+          <button className="bw-tool bw-desk" title="Zoom out" onClick={() => editor.current?.ws.zoomCenter(-1)}>－</button>
           <button className="bw-tool" title="Fit bot to screen" onClick={() => { const w = editor.current?.ws; if (w) { w.zoomToFit(); if (w.getScale() > 0.95) w.setScale(0.95); w.scrollCenter(); } }}>⤢</button>
           <button className="bw-tool" title="Back to the start (Trade parameters)" onClick={() => editor.current?.home()}>⌂</button>
-          <button className="bw-tool" title="Centre" onClick={() => editor.current?.ws.scrollCenter()}>◎</button>
+          <button className="bw-tool bw-desk" title="Centre" onClick={() => editor.current?.ws.scrollCenter()}>◎</button>
           <span className="bw-sep" />
           {xmlBots.length > 0 && (
             <select className="bw-free" aria-label="Free bots" disabled={running || busy} value="" onChange={(e) => e.target.value && void loadFree(e.target.value)}>
