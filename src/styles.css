@@ -1428,6 +1428,19 @@ html, body { overflow-x: clip; }
 @keyframes rc-out { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rc-burst { display: none; } .rc-card { animation: none; } }
 
+/* Minimised results + a small Stop while a bot runs. Desktop: the Stop sits under the "Results" tab on the right edge.
+   Phones: it sits at the end of the slim status bar. */
+.rp-mini { display: contents; }
+.rp-bar-stop { position: fixed; right: 6px; top: calc(50% + 86px); z-index: 31; border: 0; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 12.5px; font-weight: 800;
+  color: #fff; background: var(--danger, #E5484D); cursor: pointer; box-shadow: 0 6px 16px -6px rgba(229, 72, 77, .7); }
+.rp-bar-stop:hover:not(:disabled) { filter: brightness(1.08); }
+.rp-bar-stop:disabled { opacity: .6; cursor: default; }
+@media (max-width: 1000px) {
+  .rp-mini { display: flex; gap: 6px; align-items: center; width: 100%; }
+  .rp-mini .rp-bar { flex: 1; min-width: 0; }
+  .rp-bar-stop { position: static; height: 30px; padding: 0 14px; border-radius: 8px; flex: none; background: #0B1220; box-shadow: none; }
+}
+
 /* While a bot runs: a small red Stop in the clear button's place. */
 .bw-stopline { display: flex; justify-content: center; padding: 8px; border-top: 1px solid var(--tp-line, var(--border)); }
 .bw-stop { border: 0; border-radius: 99px; padding: 6px 16px; font: inherit; font-size: 13px; font-weight: 700; color: #fff; background: var(--danger, #E5484D); cursor: pointer; box-shadow: 0 4px 12px -4px rgba(229, 72, 77, .6); }
