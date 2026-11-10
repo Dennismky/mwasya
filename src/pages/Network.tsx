@@ -151,7 +151,7 @@ Their client site will only show a loading screen and they can't make changes un
                   <td className="mono hint">{p.accounts ?? '—'}</td>
                   <td className="hint">{p.depth === 1 ? (isOwner ? 'You' : 'You') : (p.parent_site ?? '—')}</td>
                   <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : 'Not connected yet'}>
-                    {p.markup === null ? <span className="hint">{p.markup_30d === null ? '—' : 'Not synced'}</span> : <b style={{ color: 'var(--success)' }}>{usd(p.markup)}</b>}
+                    {p.markup === null ? <span className="hint" title="Fills in the next time this mentor opens mwasya.site (Dashboard or Commissions) with earnings connected">{p.markup_30d === null ? '—' : 'Waiting for mentor'}</span> : <b style={{ color: 'var(--success)' }}>{usd(p.markup)}</b>}
                     {p.markup !== null && data?.range && (p.days_have ?? 0) < data.range.days && <div className="hint" style={{ fontSize: 11 }} title="Days fill in each time this mentor opens mwasya">{p.days_have} of {data.range.days} days</div>}
                     {p.earnings_at && <div className="hint" style={{ fontSize: 11 }}>synced {ago(p.earnings_at)}</div>}
                   </td>

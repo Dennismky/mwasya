@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthCard } from '../components/AuthCard';
-import { Icon } from '../components/ui';
 import { KEY_INVITE, getSession, safeReturnPath, startLogin } from '../lib/derivAuth';
 
 export const KEY_PENDING_PROFILE = 'mw_pending_profile';
@@ -13,7 +12,6 @@ export default function Login() {
   const state = (location.state ?? {}) as { from?: string; error?: string };
   const returnTo = safeReturnPath(state.from);
   const [checking, setChecking] = useState(true);
-  const [inviter, setInviter] = useState<string | null>(null);
   const [invited] = useState(() => /[?&]invite=/.test(location.search));
 
   useEffect(() => {
@@ -22,7 +20,8 @@ export default function Login() {
       .catch(() => setChecking(false));
   }, [navigate, returnTo]);
 
-  // Invite links: mwasya.site/?invite=CODE → remember it for the login and show who invited you.
+  // Invite links: mwasya.site/?invite=CODE → remember it for the login (it places the new mentor under the inviter).
+  // The card does not say who invited them; an invalid or used-up code is simply forgotten.
   useEffect(() => {
     const fromUrl = new URLSearchParams(location.search).get('invite');
     if (fromUrl && /^[A-Za-z0-9_-]{10,40}$/.test(fromUrl)) {
@@ -33,10 +32,7 @@ export default function Login() {
     if (!code) return;
     fetch(`/api/invites/info?code=${encodeURIComponent(code)}`)
       .then((r) => (r.ok ? r.json() : { valid: false }))
-      .then((j: { valid: boolean; inviter?: string }) => {
-        if (j.valid) setInviter(j.inviter ?? 'a Mwasya mentor');
-        else localStorage.removeItem(KEY_INVITE);
-      })
+      .then((j: { valid: boolean }) => { if (!j.valid) localStorage.removeItem(KEY_INVITE); })
       .catch(() => undefined);
   }, [location.search]);
 
@@ -55,7 +51,6 @@ export default function Login() {
       askName
       initialView={invited ? 'signup' : 'login'}
       error={state.error}
-      notice={inviter ? <div className="auth-invite"><Icon.Users /><span>Invited by <b>{inviter}</b></span></div> : undefined}
       onStart={async (signup, { name, email }) => {
         if (signup) localStorage.setItem(KEY_PENDING_PROFILE, JSON.stringify({ name: name.slice(0, 60), email: email.slice(0, 120) }));
         await startLogin({ signup, returnTo, fresh: !signup, email: email || undefined });
