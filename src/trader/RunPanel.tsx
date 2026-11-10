@@ -85,15 +85,16 @@ export function RunPanel({ bot, currency, onCollapse }: { bot: Engine; currency:
         <Stat k="Total profit/loss" v={signed(s.pnl, false)} tone={s.pnl > 0 ? 'ok' : s.pnl < 0 ? 'bad' : undefined} />
       </div>
       {/* EDIT HERE: while a bot runs, a small Stop sits where the clear button is (any page: D-Circles, Charts…). */}
-      {running ? (
-        <div className="bw-stopline">
+      {/* A small button at the bottom: Stop while a bot runs, Clear otherwise. */}
+      <div className="bw-stopline">
+        {running ? (
           <button className="bw-stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
             {bot.state === 'stopping' ? 'Stopping…' : '■ Stop bot'}
           </button>
-        </div>
-      ) : (
-        <button className="bw-reset" disabled={s.runs + bot.journal.length === 0} onClick={clear}>🗑 Clear transactions & results</button>
-      )}
+        ) : (
+          <button className="bw-clear" disabled={s.runs + bot.journal.length === 0} onClick={clear} title="Clear transactions, journal and totals">🗑 Clear</button>
+        )}
+      </div>
     </aside>
   );
 }
