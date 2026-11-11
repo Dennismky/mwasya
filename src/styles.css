@@ -3143,3 +3143,39 @@ h1 { line-height: 1.12; }
 .bm-toggle input:checked + .bw-switch::after { transform: translateX(16px); }
 .bm-toggle input:focus-visible + .bw-switch { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }
 @media (max-width: 700px) { .tp .bw-runbar { justify-content: flex-end; } }
+
+/* =================== Success notification: 3D pop-up =================== */
+/* Flips in on a 3D hinge, a glossy coin spins once, a light sweeps across and six sparks burst. Only transform and
+   opacity animate (GPU-composited), so it never slows the page. EDIT HERE: colours and timings. */
+.toasts { perspective: 900px; }
+.toast-success { transform-origin: 50% 0; animation: t3-in .7s cubic-bezier(.18, 1.25, .4, 1) both;
+  background: linear-gradient(135deg, var(--bg) 60%, rgba(18, 160, 122, .10)); border-color: rgba(18, 160, 122, .35);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 18px 40px -12px rgba(18, 160, 122, .45), 0 10px 26px rgba(11, 31, 58, .14); }
+.toast-success.out { animation: t3-out .4s ease-in forwards; }
+@keyframes t3-in {
+  0% { opacity: 0; transform: translateY(-14px) rotateX(-80deg) scale(.9); }
+  60% { opacity: 1; transform: translateY(0) rotateX(12deg) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes t3-out { to { opacity: 0; transform: translateY(-10px) rotateX(60deg) scale(.95); } }
+.t3-coin { position: relative; width: 32px; height: 32px; overflow: visible;
+  background: radial-gradient(circle at 32% 28%, #7CF0C8 0%, #1DBF8F 38%, #0B7A5A 100%) !important;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .65) inset, 0 6px 14px -4px rgba(11, 122, 90, .7); animation: t3-spin .9s .15s cubic-bezier(.3, .9, .4, 1) both; }
+.t3-coin b { font-size: 15px; text-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+@keyframes t3-spin { 0% { transform: rotateY(0) scale(.4); } 60% { transform: rotateY(540deg) scale(1.15); } 100% { transform: rotateY(720deg) scale(1); } }
+.t3-spark { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #FFD166; opacity: 0;
+  animation: t3-spark .7s .35s ease-out both; }
+.t3-spark:nth-child(odd) { background: #34D399; }
+@keyframes t3-spark {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(4px) scale(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(24px) scale(.3); }
+}
+.t3-glint { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.t3-glint::before { content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: 0;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); transform: translateX(-120%) skewX(-18deg);
+  animation: t3-glint 1s .45s ease-out both; }
+@keyframes t3-glint { to { transform: translateX(320%) skewX(-18deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .toast-success, .toast-success.out, .t3-coin, .t3-spark, .t3-glint::before { animation: none; }
+  .t3-spark { display: none; }
+}

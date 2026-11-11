@@ -115,8 +115,16 @@ export function Toaster() {
     <div className="toasts" role="status" aria-live="polite">
       {items.map((t) => (
         <div key={t.id} className={`toast toast-${t.kind} ${t.out ? 'out' : ''}`} onClick={() => setItems((xs) => xs.filter((x) => x.id !== t.id))}>
-          <span className="toast-ic">{t.kind === 'success' ? '✓' : t.kind === 'error' ? '!' : 'i'}</span>
+          {t.kind === 'success' ? (
+            // Success: the card flips in in 3D with a spinning glossy coin, a light sweep and a few sparks.
+            // Transform/opacity animations only (GPU), so it costs nothing while bots and charts run.
+            <span className="toast-ic t3-coin" aria-hidden="true">
+              <b>✓</b>
+              {[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className="t3-spark" style={{ '--a': `${i * 60 + 15}deg` } as CSSProperties} />)}
+            </span>
+          ) : <span className="toast-ic">{t.kind === 'error' ? '!' : 'i'}</span>}
           <span>{t.text}</span>
+          {t.kind === 'success' && <i className="t3-glint" aria-hidden="true" />}
           <i className="toast-bar" />
         </div>
       ))}
