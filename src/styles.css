@@ -3179,3 +3179,39 @@ h1 { line-height: 1.12; }
   .toast-success, .toast-success.out, .t3-coin, .t3-spark, .t3-glint::before { animation: none; }
   .t3-spark { display: none; }
 }
+
+/* =================== 3D confirm box (confirm3d) =================== */
+/* The card flips up from the back on a 3D hinge with a deep shadow, the icon floats like a coin, the main button
+   glows. Transform/opacity only. EDIT HERE: colours (danger = red, otherwise the site accent). */
+.c3-wrap { position: fixed; inset: 0; z-index: 500; display: grid; place-items: center; padding: 20px; perspective: 1000px;
+  background: radial-gradient(circle at 50% 40%, rgba(15, 23, 42, .35), rgba(2, 6, 23, .62)); animation: c3-fade .25s ease both; pointer-events: auto; }
+.c3-wrap.out { animation: c3-fade .22s ease reverse both; }
+.c3-card { --c3: var(--accent, var(--primary, #2563eb)); position: relative; width: min(380px, 100%); padding: 30px 24px 20px; border-radius: 22px; text-align: center;
+  color: var(--text); background: linear-gradient(160deg, var(--bg, #fff) 55%, color-mix(in srgb, var(--c3) 9%, var(--bg, #fff)));
+  border: 1px solid color-mix(in srgb, var(--c3) 28%, transparent);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 30px 60px -18px rgba(2, 6, 23, .55), 0 0 0 6px color-mix(in srgb, var(--c3) 8%, transparent);
+  transform-origin: 50% 100%; animation: c3-in .55s cubic-bezier(.18, 1.25, .4, 1) both; }
+.c3-card.danger { --c3: #E5484D; }
+.c3-wrap.out .c3-card { animation: c3-out .22s ease-in both; }
+@keyframes c3-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes c3-in { 0% { opacity: 0; transform: translateY(40px) rotateX(55deg) scale(.86); } 65% { opacity: 1; transform: translateY(-4px) rotateX(-6deg) scale(1.02); } 100% { transform: none; } }
+@keyframes c3-out { to { opacity: 0; transform: translateY(24px) rotateX(35deg) scale(.92); } }
+.c3-ico { position: absolute; left: 50%; top: 0; width: 64px; height: 64px; margin: -36px 0 0 -32px; display: grid; place-items: center; border-radius: 50%; font-size: 28px;
+  background: radial-gradient(circle at 32% 28%, color-mix(in srgb, var(--c3) 35%, #fff), var(--c3) 55%, color-mix(in srgb, var(--c3) 70%, #000));
+  box-shadow: 0 0 0 4px var(--bg, #fff), 0 12px 24px -6px color-mix(in srgb, var(--c3) 70%, transparent); animation: c3-float 2.6s .5s ease-in-out infinite; }
+.c3-ico span { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3)); animation: c3-spin .8s .15s cubic-bezier(.3, .9, .4, 1) both; }
+@keyframes c3-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes c3-spin { from { transform: rotateY(-540deg) scale(.4); } to { transform: none; } }
+.c3-card h2 { margin: 14px 0 6px; font-size: 19px; font-weight: 800; }
+.c3-card p { margin: 0 0 20px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+.c3-actions { display: flex; gap: 10px; }
+.c3-actions button { flex: 1; height: 44px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; transition: transform .12s; }
+.c3-actions button:active { transform: translateY(1px) scale(.98); }
+.c3-cancel { border: 1px solid var(--border); background: transparent; color: var(--text); }
+.c3-ok { border: 0; color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--c3) 80%, #fff), var(--c3));
+  box-shadow: 0 8px 20px -8px var(--c3), 0 1px 0 rgba(255, 255, 255, .4) inset; animation: c3-glow 1.8s .6s ease-in-out infinite; }
+.c3-ok:focus-visible, .c3-cancel:focus-visible { outline: 3px solid color-mix(in srgb, var(--c3) 45%, transparent); outline-offset: 2px; }
+@keyframes c3-glow { 0%, 100% { box-shadow: 0 8px 20px -8px var(--c3), 0 0 0 0 color-mix(in srgb, var(--c3) 45%, transparent); } 50% { box-shadow: 0 8px 24px -6px var(--c3), 0 0 0 6px transparent; } }
+.tp-dark .c3-card { background: linear-gradient(160deg, #0F1E36 55%, color-mix(in srgb, var(--c3) 16%, #0F1E36)); color: #fff; }
+.tp-dark .c3-ico { box-shadow: 0 0 0 4px #0F1E36, 0 12px 24px -6px color-mix(in srgb, var(--c3) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .c3-wrap, .c3-card, .c3-ico, .c3-ico span, .c3-ok { animation: none !important; } }

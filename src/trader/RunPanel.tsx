@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { useBotEngine } from './botEngine';
 import { useMoney } from '../lib/fx';
+import { confirm3d } from '../components/motion';
 
 type Engine = ReturnType<typeof useBotEngine>;
 type Tab = 'summary' | 'transactions' | 'journal';
@@ -19,7 +20,10 @@ export function RunPanel({ bot, currency, onCollapse, onRun, botName }: {
   const s = bot.summary;
   const running = bot.state !== 'idle';
   // Clears transactions, journal and the totals together (they are one record of this session).
-  const clear = () => { if (confirm('Clear all transactions, the journal and the totals?')) bot.reset(); };
+  const clear = async () => {
+    if (await confirm3d('All transactions, the journal and the totals will be cleared. Your trades on Deriv are not affected.',
+      { title: 'Clear your results?', ok: 'Clear all', cancel: 'Keep', danger: true })) bot.reset();
+  };
   // Phones: drag the handle down (or tap it) to minimise the card into the floating Results button.
   // EDIT HERE: how far (px) the card must be dragged down before it minimises.
   const MINIMISE_AFTER = 70, TAP = 6;

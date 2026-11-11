@@ -112,6 +112,7 @@ export function Toaster() {
     return () => { push = null; };
   }, []);
   return (
+    <>
     <div className="toasts" role="status" aria-live="polite">
       {items.map((t) => (
         <div key={t.id} className={`toast toast-${t.kind} ${t.out ? 'out' : ''}`} onClick={() => setItems((xs) => xs.filter((x) => x.id !== t.id))}>
@@ -128,6 +129,52 @@ export function Toaster() {
           <i className="toast-bar" />
         </div>
       ))}
+    </div>
+    <Confirmer />
+    </>
+  );
+}
+
+/* ---------- 3D confirm box: `if (await confirm3d('Clear everything?', {...})) …` from anywhere ---------- */
+interface AskOpts { title?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string }
+interface Ask extends AskOpts { text: string; done: (yes: boolean) => void }
+let ask: ((a: Ask) => void) | null = null;
+/** Our own confirm box (3D, branded), instead of the browser's plain one. Resolves true on the main button. */
+export function confirm3d(text: string, opts: AskOpts = {}): Promise<boolean> {
+  return new Promise((done) => { if (ask) ask({ text, ...opts, done }); else done(window.confirm(text)); });
+}
+
+function Confirmer() {
+  const [cur, setCur] = useState<Ask | null>(null);
+  const [out, setOut] = useState(false);
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { ask = (a) => { setOut(false); setCur(a); }; return () => { ask = null; }; }, []);
+  const close = (yes: boolean) => {
+    if (!cur || out) return;
+    setOut(true);
+    const c = cur;
+    setTimeout(() => { setCur(null); setOut(false); c.done(yes); }, 220);
+  };
+  useEffect(() => {
+    if (!cur) return;
+    okRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cur) return null;
+  return (
+    // EDIT HERE: the 3D confirm box (styles: .c3-*). Flips up from the back, the icon floats, the main button glows.
+    <div className={`c3-wrap ${out ? 'out' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="c3-title" aria-describedby="c3-text" onClick={() => close(false)}>
+      <div className={`c3-card ${cur.danger ? 'danger' : ''}`} onClick={(e) => e.stopPropagation()}>
+        <span className="c3-ico" aria-hidden="true"><span>{cur.icon ?? (cur.danger ? '🗑' : '?')}</span></span>
+        <h2 id="c3-title">{cur.title ?? 'Are you sure?'}</h2>
+        <p id="c3-text">{cur.text}</p>
+        <div className="c3-actions">
+          <button className="c3-cancel" onClick={() => close(false)}>{cur.cancel ?? 'Cancel'}</button>
+          <button ref={okRef} className="c3-ok" onClick={() => close(true)}>{cur.ok ?? 'Yes'}</button>
+        </div>
+      </div>
     </div>
   );
 }

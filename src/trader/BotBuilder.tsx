@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { toast } from '../components/motion';
+import { confirm3d, toast } from '../components/motion';
 import { PREVIEW_ACCOUNT_ID, useAuth } from '../lib/auth';
 import { MENU, configToXml } from './blocks';
 import type { EditorApi } from './BlockEditor';
@@ -105,8 +105,8 @@ export default function BotBuilder() {
     remember(xml, meta);
     toast(`Saved · ${a.download} is in your Downloads`);
   };
-  const resetBot = () => {
-    if (!confirm('Start a new bot? Unsaved changes to this one will be lost.')) return;
+  const resetBot = async () => {
+    if (!(await confirm3d('Unsaved changes to this bot will be lost.', { title: 'Start a new bot?', ok: 'New bot', icon: '🤖' }))) return;
     const xml = onMarket(configToXml(DEFAULT_CONFIG), market);
     const m = { name: 'My bot', params: [], notes: [] };
     setMeta(m); setBotXml(xml); remember(xml, m);
