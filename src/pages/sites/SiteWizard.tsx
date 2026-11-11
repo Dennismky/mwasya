@@ -28,6 +28,8 @@ const LAYOUTS = [
 
 // EDIT HERE: how far (px) a sideways drag on a card must travel to swipe to the next / previous step.
 const SWIPE_AT = 70;
+// EDIT HERE: the angle between two cards on the cylinder (bigger = cards further apart, faster-looking turn).
+const CYL_ANGLE = 30;
 // EDIT HERE: each step card's glow colour (the same palette as the Deriv app cards).
 const GLOW: Record<Step, string> = { name: '#2563EB', address: '#7C3AED', features: '#F59E0B', logo: '#16A34A', design: '#E11D48', colours: '#0EA5E9',
   bots: '#8B5CF6', deriv: '#2563EB', domain: '#7C3AED', socials: '#F59E0B', review: '#16A34A' };
@@ -62,11 +64,12 @@ export default function SiteWizard() {
 
   const view: Site | null = site ? { ...site, ...draft, logoUrl: draft.logo !== undefined ? draft.logo : site.logoUrl } as Site : null;
   // Swipe direction of the next card animation: from the right when moving forward, from the left when going back.
-  const [dir, setDir] = useState<'r' | 'l'>('r');
+  const [, setDir] = useState<'r' | 'l'>('r');
+  const [fromIdx, setFromIdx] = useState(stepIdx);
   // Owner overview (?as=owner, from Network): the mentor's own cards and lights, exactly as they see them. Read-only:
   // nothing is ever saved, published or changed on their site.
   const asOwner = params.get('as') === 'owner' && auth.me?.operator.role === 'owner';
-  const go = (i: number) => { setDir(i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams(asOwner ? { step: String(i), as: 'owner' } : { step: String(i) }); };
+  const go = (i: number) => { setFromIdx(stepIdx); setDir(i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams(asOwner ? { step: String(i), as: 'owner' } : { step: String(i) }); };
 
   const save = async (patch: Record<string, unknown>): Promise<boolean> => {
     if (!site) return false;
@@ -146,12 +149,12 @@ export default function SiteWizard() {
   });
 
   // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
-  const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean } | null>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; t: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const tilt = (dx: number) => { if (cardRef.current) cardRef.current.style.transform = dx ? `translateX(${dx * 0.6}px) rotateY(${dx / 18}deg)` : ''; };
+  const tilt = (dx: number) => { if (cardRef.current) cardRef.current.style.transform = dx ? `rotateY(${Math.max(-40, Math.min(40, dx / 10))}deg)` : ''; };
   const swDown = (e: ReactPointerEvent) => {
     if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
-    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false };
+    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, t: performance.now() };
   };
   const swMove = (e: ReactPointerEvent) => {
     const w = swipe.current; if (!w || w.id !== e.pointerId) return;
@@ -166,8 +169,13 @@ export default function SiteWizard() {
   const swUp = (e: ReactPointerEvent) => {
     const w = swipe.current; swipe.current = null; tilt(0);
     if (!w || w.id !== e.pointerId || !w.on || busy) return;
-    if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) { if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }
-    else if (w.dx >= SWIPE_AT && stepIdx > 0) void next(stepIdx - 1);
+    // EDIT HERE: how fast (px per ms) a flick must be to spin all the way to the last (or first) card.
+    const FLICK = 1.1;
+    const fast = Math.abs(w.dx) / Math.max(1, performance.now() - w.t) > FLICK;
+    if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) {
+      if (!id) { if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }
+      else void next(fast ? STEPS.length - 1 : stepIdx + 1);
+    } else if (w.dx >= SWIPE_AT && stepIdx > 0) void next(fast ? 0 : stepIdx - 1);
   };
 
   /** The content of one step card (also drawn, inert, on the cards either side, so the steps read as one deck). */
@@ -179,6 +187,7 @@ export default function SiteWizard() {
                 <input className="wiz-big" autoFocus maxLength={40} placeholder="toptrades.site" value={name} onChange={(e) => { setName(e.target.value); setError(''); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && canNext) void next(); }} aria-label="Site name" />
                 {errors.name && <p className="error">{errors.name}</p>}
+                {!id && <button className="btn wiz-next wiz-deploy" disabled={!canNext || busy} onClick={() => void next()}>{busy ? 'Creating…' : 'Create my site ›'}</button>}
               </section>
             )}
 
@@ -321,6 +330,10 @@ export default function SiteWizard() {
                 </ul>
                 <a className="btn btn-secondary" style={{ alignSelf: 'center' }} href={`/preview/${view.id}`} target="_blank" rel="noreferrer">Preview as a client ↗</a>
                 {view.ready && <div className="wiz-panel"><ReadyChecklist siteId={view.id} ready={view.ready} /></div>}
+                {/* EDIT HERE: the Deploy button (the bottom bar is gone; this card is the last stop). */}
+                {asOwner
+                  ? <button className="btn wiz-next wiz-deploy" onClick={() => navigate('/network')}>Back to Network</button>
+                  : <button className="btn wiz-next wiz-deploy" disabled={busy} onClick={() => void publish()}>{busy ? 'Saving…' : view.status === 'live' ? 'Save & redeploy' : 'Deploy site'}</button>}
                 {view.status === 'live' && <a className="btn btn-secondary" href={view.url} target="_blank" rel="noreferrer">Open {view.url.replace('https://', '')} ↗</a>}
                 {!auth.operator && <p className="error">Log in again to publish.</p>}
               </section>
@@ -355,7 +368,7 @@ export default function SiteWizard() {
 
       <main className="wiz-body" onPointerDown={swDown} onPointerMove={swMove} onPointerUp={swUp} onPointerCancel={() => { swipe.current = null; tilt(0); }}>
         {id && !view ? <p className="muted"><span className="spinner" />Loading…</p> : (
-          <div className="wiz-stage">
+          <div className="wiz-stage cyl-stage" style={{ '--cyl-dur': `${(0.8 + 0.12 * Math.min(10, Math.abs(stepIdx - fromIdx))).toFixed(2)}s` } as CSSProperties}>
             {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
             {/* The steps either side, with their real content, tilted back in 3D: one continuous deck. */}
             {([-1, 1] as const).map((d) => {
@@ -363,7 +376,7 @@ export default function SiteWizard() {
               if (j < 0 || j >= STEPS.length || (!id && d < 0)) return null;
               const st = STEPS[j];
               return (
-                <div key={`${st}-${d}`} className={`wiz-ghost ${d < 0 ? 'prev' : 'next'} ${checks[st].ok ? 'ok' : 'bad'}`} style={{ '--glow': GLOW[st] } as CSSProperties}
+                <div key={`${st}-${d}`} className={`wiz-ghost cyl ${d < 0 ? 'prev' : 'next'} ${checks[st].ok ? 'ok' : 'bad'}`} style={{ '--glow': GLOW[st], '--from': `${(j - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}
                   role="button" tabIndex={-1} aria-label={`${d < 0 ? 'Back to' : 'Go to'} ${LABEL[st]}`}
                   onClick={() => { if (busy) return; if (id) void next(j); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>
                   <div className="wiz-ghost-in" {...({ inert: '' } as object)} aria-hidden="true">
@@ -375,7 +388,7 @@ export default function SiteWizard() {
             })}
             <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹</button>
             <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) void next(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
-            <div key={step} ref={cardRef} className={`wiz-card glow in-${dir}`} style={{ '--glow': GLOW[step] } as CSSProperties}>
+            <div key={step} ref={cardRef} className={`wiz-card glow cyl`} style={{ '--glow': GLOW[step], '--from': `${(stepIdx - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}>
             {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span></div>}
             <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>
             {stepBody(step)}
@@ -385,12 +398,6 @@ export default function SiteWizard() {
         )}
       </main>
 
-      <footer className="wiz-foot">
-        <button className="btn btn-ghost" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹ Back</button>
-        <button className="btn wiz-next" disabled={!canNext || busy} onClick={() => void next()}>
-          {asOwner ? (step === 'review' ? 'Back to Network' : 'Next ›') : busy ? 'Saving…' : step === 'review' ? (view?.status === 'live' ? 'Save & redeploy' : 'Deploy site') : 'Continue'}
-        </button>
-      </footer>
     </div>
   );
 }
@@ -401,8 +408,8 @@ function LogoPicker({ value, name, accent, onChange, error }: { value: string | 
   const pick = (f: File | undefined) => {
     setMsg('');
     if (!f) return;
-    // Any picture is shrunk to 256×256 in the browser, so it always fits.
-    squareImage(f, 256).then(onChange).catch((e: Error) => setMsg(e.message));
+    // Any picture is resized to 384×384 in the browser (sharp on phone screens) and always fits the size limit.
+    squareImage(f, 384).then(onChange).catch((e: Error) => setMsg(e.message));
   };
   return (
     <div className="row" style={{ gap: 16, alignItems: 'center', justifyContent: 'center' }}>

@@ -82,6 +82,9 @@ function Shell() {
   if (auth.status === 'checking') {
     return <Loader label="Checking your session" />;
   }
+  // Owner-only pages: a copied link never opens them for anyone else (the server refuses their data too).
+  const ownerOnly = NAV.some((n) => n.owner && location.pathname.startsWith(n.to));
+  if (ownerOnly && auth.me && auth.me.operator.role !== 'owner') return <Navigate to="/app" replace />;
 
   return (
     <div className={`shell ${open ? 'shell-open' : ''}`}>

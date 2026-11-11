@@ -3614,3 +3614,47 @@ h1 { line-height: 1.12; }
 @media (max-width: 1100px) { .wiz-ghost { display: none; } }
 @media (max-width: 960px) { .wiz-arrow.prev { left: 10px; } .wiz-arrow.next { right: 10px; } }
 @media (prefers-reduced-motion: reduce) { .wiz-ghost { animation: none; } }
+/* Laptops (900–1100 px, e.g. with display scaling): keep the side cards, with a narrower front card. */
+@media (max-width: 1100px) and (min-width: 901px) {
+  .wiz-ghost { display: block; width: 66%; }
+  .wiz-stage { max-width: 640px; --ghost-shift: 44%; }
+  .wiz-arrow.prev { left: -50px; } .wiz-arrow.next { right: -50px; }
+}
+
+/* =================== Setup cards on a turning cylinder =================== */
+/* The cards sit around a big drum (pivot far behind the screen). Moving turns the drum slowly: every card starts at its
+   old angle (--from) and swings to its new place; a longer jump spins longer (--cyl-dur). Dragging turns it with your
+   finger. EDIT HERE: drum radius (--cyl-r) and the card angle (CYL_ANGLE in SiteWizard.tsx, here 30deg). */
+.cyl-stage { --cyl-r: 1100px; --cyl-a: 30deg; --cyl-dur: .8s; }
+.wiz-body { perspective: 1600px; }
+.wiz-card.glow.cyl { transform-origin: 50% 50% calc(var(--cyl-r) * -1);
+  animation: cyl-turn var(--cyl-dur) cubic-bezier(.16, 1, .3, 1) backwards, wiz-float 5.2s cubic-bezier(.45, .05, .55, .95) var(--cyl-dur) infinite;
+  transition: transform .45s cubic-bezier(.16, 1, .3, 1); }
+.wiz-card.glow.cyl:hover, .wiz-card.glow.cyl:focus-within { animation-play-state: running, paused; }
+@keyframes cyl-turn { from { transform: rotateY(var(--from)); opacity: .5; } to { transform: rotateY(0deg); opacity: 1; } }
+/* The side cards are the drum's neighbours: same pivot, one card-angle either side. */
+.wiz-ghost.cyl { left: 0; right: 0; width: 100%; top: 0; max-height: 100%; transform-origin: 50% 50% calc(var(--cyl-r) * -1);
+  animation: cyl-side var(--cyl-dur) cubic-bezier(.16, 1, .3, 1) backwards, ghost-float 5.2s cubic-bezier(.45, .05, .55, .95) var(--cyl-dur) infinite; }
+.wiz-ghost.cyl.prev { transform: rotateY(calc(var(--cyl-a) * -1)); }
+.wiz-ghost.cyl.next { transform: rotateY(var(--cyl-a)); }
+.wiz-ghost.cyl.prev:hover { transform: rotateY(calc(var(--cyl-a) * -1 + 4deg)); }
+.wiz-ghost.cyl.next:hover { transform: rotateY(calc(var(--cyl-a) - 4deg)); }
+@keyframes cyl-side { from { transform: rotateY(var(--from)); opacity: 0; } }
+/* Phones and narrow screens: the drum still turns (the front card swings in), side cards hidden. */
+@media (max-width: 900px) {
+  .wiz-body { perspective: 1200px; }
+  .cyl-stage { --cyl-r: 700px; }
+  .wiz-card.glow.cyl, .wiz-card.glow.cyl.in-r, .wiz-card.glow.cyl.in-l { animation-name: cyl-turn, wiz-float; }
+}
+@media (prefers-reduced-motion: reduce) { .wiz-card.glow.cyl, .wiz-ghost.cyl { animation: none; } }
+/* No bottom bar any more: the page ends with the cards; Deploy / Create sit on their cards. */
+.wiz-body { padding-bottom: 40px; }
+.wiz-deploy { align-self: center; min-width: 220px; height: 48px; margin-top: 6px; font-size: 16px; }
+/* No slicing: each card gets the 3D view on its own and the front card is simply drawn on top. */
+.wiz-body { perspective: none; }
+.wiz-stage.cyl-stage { perspective: 1600px; transform-style: flat; --cyl-r: 1400px; --cyl-a: 32deg; }
+.wiz-ghost.cyl { opacity: .55; z-index: 1; }
+.wiz-card.glow.cyl { z-index: 3; }
+@media (max-width: 1100px) { .wiz-stage.cyl-stage { --cyl-r: 1200px; --cyl-a: 34deg; } }
+@media (max-width: 900px) { .wiz-stage.cyl-stage { perspective: 1200px; --cyl-r: 700px; } }
+.wiz-arrow { z-index: 6; }
