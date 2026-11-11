@@ -93,6 +93,10 @@ async function me(req: VercelRequest, res: VercelResponse, rest: string) {
   if (req.method !== 'GET' || rest) return res.status(404).json({ error: 'not_found' });
   const op = await requireOperator(req, res);
   if (!op) return;
+  // Markup can only be read with the mentor's own Deriv login, so every time their studio checks in (page load, and
+  // every few minutes while it is open) today's figure is refreshed; the owner's Network then shows it.
+  const s = getSession(req);
+  if (s) await refreshToday(op.id, s.accessToken);
   const bill = await getBilling();
   const [parent] = await query<{ name: string | null; subdomain: string | null }>(
     `select s.name, s.subdomain from operator_primary_site s where s.operator_id = $1`, [op.parent_id],
@@ -101,6 +105,20 @@ async function me(req: VercelRequest, res: VercelResponse, rest: string) {
     operator: { id: op.id, role: op.role, status: op.status, paidUntil: op.paid_until, parent: op.parent_id ? (parent ?? { name: null, subdomain: null }) : null },
     billing: { priceKes: bill.price_kes, periodDays: bill.period_days, required: bill.price_kes > 0 && op.role !== 'owner', active: hasAccess(op, bill), mpesa: mpesaConfigured() },
   });
+}
+
+// EDIT HERE: how old today's markup may get before a mentor's visit fetches it again, and the most a page load waits.
+const TODAY_FRESH_MS = 5 * 60_000, REFRESH_WAIT_MS = 2500;
+
+/** Re-read today's (and any unsettled recent day's) markup when the saved figure is older than TODAY_FRESH_MS. Never throws. */
+async function refreshToday(operatorId: string, token: string): Promise<void> {
+  try {
+    await ensureDailyTable();
+    const [row] = await query<{ fetched_at: string }>(
+      `select fetched_at from operator_daily_earnings where operator_id = $1 and day = (now() at time zone 'utc')::date`, [operatorId]);
+    if (row && Date.now() - new Date(row.fetched_at).getTime() < TODAY_FRESH_MS) return;
+    await Promise.race([snapshotDays(operatorId, token, 2), new Promise((r) => setTimeout(r, REFRESH_WAIT_MS))]);
+  } catch { /* the page still loads; the next check-in tries again */ }
 }
 
 /* ------------------------------------------------------------------ invites */

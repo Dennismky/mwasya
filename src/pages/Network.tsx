@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../components/motion';
 import { useAuth } from '../lib/auth';
-import { TimelinePicker } from '../components/TimelinePicker';
-import { rangeLabel, type RangeId } from '../shared/timeline';
+import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -123,10 +122,9 @@ Their client site will only show a loading screen and they can't make changes un
           <input className="input" style={{ flex: '1 1 260px' }} type="search" placeholder="Search by site name, address or Deriv account…"
             value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search people" />
           <select className="input" style={{ width: 'auto' }} value={scope} onChange={(e) => { setScope(e.target.value as 'all'); setPage(1); }} aria-label="Who to show">
-            <option value="all">Everyone under me</option>
-            <option value="direct">Only my direct invites</option>
+            <option value="all">Entire network</option>
+            <option value="direct">Direct referrals</option>
           </select>
-          <TimelinePicker value={range} onChange={(v) => { if (v !== 'custom') { setRange(v); setPage(1); } }} />
           <select className="input" style={{ width: 'auto' }} value={status} onChange={(e) => { setStatus(e.target.value as ''); setPage(1); }} aria-label="Status">
             <option value="">Any status</option>
             <option value="active">Active</option>
@@ -139,7 +137,15 @@ Their client site will only show a loading screen and they can't make changes un
         <div style={{ overflowX: 'auto', opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
           <table className="table">
             <thead>
-              <tr><th>Site</th><th>Deriv accounts</th><th>Invited by</th><th>Markup · {rangeLabel(range)}</th><th>Clients</th><th>Under them</th><th>Bots</th>{(billing?.priceKes ?? 0) > 0 && <th>Access until</th>}<th>Joined</th><th>Status</th></tr>
+              <tr><th>Site</th><th>Deriv accounts</th><th>Invited by</th><th>
+                {/* EDIT HERE: the markup period, chosen right on the column header. */}
+                <label className="th-pick" title="Choose which markup to show">
+                  <span>Markup</span>
+                  <select value={range} onChange={(e) => { setRange(e.target.value as RangeId); setPage(1); }} aria-label="Markup period">
+                    {RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                  </select>
+                </label>
+              </th><th>Clients</th><th>Under them</th><th>Bots</th>{(billing?.priceKes ?? 0) > 0 && <th>Access until</th>}<th>Joined</th><th>Status</th></tr>
             </thead>
             <tbody>
               {data?.people.map((p) => (
@@ -151,7 +157,7 @@ Their client site will only show a loading screen and they can't make changes un
                   <td className="mono hint">{p.accounts ?? '—'}</td>
                   <td className="hint">{p.depth === 1 ? (isOwner ? 'You' : 'You') : (p.parent_site ?? '—')}</td>
                   <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : 'Not connected yet'}>
-                    {p.markup === null ? <span className="hint" title="Fills in the next time this mentor opens mwasya.site (Dashboard or Commissions) with earnings connected">{p.markup_30d === null ? '—' : 'Waiting for mentor'}</span> : <b style={{ color: 'var(--success)' }}>{usd(p.markup)}</b>}
+                    {p.markup === null ? <span className="hint" title="Deriv only shares a mentor's markup with their own login: it fills in (and stays up to date every few minutes) while they have mwasya.site open">{p.markup_30d === null ? '—' : 'Waiting for mentor'}</span> : <b style={{ color: 'var(--success)' }}>{usd(p.markup)}</b>}
                     {p.markup !== null && data?.range && (p.days_have ?? 0) < data.range.days && <div className="hint" style={{ fontSize: 11 }} title="Days fill in each time this mentor opens mwasya">{p.days_have} of {data.range.days} days</div>}
                     {p.earnings_at && <div className="hint" style={{ fontSize: 11 }}>synced {ago(p.earnings_at)}</div>}
                   </td>

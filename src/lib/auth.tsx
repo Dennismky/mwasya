@@ -118,6 +118,18 @@ export function AuthProvider({ children, live = true }: { children: ReactNode; l
     };
   }, [accountId, expire, live]);
 
+  // While a mentor has Mwasya open, check in every few minutes (and when the tab comes back): the server uses it to
+  // refresh their markup for today, which the owner and their uplines see in Network.
+  // EDIT HERE: how often (ms).
+  const CHECK_IN_MS = 5 * 60_000;
+  useEffect(() => {
+    if (status !== 'ready' || !operator) return;
+    const tick = () => { if (document.visibilityState === 'visible') void reloadMe().catch(() => undefined); };
+    const id = setInterval(tick, CHECK_IN_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
+  }, [status, operator, reloadMe]);
+
   const refreshBalance = useCallback(() => refreshRef.current(), []);
 
   const setAccountId = useCallback((id: string) => {
