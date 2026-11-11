@@ -3666,3 +3666,43 @@ h1 { line-height: 1.12; }
   .topbar-pf .pf-menu { left: auto; right: 0; }
   .sidebar-brand .pf { display: none; }
 }
+
+/* =================== Setup deck laid out like the step-8 cards (Deriv app) =================== */
+/* Front card in the middle; the steps either side smaller, tilted back, faded and softly blurred, peeking out; the
+   ‹ › arrows sit on the front card's edges at mid-height. Same numbers as the Deriv app cards (.fc3). EDIT HERE. */
+.wiz-stage.cyl-stage { --deck-x: 66%; --deck-z: -130px; --deck-tilt: 34deg; --deck-shrink: .84; perspective: 900px; perspective-origin: 50% 42%; }
+.wiz-ghost.cyl { transform-origin: 50% 50%; opacity: .64; filter: blur(2.4px); max-height: 100%; }
+.wiz-ghost.cyl.prev { transform: translate3d(calc(var(--deck-x) * -1), 0, var(--deck-z)) rotateY(var(--deck-tilt)) scale(var(--deck-shrink)); }
+.wiz-ghost.cyl.next { transform: translate3d(var(--deck-x), 0, var(--deck-z)) rotateY(calc(var(--deck-tilt) * -1)) scale(var(--deck-shrink)); }
+.wiz-ghost.cyl.prev:hover { transform: translate3d(calc(var(--deck-x) * -1 - 12px), 0, var(--deck-z)) rotateY(calc(var(--deck-tilt) - 6deg)) scale(var(--deck-shrink)); filter: blur(1.2px); opacity: .8; }
+.wiz-ghost.cyl.next:hover { transform: translate3d(calc(var(--deck-x) + 12px), 0, var(--deck-z)) rotateY(calc(var(--deck-tilt) * -1 + 6deg)) scale(var(--deck-shrink)); filter: blur(1.2px); opacity: .8; }
+@keyframes cyl-side { from { opacity: 0; } }
+/* The front card still turns in from where it was (the deck rotates), around its own centre now. */
+.wiz-card.glow.cyl { transform-origin: 50% 50% -600px; }
+/* Arrows on the front card's edges, halfway down (like the step-8 cards). */
+.wiz-arrow, .wiz-arrow.prev, .wiz-arrow.next { top: calc(50% - 22px); }
+.wiz-arrow.prev { left: -22px; } .wiz-arrow.next { right: -22px; }
+@media (max-width: 1100px) and (min-width: 901px) { .wiz-stage.cyl-stage { --deck-x: 60%; } }
+@media (max-width: 900px) {
+  .wiz-arrow, .wiz-arrow.prev, .wiz-arrow.next { top: calc(50% - 18px); }
+  .wiz-arrow.prev { left: -6px; } .wiz-arrow.next { right: -6px; }
+  .wiz-stage.cyl-stage { padding: 0 6px; }
+}
+
+/* Phones: while the side menu is open, the profile picture moves back into it (and leaves the top bar). */
+@media (max-width: 900px) {
+  .shell-open .topbar-pf { display: none; }
+  .shell-open .sidebar-brand .pf { display: block; }
+}
+
+/* =================== Studio (normal pages): still at rest, animated on hover =================== */
+/* Only the setup steps keep moving by themselves. Everywhere else, cards, the Overview button and the small step
+   lights stay still and come alive when you hover them. */
+.shell .glowcard.float { animation: none; }
+.shell .glowcard:hover { transform: translateY(-4px) rotateX(4deg); }
+.ov3 { animation: none; }
+.ov3-cube { animation-play-state: paused; }
+.ov3:hover .ov3-cube, .ov3:focus-visible .ov3-cube { animation-play-state: running; }
+.wl3-mini .wl3-bulb::after, .wl3-mini .wl3-bulb i::after { animation-play-state: paused; }
+.nw-steps:hover .wl3-bulb::after, .nw-steps:hover .wl3-bulb i::after,
+.ovp-item:hover .wl3-bulb::after, .ovp-item:hover .wl3-bulb i::after { animation-play-state: running; }

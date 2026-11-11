@@ -149,12 +149,12 @@ export default function SiteWizard() {
   });
 
   // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
-  const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; t: number } | null>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; t: number; px: number; pt: number; vx: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const tilt = (dx: number) => { if (cardRef.current) cardRef.current.style.transform = dx ? `rotateY(${Math.max(-40, Math.min(40, dx / 10))}deg)` : ''; };
   const swDown = (e: ReactPointerEvent) => {
     if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
-    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, t: performance.now() };
+    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, t: performance.now(), px: e.clientX, pt: performance.now(), vx: 0 };
   };
   const swMove = (e: ReactPointerEvent) => {
     const w = swipe.current; if (!w || w.id !== e.pointerId) return;
@@ -164,14 +164,17 @@ export default function SiteWizard() {
       if (Math.abs(dx) < 10) return;
       w.on = true; (e.currentTarget as Element).setPointerCapture(e.pointerId);
     }
+    // Speed of the finger right now (smoothed), so a flick at the end of a drag still counts as fast.
+    const now = performance.now(), dt = now - w.pt;
+    if (dt > 0) { w.vx = 0.7 * ((e.clientX - w.px) / dt) + 0.3 * w.vx; w.px = e.clientX; w.pt = now; }
     w.dx = dx; tilt(dx);
   };
   const swUp = (e: ReactPointerEvent) => {
     const w = swipe.current; swipe.current = null; tilt(0);
     if (!w || w.id !== e.pointerId || !w.on || busy) return;
     // EDIT HERE: how fast (px per ms) a flick must be to spin all the way to the last (or first) card.
-    const FLICK = 1.1;
-    const fast = Math.abs(w.dx) / Math.max(1, performance.now() - w.t) > FLICK;
+    const FLICK = 0.9;
+    const fast = Math.abs(w.vx) > FLICK || Math.abs(w.dx) / Math.max(1, performance.now() - w.t) > FLICK;
     if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) {
       if (!id) { if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }
       else void next(fast ? STEPS.length - 1 : stepIdx + 1);
