@@ -162,43 +162,10 @@ export default function SiteWizard() {
     else if (w.dx >= SWIPE_AT && stepIdx > 0) go(stepIdx - 1);
   };
 
-  return (
-    <div className="wiz">
-      <header className="wiz-top">
-        <button className="btn btn-ghost wiz-exit" onClick={() => navigate(asOwner ? '/network' : '/sites')}>{asOwner ? '‹ Network' : 'Exit'}</button>
-        {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
-        <div className="wl3" role="tablist" aria-label={`Step ${stepIdx + 1} of ${STEPS.length}`}>
-          {STEPS.map((s, i) => {
-            // A new site (no saved site yet): later steps are not done, so they glow red too. Tapping one saves the name
-            // and moves on (or says the name comes first).
-            const fresh = !id && i > 0;
-            const c = fresh ? { ok: false, why: 'Not started: name your site first' } : checks[s];
-            const state = c.ok ? 'ok' : 'bad';
-            return (
-              <button key={s} role="tab" aria-selected={i === stepIdx} disabled={busy}
-                onClick={() => { if (!fresh) go(i); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}
-                className={`wl3-bulb ${state} ${i === stepIdx ? 'cur' : ''}`}
-                title={`${i + 1}. ${LABEL[s]}${c.ok ? ' ✓' : ` · ${c.why}`}`}
-                aria-label={`Step ${i + 1}, ${LABEL[s]}: ${c.ok ? 'complete' : c.why}`}>
-                <i aria-hidden="true" />
-              </button>
-            );
-          })}
-        </div>
-      </header>
-
-      <main className="wiz-body" onPointerDown={swDown} onPointerMove={swMove} onPointerUp={swUp} onPointerCancel={() => { swipe.current = null; tilt(0); }}>
-        {id && !view ? <p className="muted"><span className="spinner" />Loading…</p> : (
-          <div className="wiz-stage">
-            {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
-            {id && stepIdx > 0 && <button className={`wiz-peek prev ${checks[STEPS[stepIdx - 1]].ok ? 'ok' : 'bad'}`} onClick={() => go(stepIdx - 1)} aria-label={`Back to ${LABEL[STEPS[stepIdx - 1]]}`}><span>‹ {LABEL[STEPS[stepIdx - 1]]}</span></button>}
-            {stepIdx < STEPS.length - 1 && <button className={`wiz-peek next ${checks[STEPS[stepIdx + 1]].ok ? 'ok' : 'bad'}`} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }} aria-label={`Go to ${LABEL[STEPS[stepIdx + 1]]}`}><span>{LABEL[STEPS[stepIdx + 1]]} ›</span></button>}
-            <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => go(stepIdx - 1)}>‹</button>
-            <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
-            <div key={step} ref={cardRef} className={`wiz-card glow in-${dir}`} style={{ '--glow': GLOW[step] } as CSSProperties}>
-            {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span></div>}
-            <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>
-            {step === 'name' && (
+  /** The content of one step card (also drawn, inert, on the cards either side, so the steps read as one deck). */
+  const stepBody = (st: Step) => (
+    <>
+            {st === 'name' && (
               <section className="wiz-q">
                 <h1>What should we call your site?</h1>
                 <input className="wiz-big" autoFocus maxLength={40} placeholder="toptrades.site" value={name} onChange={(e) => { setName(e.target.value); setError(''); }}
@@ -207,7 +174,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'address' && view && (
+            {st === 'address' && view && (
               <section className="wiz-q">
                 <h1>Pick your free address</h1>
                 <p>Free on mwasya.site. Your own domain can point here too.</p>
@@ -223,7 +190,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'features' && view && (
+            {st === 'features' && view && (
               <section className="wiz-q">
                 <h1>What should visitors be able to do?</h1>
                 <p>Choose as many as you like. Login and the dashboard are always on.</p>
@@ -242,7 +209,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'logo' && view && (
+            {st === 'logo' && view && (
               <section className="wiz-q">
                 <h1>Add a logo</h1>
                 <p>Upload a square PNG, JPG or WebP. We'll use your initials if you skip this.</p>
@@ -252,7 +219,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'design' && view && (
+            {st === 'design' && view && (
               <section className="wiz-q">
                 <h1>Designs for {view.name}</h1>
                 <div className="wiz-designs">
@@ -283,7 +250,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'colours' && view && (
+            {st === 'colours' && view && (
               <section className="wiz-q">
                 <h1>Choose your colours</h1>
                 <div className="wiz-swatches">
@@ -297,9 +264,9 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'bots' && view && <BotsStep site={view} selected={draft.free_bots ?? view.free_bots} onChange={(ids) => setDraft({ ...draft, free_bots: ids })} />}
+            {st === 'bots' && view && <BotsStep site={view} selected={draft.free_bots ?? view.free_bots} onChange={(ids) => setDraft({ ...draft, free_bots: ids })} />}
 
-            {step === 'deriv' && view && (
+            {st === 'deriv' && view && (
               <section className="wiz-q">
                 <h1>Connect your Deriv app</h1>
                 <p>Your clients log in through <b>your</b> Deriv app, so Deriv pays the markup straight to you.</p>
@@ -317,7 +284,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'domain' && view && (
+            {st === 'domain' && view && (
               <section className="wiz-q">
                 <h1>Your address</h1>
                 <p>Live now on <span className="mono">{view.subdomain}.mwasya.site</span>. Buy a domain or connect one you own.</p>
@@ -325,7 +292,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'socials' && view && (
+            {st === 'socials' && view && (
               <section className="wiz-q">
                 <h1>Your socials</h1>
                 <p>Clients open these from your site's menu. Leave any blank.</p>
@@ -333,7 +300,7 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {step === 'review' && view && (
+            {st === 'review' && view && (
               <section className="wiz-q">
                 <h1>{view.status === 'live' ? `${view.name} is live` : 'Ready to deploy'}</h1>
                 <Preview site={view} />
@@ -350,6 +317,60 @@ export default function SiteWizard() {
                 {!auth.operator && <p className="error">Log in again to publish.</p>}
               </section>
             )}
+    </>
+  );
+
+  return (
+    <div className="wiz">
+      <header className="wiz-top">
+        <button className="btn btn-ghost wiz-exit" onClick={() => navigate(asOwner ? '/network' : '/sites')}>{asOwner ? '‹ Network' : 'Exit'}</button>
+        {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
+        <div className="wl3" role="tablist" aria-label={`Step ${stepIdx + 1} of ${STEPS.length}`}>
+          {STEPS.map((s, i) => {
+            // A new site (no saved site yet): later steps are not done, so they glow red too. Tapping one saves the name
+            // and moves on (or says the name comes first).
+            const fresh = !id && i > 0;
+            const c = fresh ? { ok: false, why: 'Not started: name your site first' } : checks[s];
+            const state = c.ok ? 'ok' : 'bad';
+            return (
+              <button key={s} role="tab" aria-selected={i === stepIdx} disabled={busy}
+                onClick={() => { if (!fresh) go(i); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}
+                className={`wl3-bulb ${state} ${i === stepIdx ? 'cur' : ''}`}
+                title={`${i + 1}. ${LABEL[s]}${c.ok ? ' ✓' : ` · ${c.why}`}`}
+                aria-label={`Step ${i + 1}, ${LABEL[s]}: ${c.ok ? 'complete' : c.why}`}>
+                <i aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      <main className="wiz-body" onPointerDown={swDown} onPointerMove={swMove} onPointerUp={swUp} onPointerCancel={() => { swipe.current = null; tilt(0); }}>
+        {id && !view ? <p className="muted"><span className="spinner" />Loading…</p> : (
+          <div className="wiz-stage">
+            {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
+            {/* The steps either side, with their real content, tilted back in 3D: one continuous deck. */}
+            {([-1, 1] as const).map((d) => {
+              const j = stepIdx + d;
+              if (j < 0 || j >= STEPS.length || (!id && d < 0)) return null;
+              const st = STEPS[j];
+              return (
+                <div key={`${st}-${d}`} className={`wiz-ghost ${d < 0 ? 'prev' : 'next'} ${checks[st].ok ? 'ok' : 'bad'}`} style={{ '--glow': GLOW[st] } as CSSProperties}
+                  role="button" tabIndex={-1} aria-label={`${d < 0 ? 'Back to' : 'Go to'} ${LABEL[st]}`}
+                  onClick={() => { if (id) go(j); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>
+                  <div className="wiz-ghost-in" {...({ inert: '' } as object)} aria-hidden="true">
+                    <span className={`wiz-card-tag ${checks[st].ok ? 'ok' : 'bad'}`}><b className="wiz-num">{j + 1}</b>{LABEL[st]} · {j + 1} of {STEPS.length}<i /></span>
+                    {view || st === 'name' ? stepBody(st) : <section className="wiz-q"><h1>{LABEL[st]}</h1><p>Name your site first.</p></section>}
+                  </div>
+                </div>
+              );
+            })}
+            <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => go(stepIdx - 1)}>‹</button>
+            <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
+            <div key={step} ref={cardRef} className={`wiz-card glow in-${dir}`} style={{ '--glow': GLOW[step] } as CSSProperties}>
+            {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span></div>}
+            <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>
+            {stepBody(step)}
             {error && <p className="error wiz-err" role="alert">{error}</p>}
             </div>
           </div>
