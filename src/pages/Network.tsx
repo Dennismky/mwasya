@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 import { SearchBox } from '../components/SearchBox';
 import { STEPS, STEP_LABEL, checkSteps } from '../shared/siteSteps';
+import { useNavigate } from 'react-router-dom';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -80,6 +81,7 @@ export default function Network() {
   const [data, setData] = useState<{ people: Person[]; total: number; pageSize: number; summary: Summary; range?: { id: RangeId; from: string; to: string; days: number } } | null>(null);
   // EDIT HERE: the markup timeline shown first.
   const [range, setRange] = useState<RangeId>('today');
+  const [overview, setOverview] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -135,10 +137,20 @@ Their client site will only show a loading screen and they can't make changes un
 
   return (
     <div className="stack" style={{ gap: 24 }}>
-      <div className="stack" style={{ gap: 6 }}>
-        <h1 style={{ fontSize: 28, fontWeight: 700 }}>Network</h1>
-        <p className="muted">{isOwner ? 'Everyone in your network. You are at the top of it.' : 'People who joined through your invite links, and everyone they brought in.'}</p>
+      <div className="row" style={{ gap: 16, alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div className="stack" style={{ gap: 6 }}>
+          <h1 style={{ fontSize: 28, fontWeight: 700 }}>Network</h1>
+          <p className="muted">{isOwner ? 'Everyone in your network. You are at the top of it.' : 'People who joined through your invite links, and everyone they brought in.'}</p>
+        </div>
+        {/* EDIT HERE: owner's Overview: open any mentor's setup cards exactly as the mentor sees them (read-only). */}
+        {isOwner && (
+          <button className="ov3" onClick={() => setOverview(true)} title="See each mentor's setup cards exactly as they see them">
+            <span className="ov3-cube" aria-hidden="true"><i /><i /><i /></span>
+            <span className="ov3-text"><b>Overview</b><small>Mentors' setup cards</small></span>
+          </button>
+        )}
       </div>
+      {overview && data && <OverviewPicker people={data.people} onClose={() => setOverview(false)} />}
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
         <Stat label="PEOPLE" value={data?.summary.people} />
@@ -189,7 +201,7 @@ Their client site will only show a loading screen and they can't make changes un
                     <b>{p.site_name ?? <span className="muted">No site yet</span>}</b>
                     {p.subdomain && <div className="hint mono">{p.custom_domain ?? `${p.subdomain}.mwasya.site`}</div>}
                   </td>
-                  {isOwner && <td><SetupLights p={p} /></td>}
+                  {isOwner && <td onClick={(e) => e.stopPropagation()}><SetupLights p={p} /></td>}
                   <td className="mono hint">{p.accounts ?? '—'}</td>
                   <td className="hint">{p.depth === 1 ? (isOwner ? 'You' : 'You') : (p.parent_site ?? '—')}</td>
                   <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : 'Not connected yet'}>
@@ -493,19 +505,62 @@ function SitesClients({ sites }: { sites: Detail['sites'] }) {
  * Green = done and correct, red neon = not done yet or wrong (hover a light for the reason).
  */
 function SetupLights({ p }: { p: Person }) {
+  const navigate = useNavigate();
   const site = p.site_id ? { name: p.site_name, subdomain: p.subdomain, features: p.site_features ?? [], accent: p.site_accent, deriv_app_id: p.deriv_app_id,
     custom_domain: p.custom_domain, domain_status: p.site_domain_status, status: p.site_status } : null;
   const c = checkSteps(site);
   const done = site ? STEPS.filter((s) => c[s].ok).length : 0;
+  const open = (i?: number) => { if (p.site_id) navigate(`/sites/${p.site_id}?step=${i ?? Math.max(0, STEPS.findIndex((s) => !c[s].ok))}&as=owner`); };
   return (
-    <div className="nw-steps" title={site ? `${done} of ${STEPS.length} steps done` : 'No site started yet'}>
+    <div className={`nw-steps ${site ? 'go' : ''}`} title={site ? `${done} of ${STEPS.length} steps done · click to see the mentor's cards` : 'No site started yet'}
+      role={site ? 'button' : undefined} tabIndex={site ? 0 : undefined} onClick={() => open()} onKeyDown={(e) => { if (e.key === 'Enter') open(); }}>
       <span className="wl3 wl3-mini">
         {STEPS.map((s, i) => {
           const ok = !!site && c[s].ok;
-          return <span key={s} className={`wl3-bulb ${ok ? 'ok' : 'bad'}`} title={`${i + 1}. ${STEP_LABEL[s]}${!site ? ': not started' : ok ? ' ✓' : ` · ${c[s].why}`}`}><i aria-hidden="true" /></span>;
+          return <span key={s} onClick={(e) => { if (site) { e.stopPropagation(); open(i); } }} className={`wl3-bulb ${ok ? 'ok' : 'bad'}`} title={`${i + 1}. ${STEP_LABEL[s]}${!site ? ': not started' : ok ? ' ✓' : ` · ${c[s].why}`}`}><i aria-hidden="true" /></span>;
         })}
       </span>
       <small className="hint">{site ? `${done}/${STEPS.length}${p.site_status === 'live' ? ' · live' : ''}` : 'not started'}</small>
+    </div>
+  );
+}
+
+/** Owner's Overview: pick a mentor and open their setup cards (first step that needs work), exactly as they see them. */
+function OverviewPicker({ people, onClose }: { people: Person[]; onClose: () => void }) {
+  const navigate = useNavigate();
+  const [q, setQ] = useState('');
+  const withSite = people.filter((p) => p.site_id && (!q || `${p.site_name} ${p.subdomain} ${p.custom_domain ?? ''}`.toLowerCase().includes(q.toLowerCase())));
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  return (
+    <div className="ovp-wrap" role="dialog" aria-modal="true" aria-label="Overview" onClick={onClose}>
+      <div className="ovp" onClick={(e) => e.stopPropagation()}>
+        <header className="ovp-head">
+          <span className="ov3-cube" aria-hidden="true"><i /><i /><i /></span>
+          <div className="stack" style={{ gap: 2 }}><b>Overview</b><small className="hint">Open a mentor's setup cards exactly as they see them. Nothing you do there is saved.</small></div>
+          <button className="ovp-x" aria-label="Close" onClick={onClose}>✕</button>
+        </header>
+        <SearchBox value={q} onChange={setQ} placeholder="Find a mentor's site" slash={false} />
+        <ul className="ovp-list">
+          {withSite.length === 0 && <li className="hint" style={{ padding: 16 }}>No mentor sites on this page{q ? ' match' : ''}.</li>}
+          {withSite.map((p, n) => {
+            const c = checkSteps({ name: p.site_name, subdomain: p.subdomain, features: p.site_features ?? [], accent: p.site_accent, deriv_app_id: p.deriv_app_id,
+              custom_domain: p.custom_domain, domain_status: p.site_domain_status, status: p.site_status });
+            const first = STEPS.findIndex((s) => !c[s].ok);
+            const done = STEPS.filter((s) => c[s].ok).length;
+            return (
+              <li key={p.id} style={{ animationDelay: `${Math.min(n, 10) * 40}ms` }}>
+                <button className="ovp-item" onClick={() => navigate(`/sites/${p.site_id}?step=${Math.max(0, first)}&as=owner`)}>
+                  <span className="stack" style={{ gap: 3, minWidth: 0 }}>
+                    <b>{p.site_name}</b><small className="hint mono">{p.custom_domain ?? `${p.subdomain}.mwasya.site`}</small>
+                  </span>
+                  <span className="wl3 wl3-mini">{STEPS.map((s) => <span key={s} className={`wl3-bulb ${c[s].ok ? 'ok' : 'bad'}`} title={`${STEP_LABEL[s]}${c[s].ok ? ' ✓' : ` · ${c[s].why}`}`}><i aria-hidden="true" /></span>)}</span>
+                  <span className="ovp-go">{first < 0 ? 'All done' : `${done}/${STEPS.length} · ${STEP_LABEL[STEPS[first]]}`} ›</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }

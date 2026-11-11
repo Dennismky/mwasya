@@ -60,10 +60,14 @@ export default function SiteWizard() {
   const view: Site | null = site ? { ...site, ...draft, logoUrl: draft.logo !== undefined ? draft.logo : site.logoUrl } as Site : null;
   // Swipe direction of the next card animation: from the right when moving forward, from the left when going back.
   const [dir, setDir] = useState<'r' | 'l'>('r');
-  const go = (i: number) => { setDir(i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams({ step: String(i) }); };
+  // Owner overview (?as=owner, from Network): the mentor's own cards and lights, exactly as they see them. Read-only:
+  // nothing is ever saved, published or changed on their site.
+  const asOwner = params.get('as') === 'owner' && auth.me?.operator.role === 'owner';
+  const go = (i: number) => { setDir(i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams(asOwner ? { step: String(i), as: 'owner' } : { step: String(i) }); };
 
   const save = async (patch: Record<string, unknown>): Promise<boolean> => {
     if (!site) return false;
+    if (asOwner) return true; // overview: never saves
     if (!Object.keys(patch).length) return true;
     setBusy(true); setErrors({}); setError('');
     const r = await fetch(`/api/sites/${site.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(patch) });
@@ -75,6 +79,7 @@ export default function SiteWizard() {
   };
 
   const next = async () => {
+    if (asOwner) { if (stepIdx < STEPS.length - 1) go(stepIdx + 1); else navigate('/network'); return; }
     if (step === 'name') {
       if (!id) {
         setBusy(true); setError('');
@@ -102,7 +107,7 @@ export default function SiteWizard() {
   };
 
   const publish = async () => {
-    if (!site) return;
+    if (!site || asOwner) return;
     setBusy(true); setError('');
     const r = await fetch(`/api/sites/${site.id}/publish`, { method: 'POST', credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
@@ -147,7 +152,7 @@ export default function SiteWizard() {
   return (
     <div className="wiz">
       <header className="wiz-top">
-        <button className="btn btn-ghost wiz-exit" onClick={() => navigate('/sites')}>Exit</button>
+        <button className="btn btn-ghost wiz-exit" onClick={() => navigate(asOwner ? '/network' : '/sites')}>{asOwner ? '‹ Network' : 'Exit'}</button>
         {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
         <div className="wl3" role="tablist" aria-label={`Step ${stepIdx + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => {
@@ -176,6 +181,7 @@ export default function SiteWizard() {
             {id && stepIdx > 0 && <button className={`wiz-peek prev ${checks[STEPS[stepIdx - 1]].ok ? 'ok' : 'bad'}`} onClick={() => go(stepIdx - 1)} aria-label={`Back to ${LABEL[STEPS[stepIdx - 1]]}`}><span>‹ {LABEL[STEPS[stepIdx - 1]]}</span></button>}
             {stepIdx < STEPS.length - 1 && <button className={`wiz-peek next ${checks[STEPS[stepIdx + 1]].ok ? 'ok' : 'bad'}`} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }} aria-label={`Go to ${LABEL[STEPS[stepIdx + 1]]}`}><span>{LABEL[STEPS[stepIdx + 1]]} ›</span></button>}
             <div key={step} ref={cardRef} className={`wiz-card in-${dir}`}>
+            {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span></div>}
             <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><i aria-hidden="true" />{stepIdx + 1} / {STEPS.length} · {LABEL[step]}</span>
             {step === 'name' && (
               <section className="wiz-q">
@@ -338,7 +344,7 @@ export default function SiteWizard() {
       <footer className="wiz-foot">
         <button className="btn btn-ghost" disabled={stepIdx === 0 || busy} onClick={() => go(stepIdx - 1)}>‹ Back</button>
         <button className="btn wiz-next" disabled={!canNext || busy} onClick={next}>
-          {busy ? 'Saving…' : step === 'review' ? (view?.status === 'live' ? 'Save & redeploy' : 'Deploy site') : 'Continue'}
+          {asOwner ? (step === 'review' ? 'Back to Network' : 'Next ›') : busy ? 'Saving…' : step === 'review' ? (view?.status === 'live' ? 'Save & redeploy' : 'Deploy site') : 'Continue'}
         </button>
       </footer>
     </div>

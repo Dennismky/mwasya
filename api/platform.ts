@@ -1075,10 +1075,10 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
 
   if (!isUuid(id)) return res.status(404).json({ error: 'not_found' });
   // The owner may READ any mentor's site (to view it as a client sees it). Every change still requires being its mentor.
-  const ownerRead = op.role === 'owner' && req.method === 'GET' && !action && isUuid(id);
+  const ownerRead = op.role === 'owner' && req.method === 'GET' && (!action || action === 'socials') && isUuid(id);
   const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead]);
   if (!site) return res.status(404).json({ error: 'not_found' });
-  if (ownerRead && site.operator_id !== op.id) {
+  if (ownerRead && !action && site.operator_id !== op.id) {
     await audit(op.id, 'site.view_as_client', site.operator_id, { siteId: id });
     return res.status(200).json({ site: siteView(site) });
   }

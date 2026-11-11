@@ -30,21 +30,24 @@ function Ripple({ size = 160, brand }: { size?: number; brand?: LoaderBrand }) {
 }
 
 /** Full-screen (or inline, `full={false}`) loader with a short label under it. */
-export function Loader({ label = 'Loading', mark, logoUrl, size, full = true }: { label?: string; mark?: string; logoUrl?: string | null; size?: number; full?: boolean }) {
+export function Loader({ label = 'Loading', mark, logoUrl, size, full = true, accent, dark }: { label?: string; mark?: string; logoUrl?: string | null; size?: number; full?: boolean; accent?: string; dark?: boolean }) {
   const brand = { mark: mark || undefined, logoUrl };
   if (!full) {
     return <div className="rl-inline" role="status" aria-live="polite"><Ripple size={size ?? 96} brand={brand} /><span className="sr-only">{label}…</span></div>;
   }
   return (
-    <div className="ld-screen" role="status" aria-live="polite">
+    // Matches the site: its own colour (accent) and its light / dark mode.
+    <div className="ld-screen" role="status" aria-live="polite" data-theme={dark ? 'dark' : undefined} style={accent ? { ['--accent' as string]: accent } : undefined}>
       <Ripple size={size ?? 170} brand={brand} />
       <span className="ld-label">{label}</span>
     </div>
   );
 }
 
-// EDIT HERE: how long the loader shows when someone switches tab / page.
+// EDIT HERE: how long the loader shows on a page switch, and on which switch: every EVERY_NTH-th one (not each time).
 const PAGE_SWITCH_MS = 1300;
+const EVERY_NTH = 20;
+const KEY_SWITCHES = 'mw_page_switches';
 
 /**
  * The loader over the whole app: for PAGE_SWITCH_MS on every page switch, and for as long as the device is offline.
@@ -62,6 +65,10 @@ export function AppLoader({ brand }: { brand?: LoaderBrand }) {
   }, []);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
+    // Count page switches in this browser tab; only every 20th one shows the loader.
+    let n = 1;
+    try { n = Number(sessionStorage.getItem(KEY_SWITCHES) ?? 0) + 1; sessionStorage.setItem(KEY_SWITCHES, String(n)); } catch { /* storage off: never shows */ }
+    if (n % EVERY_NTH !== 0) return;
     setSwitching(true);
     const t = setTimeout(() => setSwitching(false), PAGE_SWITCH_MS);
     return () => clearTimeout(t);

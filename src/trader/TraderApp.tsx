@@ -223,7 +223,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   }, [preview]);
 
   if (auth.status === 'signed-out') return <Navigate to="/" replace state={{ from: '/app', error: auth.error }} />;
-  if (auth.status === 'checking') return <Loader label={`Opening ${site.name}`} mark={site.name.slice(0, 2).toUpperCase()} logoUrl={site.logoUrl} />;
+  if (auth.status === 'checking') return <Loader label={`Opening ${site.name}`} mark={site.name.slice(0, 2).toUpperCase()} logoUrl={site.logoUrl} accent={site.accent} dark={dark} />;
 
   const account = auth.account;
   const live = Object.values(runner.runs).filter((r) => r.status !== 'stopped');
