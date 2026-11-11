@@ -6,7 +6,7 @@ import { mpesaConfigured, normalizePhone, stkPush, stkQuery, type StkOutcome } f
 import { getSession, noStore, sameOrigin } from './_lib/session.js';
 import { derivFetch } from './_lib/deriv.js';
 import { ensureDailyTable, saveEarnings, snapshotDays, snapshotMonths, syncStatus, type MarkupStats } from './_lib/earnings.js';
-import { dropReadToken, ensureReadTokenTable, readTokenUntil, staleReadTokens } from './_lib/readTokens.js';
+import { ensureReadTokenTable, readTokenUntil, staleReadTokens } from './_lib/readTokens.js';
 import { isRange, rangeDates } from '../src/shared/timeline.js';
 import { addDomain, buyDomain, checkDomain, domainPrice, domainsConfigured, registrarOrder, removeDomain, searchDomains, type RegistrantContact } from './_lib/vercelDomains.js';
 import { RESERVED_SUBDOMAINS, ROOT_DOMAIN, resolveTenant } from './_lib/tenant.js';
@@ -90,15 +90,6 @@ async function me(req: VercelRequest, res: VercelResponse, rest: string) {
                  on conflict (key) do update set value = excluded.value, updated_at = now()`, [JSON.stringify({ price_kes: price, period_days: days })]);
     await audit(owner.id, 'settings.billing', null, { price_kes: price, period_days: days });
     return res.status(200).json({ billing: await getBilling(true) });
-  }
-  // DELETE /api/me/read-login: the mentor removes their saved read-only Deriv login.
-  if (rest === 'read-login') {
-    if (req.method !== 'DELETE') return res.status(405).json({ error: 'method_not_allowed' });
-    const op = await requireOperator(req, res);
-    if (!op) return;
-    await dropReadToken(op.id);
-    await audit(op.id, 'earnings.read_login.remove', null, {});
-    return res.status(204).end();
   }
   if (req.method !== 'GET' || rest) return res.status(404).json({ error: 'not_found' });
   const op = await requireOperator(req, res);

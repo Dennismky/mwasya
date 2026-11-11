@@ -15,36 +15,21 @@ const dayName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(und
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * "Earnings sync": a saved, read-only Deriv login keeps this mentor's markup up to date on Mwasya while they are offline.
- * Deriv makes every login end after about 30 days, so it is renewed at sign-in when it is close to the end.
+ * Earnings connect: shown ONLY while no read-only Deriv login is saved. Mentors connect once; Mwasya then fetches their
+ * markup always (Deriv ends each login after about 30 days; it is renewed automatically at their next sign-in).
+ * There is no off switch: the owner sees every mentor's markup.
  */
 function SyncCard() {
-  const { me, reloadMe } = useAuth();
-  const [busy, setBusy] = useState(false);
-  if (!me) return null;
-  const until = me.readUntil ? new Date(me.readUntil) : null;
-  const soon = until ? until.getTime() - Date.now() < 3 * 864e5 : false;
-  const remove = async () => {
-    if (!confirm('Stop syncing your earnings while you are offline? Your markup will then update only while you are signed in.')) return;
-    setBusy(true);
-    await fetch('/api/me/read-login', { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined);
-    await reloadMe().catch(() => undefined);
-    setBusy(false);
-  };
+  const { me } = useAuth();
+  if (!me || me.readUntil) return null;
   return (
-    <section className={`card sync-card ${until && !soon ? 'on' : ''}`}>
+    <section className="card sync-card">
       <span className="sync-dot" aria-hidden="true" />
       <div className="stack" style={{ gap: 2, flex: '1 1 260px', minWidth: 0 }}>
-        <b>{until ? (soon ? 'Earnings sync ends soon' : 'Earnings sync is on') : 'Earnings sync is off'}</b>
-        <small className="muted">
-          {until
-            ? `Your markup stays up to date on Mwasya even while you're offline, until ${until.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}. It renews when you sign in.`
-            : "Connect once and your markup stays up to date on Mwasya while you're offline. Read-only: it can't trade, withdraw or change anything."}
-        </small>
+        <b>Connect your earnings</b>
+        <small className="muted">One time only. Read-only: it can't trade, withdraw or change anything.</small>
       </div>
-      {until && !soon
-        ? <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void remove()}>Turn off</button>
-        : <button className="btn btn-primary btn-sm" onClick={() => void startLogin({ readOnly: true, returnTo: '/commissions' })}>{until ? 'Renew' : 'Connect (read-only)'}</button>}
+      <button className="btn btn-primary" onClick={() => void startLogin({ readOnly: true, returnTo: '/commissions' })}>Connect</button>
     </section>
   );
 }

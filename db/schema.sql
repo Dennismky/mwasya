@@ -361,3 +361,25 @@ create table if not exists operator_daily_earnings (
   fetched_at   timestamptz not null default now(),
   primary key (operator_id, day)
 );
+
+-- Saved READ-ONLY Deriv logins (scope application_read only: reads markup, cannot trade or move money), encrypted
+-- (AES-256-GCM, key derived from SESSION_SECRET). Mentors connect once; markup is then fetched while they're offline.
+-- Deriv ends each login after about 30 days; it is renewed automatically at the mentor's next sign-in.
+create table if not exists operator_read_tokens (
+  operator_id  uuid primary key references operators(id) on delete cascade,
+  token_enc    text not null,
+  expires_at   timestamptz not null,
+  created_at   timestamptz not null default now()
+);
+
+-- What Deriv answered the last time each mentor's markup was read (shown to the owner in Network).
+create table if not exists operator_markup_sync (
+  operator_id  uuid primary key references operators(id) on delete cascade,
+  at           timestamptz not null default now(),
+  ok           boolean not null,
+  http_status  integer,
+  reason       text,
+  app_ids      text,
+  today_usd    numeric,
+  ok_at        timestamptz
+);
