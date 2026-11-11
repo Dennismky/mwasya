@@ -140,6 +140,8 @@ function Shell() {
           <button className="btn btn-ghost menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>☰</button>
           <span style={{ flex: 1 }} />
           <DuesBell />
+          {/* Phones: the profile picture sits on the right of the top bar, opposite the menu button. */}
+          <span className="topbar-pf"><ProfilePhoto fallback={who.logo} enabled={Boolean(auth.operator)} /></span>
         </header>
         <main className="shell-content">
           {auth.suspended && (

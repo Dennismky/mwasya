@@ -3658,3 +3658,11 @@ h1 { line-height: 1.12; }
 @media (max-width: 1100px) { .wiz-stage.cyl-stage { --cyl-r: 1200px; --cyl-a: 34deg; } }
 @media (max-width: 900px) { .wiz-stage.cyl-stage { perspective: 1200px; --cyl-r: 700px; } }
 .wiz-arrow { z-index: 6; }
+
+/* Phones: profile picture on the right of the top bar (menu ☰ on the left); its menu opens leftwards so it fits. */
+.topbar-pf { display: none; }
+@media (max-width: 900px) {
+  .topbar-pf { display: inline-flex; }
+  .topbar-pf .pf-menu { left: auto; right: 0; }
+  .sidebar-brand .pf { display: none; }
+}
