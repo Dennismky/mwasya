@@ -3542,3 +3542,45 @@ h1 { line-height: 1.12; }
 .wl3-mini .wl3-bulb i { inset: 2px; }
 .wl3-mini .wl3-bulb::after { inset: -5px; }
 @media (prefers-reduced-motion: reduce) { .wl3-bulb::after, .wl3-bulb i::after { animation: none !important; } }
+
+/* =================== Step cards: the same glow look as the Deriv app cards =================== */
+/* Tinted glass face in the step's colour (--glow), coloured edge and halo, a glowing number badge, and a gentle hover
+   float (paused while you type or hover). They move between steps only by swipe, the ‹ › arrows, or the keyboard. */
+.wiz-card.glow {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--glow) 15%, var(--bg)), var(--bg) 72%);
+  border-color: color-mix(in srgb, var(--glow) 34%, var(--border));
+  box-shadow: 0 22px 40px -18px color-mix(in srgb, var(--glow) 62%, transparent), 0 0 36px -12px color-mix(in srgb, var(--glow) 46%, transparent); }
+.wiz-card.glow.in-r, .wiz-card.glow.in-l { animation-name: wiz-in-r, wiz-float; animation-duration: .55s, 5.2s; animation-timing-function: cubic-bezier(.2, .9, .25, 1), cubic-bezier(.45, .05, .55, .95);
+  animation-delay: 0s, .6s; animation-iteration-count: 1, infinite; animation-fill-mode: backwards, none; }
+.wiz-card.glow.in-l { animation-name: wiz-in-l, wiz-float; }
+.wiz-card.glow:hover, .wiz-card.glow:focus-within { animation-play-state: running, paused; }
+@keyframes wiz-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+.wiz-card.glow .wiz-card-tag { background: color-mix(in srgb, var(--glow) 12%, transparent); color: var(--text); padding: 4px 12px 4px 4px; }
+.wiz-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 800; background: var(--glow); box-shadow: 0 0 14px -2px var(--glow); }
+.wiz-card-tag i { margin-left: 2px; }
+/* ‹ › arrows either side of the card. */
+.wiz-arrow { position: absolute; top: 150px; z-index: 3; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; display: grid; place-items: center;
+  background: var(--bg); color: var(--text); font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 8px 18px -8px rgba(11, 31, 58, .35); transition: transform .15s, box-shadow .15s; }
+.wiz-arrow.prev { left: -64px; } .wiz-arrow.next { right: -64px; }
+.wiz-arrow:hover:not(:disabled) { transform: scale(1.08); box-shadow: 0 10px 22px -8px rgba(31, 79, 209, .5); }
+.wiz-arrow:disabled { opacity: .35; cursor: default; }
+@media (max-width: 1100px) { .wiz-peek { display: none; } }
+@media (max-width: 960px) {
+  .wiz-arrow { top: 12px; width: 36px; height: 36px; font-size: 20px; }
+  .wiz-arrow.prev { left: 10px; } .wiz-arrow.next { right: 10px; }
+}
+@media (max-width: 760px) {
+  .wiz-card.glow.in-r, .wiz-card.glow.in-l { animation-name: wiz-in-flat, wiz-float; }
+}
+@media (prefers-reduced-motion: reduce) { .wiz-card.glow.in-r, .wiz-card.glow.in-l { animation: none; } }
+
+/* The other step cards (Deriv app, payments, cashier): ‹ › arrows, no autoplay. */
+.fc3 { position: relative; }
+.fc3-arrow { position: absolute; top: calc(50% - 26px); z-index: 70; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 50%; display: grid; place-items: center;
+  background: var(--bg); color: var(--text); font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 6px 14px -6px rgba(11, 31, 58, .35); transition: transform .15s; }
+.fc3-arrow.prev { left: 2px; } .fc3-arrow.next { right: 2px; }
+.fc3-arrow:hover { transform: scale(1.08); }
+/* Wide screens: the ‹ › arrows sit in the middle of the cards peeking out at each side (their labels give way). */
+.wiz-arrow { top: calc(50% - 22px); }
+.wiz-peek span { display: none; }
+@media (max-width: 960px) { .wiz-arrow { top: 12px; } }

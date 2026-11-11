@@ -28,6 +28,9 @@ const LAYOUTS = [
 
 // EDIT HERE: how far (px) a sideways drag on a card must travel to swipe to the next / previous step.
 const SWIPE_AT = 70;
+// EDIT HERE: each step card's glow colour (the same palette as the Deriv app cards).
+const GLOW: Record<Step, string> = { name: '#2563EB', address: '#7C3AED', features: '#F59E0B', logo: '#16A34A', design: '#E11D48', colours: '#0EA5E9',
+  bots: '#8B5CF6', deriv: '#2563EB', domain: '#7C3AED', socials: '#F59E0B', review: '#16A34A' };
 // Mwasya's palette first; mentors can still pick any custom colour for their own site.
 const ACCENTS = ['#1F4FD1', '#0B1F3A', '#0E7C66', '#3B3FB6', '#0F6E9E', '#2D3748', '#E11D48', '#C9A227'];
 
@@ -124,6 +127,16 @@ export default function SiteWizard() {
   const checks = checkSteps(view ? { ...view, name, subdomain: draft.subdomain ?? view.subdomain, features: draft.features ?? view.features, accent: draft.accent ?? view.accent, deriv_app_id: draft.derivAppId ?? view.deriv_app_id } : { name },
     { name: step === 'name' ? errors.name : undefined, address: step === 'address' ? errors.subdomain : undefined, logo: step === 'logo' ? errors.logo : undefined, deriv: step === 'deriv' ? errors.derivAppId : undefined });
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], .fc3') || busy) return;
+      if (e.key === 'ArrowLeft' && stepIdx > 0) go(stepIdx - 1);
+      if (e.key === 'ArrowRight' && stepIdx < STEPS.length - 1 && id) go(stepIdx + 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
   const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -180,9 +193,11 @@ export default function SiteWizard() {
             {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
             {id && stepIdx > 0 && <button className={`wiz-peek prev ${checks[STEPS[stepIdx - 1]].ok ? 'ok' : 'bad'}`} onClick={() => go(stepIdx - 1)} aria-label={`Back to ${LABEL[STEPS[stepIdx - 1]]}`}><span>‹ {LABEL[STEPS[stepIdx - 1]]}</span></button>}
             {stepIdx < STEPS.length - 1 && <button className={`wiz-peek next ${checks[STEPS[stepIdx + 1]].ok ? 'ok' : 'bad'}`} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }} aria-label={`Go to ${LABEL[STEPS[stepIdx + 1]]}`}><span>{LABEL[STEPS[stepIdx + 1]]} ›</span></button>}
-            <div key={step} ref={cardRef} className={`wiz-card in-${dir}`}>
+            <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => go(stepIdx - 1)}>‹</button>
+            <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
+            <div key={step} ref={cardRef} className={`wiz-card glow in-${dir}`} style={{ '--glow': GLOW[step] } as CSSProperties}>
             {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span></div>}
-            <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><i aria-hidden="true" />{stepIdx + 1} / {STEPS.length} · {LABEL[step]}</span>
+            <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>
             {step === 'name' && (
               <section className="wiz-q">
                 <h1>What should we call your site?</h1>
