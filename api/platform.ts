@@ -5,7 +5,7 @@ import { audit, clientIp, getBilling, hasAccess, rateLimit, requireOperator, req
 import { mpesaConfigured, normalizePhone, stkPush, stkQuery, type StkOutcome } from './_lib/mpesa.js';
 import { getSession, noStore, sameOrigin } from './_lib/session.js';
 import { derivFetch } from './_lib/deriv.js';
-import { ensureDailyTable, saveEarnings, snapshotDays, snapshotMonths, type MarkupStats } from './_lib/earnings.js';
+import { ensureDailyTable, saveEarnings, snapshotDays, snapshotMonths, syncStatus, type MarkupStats } from './_lib/earnings.js';
 import { isRange, rangeDates } from '../src/shared/timeline.js';
 import { addDomain, buyDomain, checkDomain, domainPrice, domainsConfigured, registrarOrder, removeDomain, searchDomains, type RegistrantContact } from './_lib/vercelDomains.js';
 import { RESERVED_SUBDOMAINS, ROOT_DOMAIN, resolveTenant } from './_lib/tenant.js';
@@ -202,7 +202,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
               (select count(*) from bots b where b.operator_id = o.id and b.status = 'published')::int as bots_published,
               (select count(*) from operators c where c.parent_id = o.id)::int as direct_children,
               (select count(*) from site_clients sc join sites ss on ss.id = sc.site_id where ss.operator_id = o.id)::int as clients,
-              e.markup_30d::float as markup_30d, s.custom_domain,
+              e.markup_30d::float as markup_30d, s.custom_domain, s.deriv_app_id,
               dm.markup, dm.days_have, coalesce(dm.updated, e.fetched_at) as earnings_at,
               count(*) over ()::int as total
          from tree t
@@ -241,6 +241,9 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
       [op.id, range.from, range.to],
     );
     const total = (rows[0] as { total?: number } | undefined)?.total ?? 0;
+    // What Deriv said the last time each mentor's markup was read (explains a missing or old figure).
+    const sync = await syncStatus(rows.map((r) => (r as { id: string }).id));
+    for (const r of rows as { id: string; sync?: unknown }[]) r.sync = sync.get(r.id) ?? null;
     const rangeDays = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1;
     return res.status(200).json({ people: rows, page, pageSize: PAGE_SIZE, total, summary, range: { id: rangeId, ...range, days: rangeDays } });
   }

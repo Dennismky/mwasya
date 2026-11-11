@@ -3063,3 +3063,9 @@ h1 { line-height: 1.12; }
 }
 .th-pick select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .th-pick select option { color: #111; background: #fff; }
+
+/* Network: what Deriv said the last time a mentor's markup was read. */
+.nw-sync { font-size: 11px; margin-top: 2px; font-family: inherit; white-space: nowrap; cursor: help; }
+.nw-sync.ok { color: var(--muted, #64748b); }
+.nw-sync.warn { color: #b45309; font-weight: 600; }
+.nw-sync.bad { color: var(--danger, #dc2626); font-weight: 600; }

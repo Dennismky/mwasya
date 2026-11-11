@@ -42,6 +42,42 @@ export function ensureDailyTable(): Promise<unknown> {
   return dailyReady;
 }
 
+/**
+ * What Deriv answered the last time we read a mentor's markup (one row per mentor), so the owner can see WHY a figure
+ * is missing or off: no permission, a different Deriv login than the one owning the app, or Deriv down.
+ */
+let syncReady: Promise<unknown> | null = null;
+function ensureSyncTable(): Promise<unknown> {
+  syncReady ??= query(`create table if not exists operator_markup_sync (
+      operator_id uuid primary key references operators(id) on delete cascade,
+      at timestamptz not null default now(), ok boolean not null, http_status integer,
+      reason text, app_ids text, today_usd numeric, ok_at timestamptz)`).catch((e) => { syncReady = null; throw e; });
+  return syncReady;
+}
+
+async function recordSync(operatorId: string, r: { ok: boolean; status: number | null; reason?: string; appIds?: string; todayUsd?: number }): Promise<void> {
+  await ensureSyncTable();
+  await query(
+    `insert into operator_markup_sync (operator_id, at, ok, http_status, reason, app_ids, today_usd, ok_at)
+     values ($1, now(), $2, $3, $4, $5, $6, case when $2 then now() end)
+     on conflict (operator_id) do update set at = now(), ok = excluded.ok, http_status = excluded.http_status, reason = excluded.reason,
+       app_ids = coalesce(excluded.app_ids, operator_markup_sync.app_ids), today_usd = coalesce(excluded.today_usd, operator_markup_sync.today_usd),
+       ok_at = coalesce(excluded.ok_at, operator_markup_sync.ok_at)`,
+    [operatorId, r.ok, r.status, r.reason ?? null, r.appIds ?? null, r.todayUsd ?? null]);
+}
+
+/** The last Deriv answer for these mentors (empty when the table isn't there yet). */
+export async function syncStatus(ids: string[]): Promise<Map<string, { at: string; ok: boolean; http_status: number | null; reason: string | null; app_ids: string | null; today_usd: number | null; ok_at: string | null }>> {
+  if (!ids.length) return new Map();
+  await ensureSyncTable().catch(() => undefined);
+  const rows = await query<{ operator_id: string; at: string; ok: boolean; http_status: number | null; reason: string | null; app_ids: string | null; today_usd: number | null; ok_at: string | null }>(
+    `select operator_id, at, ok, http_status, reason, app_ids, today_usd::float as today_usd, ok_at from operator_markup_sync where operator_id = any($1::uuid[])`, [ids]).catch(() => []);
+  return new Map(rows.map((r) => [r.operator_id, r]));
+}
+
+const appIdsOf = (d: MarkupStats): string => (Array.isArray(d.breakdown) ? d.breakdown : [])
+  .map((b) => String((b as { app_id?: unknown }).app_id ?? '')).filter(Boolean).join(', ');
+
 // EDIT HERE: how far back daily markup is kept, how many days one visit may fetch from Deriv, and how many at once.
 const KEEP_DAYS = 90, DAYS_PER_VISIT = 14, AT_ONCE = 4;
 // A day's figures can still change a little after midnight UTC; it is fetched again if it was saved within this time.
@@ -70,8 +106,22 @@ export async function snapshotDays(operatorId: string, token: string, limit = DA
       const batch = need.slice(i, i + AT_ONCE);
       const got = await Promise.all(batch.map(async (day) => {
         const r = await derivFetch(`/applications/v1/markup-statistics?date_from=${day}&date_to=${day}`, token).catch(() => null);
-        if (!r?.ok) return null;
+        const isToday = day === days[0];
+        if (!r?.ok) {
+          // Keep Deriv's own words (error code/message only, never the token) so the owner can see the reason.
+          let reason = r ? `HTTP ${r.status}` : 'Deriv did not answer';
+          if (r) {
+            const body = (await r.json().catch(() => null)) as { errors?: { code?: string; message?: string }[]; error?: { code?: string; message?: string } } | null;
+            const e = body?.errors?.[0] ?? body?.error;
+            if (e) reason = [e.code, e.message].filter(Boolean).join(': ').slice(0, 200);
+          }
+          if (isToday) await recordSync(operatorId, { ok: false, status: r?.status ?? null, reason }).catch(() => undefined);
+          return null;
+        }
         const d = ((await r.json().catch(() => ({}))) as { data?: MarkupStats }).data;
+        if (isToday) await recordSync(operatorId, d
+          ? { ok: true, status: r.status, appIds: appIdsOf(d), todayUsd: Number(d.total_app_markup_usd ?? 0) }
+          : { ok: false, status: r.status, reason: 'Deriv answered without data' }).catch(() => undefined);
         return d ? { day, d } : null;
       }));
       if (got.every((x) => x === null)) break; // no earnings access with this login: stop asking

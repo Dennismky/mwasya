@@ -12,10 +12,40 @@ interface Person {
   markup_30d: number | null; earnings_at: string | null; custom_domain: string | null;
   /** Markup in the chosen timeline, summed from the daily record; days_have = days of that range on record. */
   markup: number | null; days_have: number | null;
+  /** The Deriv app this mentor's site uses, and what Deriv said the last time their markup was read. */
+  deriv_app_id?: string | null;
+  sync?: { at: string; ok: boolean; http_status: number | null; reason: string | null; app_ids: string | null; today_usd: number | null; ok_at: string | null } | null;
+}
+
+/** One plain line explaining the last markup read: fine, refused (and why), or the wrong Deriv account. */
+function syncNote(p: Person): { tone: 'ok' | 'warn' | 'bad'; text: string; tip: string } | null {
+  const s = p.sync;
+  if (!s) return null;
+  if (!s.ok) {
+    const perm = s.http_status === 401 || s.http_status === 403;
+    return {
+      tone: 'bad',
+      text: perm ? `No earnings permission · ${ago(s.at)}` : `Deriv error · ${ago(s.at)}`,
+      tip: perm
+        ? `Deriv refused to share this mentor's markup with their Mwasya login (${s.reason ?? s.http_status}). They should sign out of mwasya.site, sign in again and allow everything Deriv asks for.`
+        : `Last attempt: ${s.reason ?? 'no answer'}${s.ok_at ? ` · last good read ${ago(s.ok_at)}` : ''}`,
+    };
+  }
+  const apps = (s.app_ids ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (p.deriv_app_id && apps.length && !apps.includes(String(p.deriv_app_id))) {
+    return {
+      tone: 'warn', text: `Wrong Deriv account · app ${p.deriv_app_id} not theirs`,
+      tip: `Their site trades through Deriv app ${p.deriv_app_id}, but the Deriv account they sign in to Mwasya with owns app(s) ${apps.join(', ')}. They must sign in to mwasya.site with the Deriv account that created app ${p.deriv_app_id}.`,
+    };
+  }
+  return { tone: 'ok', text: `Deriv today ${usd(Number(s.today_usd ?? 0))} · checked ${ago(s.at)}`, tip: `Read from Deriv with the mentor's own login${apps.length ? ` (apps ${apps.join(', ')})` : ''}.` };
 }
 interface Summary { people: number; sites: number; suspended: number; paying: number; markup_30d: number; markup: number }
 const usd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(n) < 1 ? 4 : 2 })}`;
-const ago = (s: string) => { const h = Math.round((Date.now() - new Date(s).getTime()) / 36e5); return h < 1 ? 'just now' : h < 48 ? `${h}h ago` : `${Math.round(h / 24)}d ago`; };
+const ago = (s: string) => {
+  const m = Math.round((Date.now() - new Date(s).getTime()) / 6e4);
+  return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+};
 interface Invite { code: string; max_uses: number; uses: number; revoked: boolean; expires_at: string; created_at: string }
 interface Detail {
   person: Person & { phone: string | null; deriv_app_id: string | null; markup: string | null };
@@ -159,7 +189,11 @@ Their client site will only show a loading screen and they can't make changes un
                   <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : 'Not connected yet'}>
                     {p.markup === null ? <span className="hint" title="Deriv only shares a mentor's markup with their own login: it fills in (and stays up to date every few minutes) while they have mwasya.site open">{p.markup_30d === null ? '—' : 'Waiting for mentor'}</span> : <b style={{ color: 'var(--success)' }}>{usd(p.markup)}</b>}
                     {p.markup !== null && data?.range && (p.days_have ?? 0) < data.range.days && <div className="hint" style={{ fontSize: 11 }} title="Days fill in each time this mentor opens mwasya">{p.days_have} of {data.range.days} days</div>}
-                    {p.earnings_at && <div className="hint" style={{ fontSize: 11 }}>synced {ago(p.earnings_at)}</div>}
+                    {(() => {
+                      const n = syncNote(p);
+                      if (!n) return p.earnings_at && <div className="hint" style={{ fontSize: 11 }}>synced {ago(p.earnings_at)}</div>;
+                      return <div className={`nw-sync ${n.tone}`} title={n.tip}>{n.text}</div>;
+                    })()}
                   </td>
                   <td className="mono"><b>{p.clients}</b></td>
                   <td className="mono">{p.direct_children}</td>
