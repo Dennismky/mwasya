@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../../shared/templates';
@@ -25,7 +25,10 @@ const LAYOUTS = [
 
 const STEPS = ['name', 'address', 'features', 'logo', 'design', 'colours', 'bots', 'deriv', 'domain', 'socials', 'review'] as const;
 type Step = (typeof STEPS)[number];
-const SUGGEST = ['Apex Desk', 'Night Pips', 'Signal Harbor', 'Forge Markets', 'Volt Traders', 'Pip Republic'];
+// EDIT HERE: the name of each step, shown on its light and on the cards peeking from the sides.
+const LABEL: Record<Step, string> = { name: 'Name', address: 'Address', features: 'Tabs', logo: 'Logo', design: 'Design', colours: 'Colours', bots: 'Free bots', deriv: 'Deriv app', domain: 'Domain', socials: 'Socials', review: 'Deploy' };
+// EDIT HERE: how far (px) a sideways drag on a card must travel to swipe to the next / previous step.
+const SWIPE_AT = 70;
 // Mwasya's palette first; mentors can still pick any custom colour for their own site.
 const ACCENTS = ['#1F4FD1', '#0B1F3A', '#0E7C66', '#3B3FB6', '#0F6E9E', '#2D3748', '#E11D48', '#C9A227'];
 
@@ -56,7 +59,9 @@ export default function SiteWizard() {
   useEffect(() => { if (!id && !params.get('step')) setParams({ step: '0' }, { replace: true }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const view: Site | null = site ? { ...site, ...draft, logoUrl: draft.logo !== undefined ? draft.logo : site.logoUrl } as Site : null;
-  const go = (i: number) => { setErrors({}); setError(''); setParams({ step: String(i) }); };
+  // Swipe direction of the next card animation: from the right when moving forward, from the left when going back.
+  const [dir, setDir] = useState<'r' | 'l'>('r');
+  const go = (i: number) => { setDir(i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams({ step: String(i) }); };
 
   const save = async (patch: Record<string, unknown>): Promise<boolean> => {
     if (!site) return false;
@@ -110,25 +115,91 @@ export default function SiteWizard() {
 
   const canNext = step === 'name' ? name.trim().length >= 2 : true;
 
+  // One light per step: green when that step is complete and correct, red (glowing neon) when something is missing or
+  // wrong, even for steps not on screen. Tapping a light swipes the cards to that step.
+  const checks: Record<Step, { ok: boolean; why: string }> = (() => {
+    const v = view;
+    const sub = draft.subdomain ?? v?.subdomain ?? '';
+    const appId = draft.derivAppId ?? v?.deriv_app_id ?? '';
+    const c: Record<Step, { ok: boolean; why: string }> = {
+      name: { ok: name.trim().length >= 2 && !(step === 'name' && errors.name), why: 'Give your site a name (2 letters or more)' },
+      address: { ok: /^[a-z0-9-]{3,40}$/.test(sub) && !(step === 'address' && errors.subdomain), why: 'Pick a free address (3 or more letters or numbers)' },
+      features: { ok: (draft.features ?? v?.features ?? []).length > 0, why: 'Turn on at least one tab' },
+      logo: { ok: !(step === 'logo' && errors.logo), why: errors.logo ?? '' },
+      design: { ok: true, why: '' },
+      colours: { ok: /^#[0-9a-f]{6}$/i.test(draft.accent ?? v?.accent ?? ''), why: 'Pick a colour' },
+      bots: { ok: true, why: '' },
+      deriv: { ok: !!appId && !(step === 'deriv' && errors.derivAppId), why: errors.derivAppId ?? 'Paste your Deriv App ID' },
+      domain: { ok: !v?.custom_domain || v.domain_status === 'verified', why: v?.domain_status === 'error' ? 'There is a problem with your domain' : 'Your domain is not connected yet (DNS)' },
+      socials: { ok: true, why: '' },
+      review: { ok: false, why: 'Not deployed yet' },
+    };
+    const missing = STEPS.filter((x) => x !== 'review' && !c[x].ok);
+    c.review = { ok: !missing.length && v?.status === 'live', why: missing.length ? `Fix first: ${missing.map((x) => LABEL[x]).join(', ')}` : 'Not deployed yet: press Deploy site' };
+    return c;
+  })();
+
+  // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
+  const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean } | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const tilt = (dx: number) => { if (cardRef.current) cardRef.current.style.transform = dx ? `translateX(${dx * 0.6}px) rotateY(${dx / 18}deg)` : ''; };
+  const swDown = (e: ReactPointerEvent) => {
+    if (!id || (e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
+    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false };
+  };
+  const swMove = (e: ReactPointerEvent) => {
+    const w = swipe.current; if (!w || w.id !== e.pointerId) return;
+    const dx = e.clientX - w.x, dy = e.clientY - w.y;
+    if (!w.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipe.current = null; return; } // scrolling, not swiping
+      if (Math.abs(dx) < 10) return;
+      w.on = true; (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    }
+    w.dx = dx; tilt(dx);
+  };
+  const swUp = (e: ReactPointerEvent) => {
+    const w = swipe.current; swipe.current = null; tilt(0);
+    if (!w || w.id !== e.pointerId || !w.on || busy) return;
+    if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) void next();
+    else if (w.dx >= SWIPE_AT && stepIdx > 0) go(stepIdx - 1);
+  };
+
   return (
     <div className="wiz">
       <header className="wiz-top">
         <button className="btn btn-ghost wiz-exit" onClick={() => navigate('/sites')}>Exit</button>
-        <div className="wiz-progress" aria-label={`Step ${stepIdx + 1} of ${STEPS.length}`}>
-          {STEPS.map((s, i) => <span key={s} className={i <= stepIdx ? 'on' : ''} onClick={() => id && go(i)} />)}
+        {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
+        <div className="wl3" role="tablist" aria-label={`Step ${stepIdx + 1} of ${STEPS.length}`}>
+          {STEPS.map((s, i) => {
+            const off = !id && i > 0;
+            const c = checks[s];
+            const state = off ? 'off' : c.ok ? 'ok' : 'bad';
+            return (
+              <button key={s} role="tab" aria-selected={i === stepIdx} disabled={off} onClick={() => go(i)}
+                className={`wl3-bulb ${state} ${i === stepIdx ? 'cur' : ''}`}
+                title={`${i + 1}. ${LABEL[s]}${off ? '' : c.ok ? ' ✓' : ` · ${c.why}`}`}
+                aria-label={`Step ${i + 1}, ${LABEL[s]}: ${off ? 'not started' : c.ok ? 'complete' : c.why}`}>
+                <i aria-hidden="true" />
+              </button>
+            );
+          })}
         </div>
       </header>
 
-      <main className="wiz-body">
+      <main className="wiz-body" onPointerDown={swDown} onPointerMove={swMove} onPointerUp={swUp} onPointerCancel={() => { swipe.current = null; tilt(0); }}>
         {id && !view ? <p className="muted"><span className="spinner" />Loading…</p> : (
-          <>
+          <div className="wiz-stage">
+            {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
+            {id && stepIdx > 0 && <button className={`wiz-peek prev ${checks[STEPS[stepIdx - 1]].ok ? 'ok' : 'bad'}`} onClick={() => go(stepIdx - 1)} aria-label={`Back to ${LABEL[STEPS[stepIdx - 1]]}`}><span>‹ {LABEL[STEPS[stepIdx - 1]]}</span></button>}
+            {id && stepIdx < STEPS.length - 1 && <button className={`wiz-peek next ${checks[STEPS[stepIdx + 1]].ok ? 'ok' : 'bad'}`} onClick={() => go(stepIdx + 1)} aria-label={`Go to ${LABEL[STEPS[stepIdx + 1]]}`}><span>{LABEL[STEPS[stepIdx + 1]]} ›</span></button>}
+            <div key={step} ref={cardRef} className={`wiz-card in-${dir}`}>
+            <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><i aria-hidden="true" />{stepIdx + 1} / {STEPS.length} · {LABEL[step]}</span>
             {step === 'name' && (
               <section className="wiz-q">
                 <h1>What should we call your site?</h1>
-                <input className="wiz-big" autoFocus maxLength={40} placeholder="Your site name" value={name} onChange={(e) => setName(e.target.value)}
+                <input className="wiz-big" autoFocus maxLength={40} placeholder="toptrades.site" value={name} onChange={(e) => setName(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && canNext) void next(); }} aria-label="Site name" />
                 {errors.name && <p className="error">{errors.name}</p>}
-                <div className="wiz-chips">{SUGGEST.map((s) => <button key={s} onClick={() => setName(s)}>{s}</button>)}</div>
               </section>
             )}
 
@@ -276,7 +347,8 @@ export default function SiteWizard() {
               </section>
             )}
             {error && <p className="error wiz-err" role="alert">{error}</p>}
-          </>
+            </div>
+          </div>
         )}
       </main>
 
