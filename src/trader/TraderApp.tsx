@@ -29,7 +29,7 @@ import TraderDashboard from './TraderDashboard';
 import BotBuilder from './BotBuilder';
 import Reports from './Reports';
 import { Ticker } from './Ticker';
-import { Loader } from '../components/Loader';
+import { AppLoader, Loader } from '../components/Loader';
 import { preloadEditor, whenIdle } from './botFiles';
 
 export interface XmlBotLite { id: string; name: string; description: string }
@@ -81,7 +81,7 @@ export default function TraderApp({ site, bots, xmlBots, base = '/app', preview 
           <Route path="free-bots" element={<FreeBots />} />
           <Route path="quick-bot" element={<QuickBot />} />
           <Route path="manual" element={<ManualTrader />} />
-          <Route path="charts" element={<Suspense fallback={<div className="ch-loading" style={{ position: "static", height: 300 }}><span className="spinner" /> Loading chart…</div>}><Charts /></Suspense>} />
+          <Route path="charts" element={<Suspense fallback={<Loader full={false} label="Loading chart" mark={site.name.slice(0, 2).toUpperCase()} logoUrl={site.logoUrl} />}><Charts /></Suspense>} />
           <Route path="analysis" element={<Analysis />} />
           <Route path="signals" element={<Signals />} />
           <Route path="tutorials" element={<Tutorials />} />
@@ -223,7 +223,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   }, [preview]);
 
   if (auth.status === 'signed-out') return <Navigate to="/" replace state={{ from: '/app', error: auth.error }} />;
-  if (auth.status === 'checking') return <Loader label={`Opening ${site.name}`} mark={site.name.slice(0, 2).toUpperCase()} />;
+  if (auth.status === 'checking') return <Loader label={`Opening ${site.name}`} mark={site.name.slice(0, 2).toUpperCase()} logoUrl={site.logoUrl} />;
 
   const account = auth.account;
   const live = Object.values(runner.runs).filter((r) => r.status !== 'stopped');
@@ -297,7 +297,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
                     and only opens Summary / Transactions / Journal. Bot Builder has its own Run bar, so only ▴ shows there. */}
                 {!location.pathname.endsWith('/bot-builder') && (bot.state === 'idle'
                   ? <button className="rp-go" disabled={preview || !auth.account} onClick={runSaved} title={savedBotName ? `Run ${savedBotName}` : 'Set up a bot in Bot Builder'}>
-                      <span aria-hidden="true">▶</span> Run{savedBotName ? <small>{savedBotName}</small> : null}
+                      <span className="rp-play" aria-hidden="true" />Run
                     </button>
                   : <button className="rp-go running" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
                       <span className="rp-go-dot" aria-hidden="true" />{bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}
@@ -313,6 +313,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
             </>}
       </main>
       <ToTop target=".tp-page" />
+      {/* Page switches (1.3 s) and no internet: the ripple loader with this site's own logo. */}
+      <AppLoader brand={{ mark: site.name.slice(0, 2).toUpperCase(), logoUrl: site.logoUrl }} />
 
       <footer className="tp-foot">
         <span className="tp-status">

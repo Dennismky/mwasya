@@ -1,21 +1,76 @@
-/** Signature loader: a ring that draws itself around the brand mark. */
-export function Loader({ label = 'Loading', mark, size = 72, full = true }: { label?: string; mark?: string; size?: number; full?: boolean }) {
-  const ring = (
-    <div className="ld" role="status" aria-live="polite" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle className="ld-track" cx="50" cy="50" r="44" />
-        <circle className="ld-draw" cx="50" cy="50" r="44" />
-        <circle className="ld-orbit" cx="50" cy="6" r="3.2" />
-      </svg>
-      <span className="ld-mark" aria-hidden="true">{mark ?? 'M'}</span>
-      <span className="sr-only">{label}…</span>
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+
+/*
+ * Ripple loader (design adapted from Uiverse.io by Smit-Prajapati, MIT): five glass rings breathe out from the brand
+ * mark in the middle. Only `transform` animates (the shadows and glass are painted once), so it stays smooth on phones.
+ * The middle shows the site's own logo or initials, never Mwasya's, so client sites keep the mentor's brand.
+ */
+
+/** The brand in the middle: a logo picture, initials, or (nothing given) a small candlestick mark. */
+export interface LoaderBrand { mark?: string; logoUrl?: string | null }
+
+function Ripple({ size = 160, brand }: { size?: number; brand?: LoaderBrand }) {
+  return (
+    <div className="rl" style={{ ['--rl-size' as string]: `${size}px` }} aria-hidden="true">
+      <div className="rl-box">
+        <div className="rl-logo">
+          {brand?.logoUrl ? <img src={brand.logoUrl} alt="" />
+            : brand?.mark ? <b>{brand.mark}</b>
+            : (
+              <svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="9" width="4" height="9" rx="1.2" /><rect x="4.4" y="5" width="1.2" height="16" rx=".6" />
+                <rect x="10" y="5" width="4" height="11" rx="1.2" /><rect x="11.4" y="2" width="1.2" height="17" rx=".6" />
+                <rect x="17" y="8" width="4" height="7" rx="1.2" /><rect x="18.4" y="5" width="1.2" height="14" rx=".6" /></svg>
+            )}
+        </div>
+      </div>
+      <div className="rl-box" /><div className="rl-box" /><div className="rl-box" /><div className="rl-box" />
     </div>
   );
-  if (!full) return ring;
+}
+
+/** Full-screen (or inline, `full={false}`) loader with a short label under it. */
+export function Loader({ label = 'Loading', mark, logoUrl, size, full = true }: { label?: string; mark?: string; logoUrl?: string | null; size?: number; full?: boolean }) {
+  const brand = { mark: mark || undefined, logoUrl };
+  if (!full) {
+    return <div className="rl-inline" role="status" aria-live="polite"><Ripple size={size ?? 96} brand={brand} /><span className="sr-only">{label}…</span></div>;
+  }
   return (
-    <div className="ld-screen">
-      {ring}
+    <div className="ld-screen" role="status" aria-live="polite">
+      <Ripple size={size ?? 170} brand={brand} />
       <span className="ld-label">{label}</span>
+    </div>
+  );
+}
+
+// EDIT HERE: how long the loader shows when someone switches tab / page.
+const PAGE_SWITCH_MS = 1300;
+
+/**
+ * The loader over the whole app: for PAGE_SWITCH_MS on every page switch, and for as long as the device is offline.
+ * On a page switch it never blocks taps (pointer-events: none), so nothing waits on it.
+ */
+export function AppLoader({ brand }: { brand?: LoaderBrand }) {
+  const { pathname } = useLocation();
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false);
+  const [switching, setSwitching] = useState(false);
+  const first = useRef(true);
+  useEffect(() => {
+    const on = () => setOffline(false), off = () => setOffline(true);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setSwitching(true);
+    const t = setTimeout(() => setSwitching(false), PAGE_SWITCH_MS);
+    return () => clearTimeout(t);
+  }, [pathname]);
+  if (!offline && !switching) return null;
+  return (
+    <div className={`rl-veil ${offline ? 'offline' : ''}`} role="status" aria-live="polite">
+      <Ripple size={150} brand={brand} />
+      {offline ? <span className="ld-label">No internet connection. Reconnecting…</span> : <span className="sr-only">Loading…</span>}
     </div>
   );
 }

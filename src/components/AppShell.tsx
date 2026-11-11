@@ -6,7 +6,7 @@ import { useTheme } from '../lib/theme';
 import { Icon } from './ui';
 import DuesBell from './DuesBell';
 import ProfilePhoto from './ProfilePhoto';
-import { Loader } from './Loader';
+import { AppLoader, Loader } from './Loader';
 import { ToTop } from './motion';
 import { useAutoUpdate } from '../lib/autoUpdate';
 
@@ -111,8 +111,9 @@ function Shell() {
         <div className="sidebar-foot">
           <div className="side-row">
             <span>Theme</span>
-            <button className={`switch ${theme === 'dark' ? 'on' : ''}`} role="switch" aria-checked={theme === 'dark'} aria-label="Dark theme" onClick={toggle}>
-              <span>{theme === 'dark' ? '☾' : '☀'}</span>
+            <button className={`tp-switch ${theme === 'dark' ? 'on' : ''}`} role="switch" aria-checked={theme === 'dark'} aria-label="Dark theme" onClick={toggle}>
+              <span className="tp-switch-sky" aria-hidden="true"><i /><i /><i /></span>
+              <span className="tp-switch-knob" aria-hidden="true"><i /><i /></span>
             </button>
           </div>
           <label className="side-row">
@@ -150,6 +151,7 @@ function Shell() {
             </div>
           )}
           {auth.status === 'error' ? <p className="error" role="alert">{auth.error}</p> : <Outlet />}
+          <AppLoader />
         </main>
         <ToTop target="window" />
       </div>

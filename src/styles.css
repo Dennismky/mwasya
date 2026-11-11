@@ -3316,3 +3316,71 @@ h1 { line-height: 1.12; }
 .bm-bar .bm-name .bm-dot { display: inline-block; margin-right: 8px; vertical-align: middle; }
 .bm-bar .bw-quick, .bm-bar .bw-tool, .bm-bar .bm-kebab { flex: none; }
 @media (max-width: 700px) { .bm-bar .bm-name { max-width: 38%; } .bm-bar .bw-saved { display: none; } }
+
+/* =================== Ripple loader (adapted from Uiverse.io by Smit-Prajapati, MIT) =================== */
+/* Five glass rings breathe out from the site's logo. Only transform animates; the glass and shadows are painted once,
+   so it stays smooth on phones. EDIT HERE: size (--rl-size), ring tint and timing (--rl-dur). */
+.rl { --rl-dur: 2s; position: relative; width: var(--rl-size, 160px); height: var(--rl-size, 160px); flex: none; }
+.rl-box { position: absolute; border-radius: 50%; will-change: transform;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--accent, #1F4FD1) 14%, rgba(50, 50, 50, .12)) 0%, color-mix(in srgb, var(--accent, #1F4FD1) 8%, rgba(160, 160, 160, .16)) 100%);
+  border-top: 1px solid color-mix(in srgb, var(--accent, #1F4FD1) 60%, rgba(100, 100, 100, 1));
+  box-shadow: rgba(0, 0, 0, .22) 0 14px 14px -4px; animation: rl-ripple var(--rl-dur) infinite ease-in-out; }
+.rl-box:nth-child(1) { inset: 40%; z-index: 5; }
+.rl-box:nth-child(2) { inset: 30%; z-index: 4; animation-delay: .2s; opacity: .9; }
+.rl-box:nth-child(3) { inset: 20%; z-index: 3; animation-delay: .4s; opacity: .75; }
+.rl-box:nth-child(4) { inset: 10%; z-index: 2; animation-delay: .6s; opacity: .55; }
+.rl-box:nth-child(5) { inset: 0%; z-index: 1; animation-delay: .8s; opacity: .35; }
+.rl-logo { position: absolute; inset: 0; display: grid; place-items: center; padding: 22%; color: var(--accent, #1F4FD1); animation: rl-glow var(--rl-dur) infinite ease-in-out; }
+.rl-logo svg, .rl-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.rl-logo b { font-weight: 900; font-size: calc(var(--rl-size, 160px) * .085); letter-spacing: .02em; }
+@keyframes rl-ripple { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+@keyframes rl-glow { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+.rl-inline { display: grid; place-items: center; padding: 30px 0; }
+/* Over the page: 1.3 s on a page switch (taps go straight through), and while offline (blocks, with a message). */
+.rl-veil { position: fixed; inset: 0; z-index: 450; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; pointer-events: none;
+  background: color-mix(in srgb, var(--bg, #fff) 72%, transparent); animation: rl-in .2s ease both; }
+.rl-veil.offline { pointer-events: auto; background: color-mix(in srgb, var(--bg, #fff) 90%, transparent); }
+.tp-dark .rl-veil, .tp-dark ~ .rl-veil { background: rgba(8, 16, 32, .72); }
+@keyframes rl-in { from { opacity: 0; } to { opacity: 1; } }
+.ld-screen .rl { margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .rl-box, .rl-logo { animation-duration: 4s; } }
+
+/* =================== Phones: simple, realistic 3D Run / Stop button at the bottom =================== */
+/* A raised key: light top face, darker edge underneath; pressing pushes it down. EDIT HERE: size and colours. */
+.rp-play { width: 0; height: 0; border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent #fff; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .25)); }
+@media (max-width: 1000px) {
+  .rp-mini .rp-go { width: auto; min-width: 128px; height: 42px; padding: 0 22px; gap: 10px; border-radius: 14px; font-size: 16px; letter-spacing: .02em;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, .25); transform: translateY(0); transition: transform .08s, box-shadow .08s;
+    background: linear-gradient(180deg, #3EE08B 0%, #19B865 48%, #12A05A 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 0 rgba(0, 0, 0, .12), 0 5px 0 #0B7A42, 0 9px 16px -4px rgba(11, 122, 66, .55); }
+  .rp-mini .rp-go:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 1px 0 #0B7A42, 0 3px 8px -3px rgba(11, 122, 66, .5); }
+  .rp-mini .rp-go.running { animation: rp-go-glow 1.4s ease-in-out infinite;
+    background: linear-gradient(180deg, #FF6B6B 0%, #E5363D 50%, #C62128 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(0, 0, 0, .14), 0 5px 0 #8E1218, 0 9px 18px -4px rgba(229, 54, 61, .65); }
+  @keyframes rp-go-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 60, 60, 0)); } 50% { filter: drop-shadow(0 0 10px rgba(255, 60, 60, .75)); } }
+  .rp-mini .rp-up { height: 42px; border-radius: 14px; background: linear-gradient(180deg, #fff, #EEF2F7); box-shadow: inset 0 1px 0 #fff, 0 4px 0 #CBD5E1, 0 7px 12px -4px rgba(11, 31, 58, .25); border-color: #DCE3EC; }
+  .rp-mini .rp-up:active { transform: translateY(3px); box-shadow: 0 1px 0 #CBD5E1; }
+  .tp-dark .rp-mini .rp-up { background: linear-gradient(180deg, #1C3254, #13243F); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 4px 0 #0A1426, 0 7px 12px -4px rgba(0, 0, 0, .5); }
+}
+/* Bot Builder's bottom Run on phones: the same 3D key. */
+@media (max-width: 700px) {
+  .tp .bw-run { min-width: 128px !important; height: 42px !important; border: 0; border-radius: 14px !important; color: #fff; font-weight: 800; text-shadow: 0 1px 0 rgba(0, 0, 0, .25);
+    background: linear-gradient(180deg, #3EE08B 0%, #19B865 48%, #12A05A 100%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 5px 0 #0B7A42, 0 9px 16px -4px rgba(11, 122, 66, .55) !important; transition: transform .08s, box-shadow .08s; }
+  .tp .bw-run.stop { background: linear-gradient(180deg, #FF6B6B 0%, #E5363D 50%, #C62128 100%) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 5px 0 #8E1218, 0 9px 18px -4px rgba(229, 54, 61, .65) !important; }
+  .tp .bw-run:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 1px 0 #0B7A42 !important; }
+}
+
+/* =================== Dark-mode switch: deeper 3D (raised rim, glossy knob) =================== */
+.tp-switch { overflow: visible; isolation: isolate; }
+.tp-switch::before { content: ''; position: absolute; inset: -3px; z-index: -1; border-radius: 99px;
+  background: linear-gradient(180deg, #F4F7FB, #C9D3E0); box-shadow: 0 3px 0 #A9B6C7, 0 6px 12px -3px rgba(11, 31, 58, .35); }
+.tp-switch.on::before { background: linear-gradient(180deg, #2A3557, #121A33); box-shadow: 0 3px 0 #060B18, 0 6px 14px -3px rgba(0, 0, 0, .6); }
+.tp-switch-sky { border-radius: 99px; overflow: hidden; }
+.tp-switch-knob::after { content: ''; position: absolute; top: 3px; left: 5px; width: 11px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, .75); filter: blur(.5px); }
+.tp-switch:active { transform: translateY(1px); }
+/* Rim drawn as outer shadow rings (a layer behind would cover the sky inside the switch). */
+.tp-switch { isolation: auto; }
+.tp-switch::before { content: none; }
+.tp-switch { box-shadow: inset 0 2px 5px rgba(0, 0, 0, .28), inset 0 -2px 3px rgba(255, 255, 255, .35), 0 0 0 3px #EEF2F7, 0 3px 0 3px #A9B6C7, 0 8px 14px -2px rgba(11, 31, 58, .3); }
+.tp-switch.on { box-shadow: inset 0 2px 6px rgba(0, 0, 0, .6), inset 0 -2px 3px rgba(255, 255, 255, .06), 0 0 0 3px #222C4B, 0 3px 0 3px #060B18, 0 8px 16px -2px rgba(0, 0, 0, .6); }
