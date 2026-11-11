@@ -3475,3 +3475,70 @@ h1 { line-height: 1.12; }
 .wiz-ov { display: flex; align-items: center; gap: 10px; margin: -6px 0 14px; padding: 10px 14px; border-radius: 12px; text-align: left; font-size: 13.5px;
   background: linear-gradient(90deg, rgba(31, 79, 209, .12), rgba(31, 79, 209, .04)); border: 1px solid rgba(31, 79, 209, .25); color: var(--text); }
 .wiz-ov-eye { font-size: 18px; }
+
+/* =================== Phones: setup cards crisp, not blurry =================== */
+/* 3D layers and "will-change" make phones paint text as a scaled bitmap (soft). On phones the cards drop those once
+   they have arrived, the side cards are not blurred, and the step card has no 3D layer at rest. */
+@media (max-width: 760px) {
+  .wiz-body { perspective: none; }
+  .wiz-stage { transform-style: flat; }
+  .wiz-card { will-change: auto; -webkit-font-smoothing: antialiased; }
+  .wiz-card.in-r, .wiz-card.in-l { animation-name: wiz-in-flat; animation-fill-mode: backwards; }
+  @keyframes wiz-in-flat { from { opacity: 0; transform: translateX(var(--wiz-from, 30%)) scale(.96); } to { opacity: 1; transform: none; } }
+  .wiz-card.in-l { --wiz-from: -30%; }
+  .fc3 { --fc3-blur: 0px; }
+  .fc3-card { will-change: auto; -webkit-font-smoothing: antialiased; }
+  .fc3-card.on { filter: none; }
+}
+.wiz-card { will-change: auto; }
+.wiz-card.in-r, .wiz-card.in-l { animation-fill-mode: backwards; }
+
+/* =================== Glowing floating cards (same look as the setup "Add these redirect URIs" cards) =================== */
+/* Each card gets its own glow colour (--glow), a soft tinted face, a coloured edge and halo, and floats gently, each a
+   little out of step (--i). Hover pauses it and lifts it. Used on Network. EDIT HERE: colours are set per card. */
+.glowcard { --glow: #2563EB; position: relative; border-radius: 18px; color: var(--text);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--glow) 15%, var(--bg)), var(--bg) 72%);
+  border: 1px solid color-mix(in srgb, var(--glow) 34%, var(--border));
+  box-shadow: 0 18px 32px -14px color-mix(in srgb, var(--glow) 62%, transparent), 0 0 30px -10px color-mix(in srgb, var(--glow) 46%, transparent);
+  transition: transform .3s cubic-bezier(.22, 1, .36, 1), box-shadow .3s; }
+.glowcard.float { animation: glow-float 5.2s cubic-bezier(.45, .05, .55, .95) calc(var(--i, 0) * -1.3s) infinite, glow-in .6s cubic-bezier(.22, 1, .36, 1) calc(var(--i, 0) * 90ms) backwards; }
+.glowcard:hover { animation-play-state: paused; transform: translateY(-4px) rotateX(4deg);
+  box-shadow: 0 26px 40px -16px color-mix(in srgb, var(--glow) 70%, transparent), 0 0 36px -8px color-mix(in srgb, var(--glow) 55%, transparent); }
+@keyframes glow-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
+@keyframes glow-in { from { opacity: 0; transform: translateY(18px) rotateX(-14deg) scale(.96); } to { opacity: 1; transform: none; } }
+.glowcard .gc-dot { position: absolute; top: 16px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--glow); box-shadow: 0 0 12px var(--glow); }
+.glow-grid { perspective: 900px; }
+@media (prefers-reduced-motion: reduce) { .glowcard.float { animation: none; } }
+
+/* =================== Step lights v2: 3D indicator lamps =================== */
+/* Each light is a little panel lamp: a brushed-chrome rim (the button), a glass dome (i) with a white reflection
+   (i::before) and a glowing core (i::after), plus a soft halo (::after on the button). Green burns steady with a slow
+   breath; red flickers like a neon tube. Only opacity animates. EDIT HERE: sizes and colours. */
+.wl3-bulb { width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, #FFFFFF 0%, #DCE2EA 35%, #9AA5B4 70%, #5E6878 100%);
+  box-shadow: 0 2px 2px rgba(0, 0, 0, .35), 0 4px 8px -2px rgba(0, 0, 0, .25), inset 0 -1px 1px rgba(0, 0, 0, .35), inset 0 1px 1px rgba(255, 255, 255, .9); }
+.wl3-bulb i { inset: 3px; overflow: hidden;
+  background: radial-gradient(circle at 50% 55%, var(--b1) 0%, var(--b2) 45%, var(--b3) 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .45), inset 0 -2px 3px color-mix(in srgb, var(--b1) 60%, transparent); }
+.wl3-bulb i::before { content: ''; position: absolute; left: 18%; top: 10%; width: 46%; height: 30%; border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(255, 255, 255, 0)); }
+.wl3-bulb i::after { content: ''; position: absolute; inset: 30%; border-radius: 50%; background: radial-gradient(circle, #fff 0%, var(--b1) 55%, transparent 75%); opacity: .9; }
+.wl3-bulb::after { inset: -9px; opacity: .8; background: radial-gradient(circle, var(--glow) 0%, transparent 65%); }
+.wl3-bulb.ok { --b1: #B6FFD9; --b2: #22D98A; --b3: #087A4A; --glow: rgba(34, 217, 138, .6); }
+.wl3-bulb.ok::after { animation: wl3-breathe 3.6s ease-in-out infinite; }
+.wl3-bulb.ok i::after { animation: wl3-breathe 3.6s ease-in-out infinite; }
+.wl3-bulb.bad { --b1: #FFC2C8; --b2: #FF2D55; --b3: #8A0B26; --glow: rgba(255, 45, 85, .75); }
+.wl3-bulb.bad::after, .wl3-bulb.bad i::after { animation: wl3-flicker 2.2s steps(1, end) infinite; }
+.wl3-bulb.off { --b1: #E5E9F0; --b2: #A3AEBD; --b3: #6B7686; --glow: transparent; }
+.wl3-bulb.off i::after { opacity: 0; }
+.wl3-bulb.cur { transform: scale(1.25); }
+.wl3-bulb.cur::before { content: ''; position: absolute; left: 50%; bottom: -9px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--b2); box-shadow: 0 0 6px var(--b2); }
+.wl3-bulb.cur i { outline: none; }
+@keyframes wl3-breathe { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+/* Neon: mostly on, with quick dips like a tube about to need fixing. */
+@keyframes wl3-flicker { 0% { opacity: 1; } 8% { opacity: .35; } 10% { opacity: 1; } 46% { opacity: 1; } 48% { opacity: .5; } 49% { opacity: 1; } 52% { opacity: .25; } 55% { opacity: 1; } 100% { opacity: 1; } }
+@media (max-width: 520px) { .wl3-bulb { width: 17px; height: 17px; } .wl3-bulb i { inset: 2.5px; } .wl3 { gap: 6px; } }
+.wl3-mini .wl3-bulb { width: 13px; height: 13px; }
+.wl3-mini .wl3-bulb i { inset: 2px; }
+.wl3-mini .wl3-bulb::after { inset: -5px; }
+@media (prefers-reduced-motion: reduce) { .wl3-bulb::after, .wl3-bulb i::after { animation: none !important; } }

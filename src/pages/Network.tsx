@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { toast } from '../components/motion';
 import { useAuth } from '../lib/auth';
 import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
@@ -152,12 +152,13 @@ Their client site will only show a loading screen and they can't make changes un
       </div>
       {overview && data && <OverviewPicker people={data.people} onClose={() => setOverview(false)} />}
 
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
-        <Stat label="PEOPLE" value={data?.summary.people} />
-        <Stat label="SITES" value={data?.summary.sites} />
-        <Stat label={`NETWORK MARKUP · ${rangeLabel(range).toUpperCase()}`} text={data ? usd(data.summary.markup ?? 0) : undefined} />
-        {(billing?.priceKes ?? 0) > 0 && <Stat label="PAID ACCESS" value={data?.summary.paying} />}
-        <Stat label="SUSPENDED" value={data?.summary.suspended} />
+      {/* EDIT HERE: each stat card's glow colour (same floating glow cards as the setup steps). */}
+      <div className="grid glow-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
+        <Stat i={0} glow="#2563EB" label="PEOPLE" value={data?.summary.people} />
+        <Stat i={1} glow="#7C3AED" label="SITES" value={data?.summary.sites} />
+        <Stat i={2} glow="#16A34A" label={`NETWORK MARKUP · ${rangeLabel(range).toUpperCase()}`} text={data ? usd(data.summary.markup ?? 0) : undefined} />
+        {(billing?.priceKes ?? 0) > 0 && <Stat i={3} glow="#F59E0B" label="PAID ACCESS" value={data?.summary.paying} />}
+        <Stat i={4} glow="#E11D48" label="SUSPENDED" value={data?.summary.suspended} />
       </div>
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', alignItems: 'start' }}>
@@ -165,7 +166,7 @@ Their client site will only show a loading screen and they can't make changes un
 
       </div>
 
-      <section className="card stack" style={{ gap: 16 }}>
+      <section className="card stack glowcard" style={{ gap: 16, '--glow': '#0EA5E9' } as CSSProperties}>
         <div className="row" style={{ gap: 12, alignItems: 'center' }}>
           <SearchBox style={{ flex: '1 1 260px' }} placeholder="Search by site name, address or Deriv account…" value={q} onChange={setQ} label="Search people" />
           <select className="input" style={{ width: 'auto' }} value={scope} onChange={(e) => { setScope(e.target.value as 'all'); setPage(1); }} aria-label="Who to show">
@@ -253,9 +254,10 @@ Their client site will only show a loading screen and they can't make changes un
   );
 }
 
-function Stat({ label, value, text }: { label: string; value?: number; text?: string }) {
+function Stat({ label, value, text, glow = '#2563EB', i = 0 }: { label: string; value?: number; text?: string; glow?: string; i?: number }) {
   return (
-    <section className="card stack" style={{ gap: 6, padding: 20 }}>
+    <section className="card stack glowcard float" style={{ gap: 6, padding: 20, '--glow': glow, '--i': i } as CSSProperties}>
+      <span className="gc-dot" aria-hidden="true" />
       <span className="hint" style={{ fontWeight: 600 }}>{label}</span>
       <b className="mono" style={{ fontSize: 28, color: text ? 'var(--success)' : undefined }}>{text ?? value ?? '—'}</b>
     </section>
@@ -294,7 +296,7 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
   const live = list.filter((i) => !i.revoked && new Date(i.expires_at) > new Date() && i.uses < i.max_uses);
 
   return (
-    <section className="card stack" style={{ gap: 14 }}>
+    <section className="card stack glowcard float" style={{ gap: 14, '--glow': '#7C3AED', '--i': 2 } as CSSProperties}>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <h2 style={{ fontSize: 18, fontWeight: 600 }}>Invite links</h2>
         <button className="btn btn-primary" disabled={busy || !canInvite} onClick={create}>{busy ? 'Creating…' : '+ New link'}</button>
