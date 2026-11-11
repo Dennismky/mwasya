@@ -6,6 +6,7 @@ import { mpesaConfigured, normalizePhone, stkPush, stkQuery, type StkOutcome } f
 import { getSession, noStore, sameOrigin } from './_lib/session.js';
 import { derivFetch } from './_lib/deriv.js';
 import { ensureDailyTable, saveEarnings, snapshotDays, snapshotMonths, syncStatus, type MarkupStats } from './_lib/earnings.js';
+import { dropReadToken, ensureReadTokenTable, readTokenUntil, staleReadTokens } from './_lib/readTokens.js';
 import { isRange, rangeDates } from '../src/shared/timeline.js';
 import { addDomain, buyDomain, checkDomain, domainPrice, domainsConfigured, registrarOrder, removeDomain, searchDomains, type RegistrantContact } from './_lib/vercelDomains.js';
 import { RESERVED_SUBDOMAINS, ROOT_DOMAIN, resolveTenant } from './_lib/tenant.js';
@@ -90,6 +91,15 @@ async function me(req: VercelRequest, res: VercelResponse, rest: string) {
     await audit(owner.id, 'settings.billing', null, { price_kes: price, period_days: days });
     return res.status(200).json({ billing: await getBilling(true) });
   }
+  // DELETE /api/me/read-login: the mentor removes their saved read-only Deriv login.
+  if (rest === 'read-login') {
+    if (req.method !== 'DELETE') return res.status(405).json({ error: 'method_not_allowed' });
+    const op = await requireOperator(req, res);
+    if (!op) return;
+    await dropReadToken(op.id);
+    await audit(op.id, 'earnings.read_login.remove', null, {});
+    return res.status(204).end();
+  }
   if (req.method !== 'GET' || rest) return res.status(404).json({ error: 'not_found' });
   const op = await requireOperator(req, res);
   if (!op) return;
@@ -101,7 +111,9 @@ async function me(req: VercelRequest, res: VercelResponse, rest: string) {
   const [parent] = await query<{ name: string | null; subdomain: string | null }>(
     `select s.name, s.subdomain from operator_primary_site s where s.operator_id = $1`, [op.parent_id],
   );
+  const readUntil = await readTokenUntil(op.id).catch(() => null);
   return res.status(200).json({
+    readUntil,
     operator: { id: op.id, role: op.role, status: op.status, paidUntil: op.paid_until, parent: op.parent_id ? (parent ?? { name: null, subdomain: null }) : null },
     billing: { priceKes: bill.price_kes, periodDays: bill.period_days, required: bill.price_kes > 0 && op.role !== 'owner', active: hasAccess(op, bill), mpesa: mpesaConfigured() },
   });
@@ -119,6 +131,29 @@ async function refreshToday(operatorId: string, token: string): Promise<void> {
     if (row && Date.now() - new Date(row.fetched_at).getTime() < TODAY_FRESH_MS) return;
     await Promise.race([snapshotDays(operatorId, token, 2), new Promise((r) => setTimeout(r, REFRESH_WAIT_MS))]);
   } catch { /* the page still loads; the next check-in tries again */ }
+}
+
+// EDIT HERE: on a Network visit, how old a mentor's markup may be before their saved read-only login re-reads it,
+// how many mentors one visit refreshes, and the most the page waits for Deriv.
+const SAVED_FRESH_MS = 10 * 60_000, SAVED_PER_VISIT = 10, SAVED_WAIT_MS = 4000;
+
+/** Re-read markup for mentors under `rootId` who saved a read-only Deriv login (oldest figures first). Never throws. */
+async function refreshSavedLogins(rootId: string): Promise<void> {
+  try {
+    const ids = (await query<{ id: string }>(
+      `with recursive tree as (
+         select id, 0 as depth from operators where id = $1
+         union all select o.id, t.depth + 1 from operators o join tree t on o.parent_id = t.id where t.depth < 25
+       ) select id from tree where depth > 0`, [rootId])).map((r) => r.id);
+    const due = await staleReadTokens(ids, SAVED_FRESH_MS, SAVED_PER_VISIT);
+    if (!due.length) return;
+    await Promise.race([
+      Promise.all(due.map((d) => snapshotDays(d.operatorId, d.token, 2, { saved: true }))),
+      new Promise((r) => setTimeout(r, SAVED_WAIT_MS)),
+    ]);
+  } catch (e) {
+    console.error('refreshSavedLogins', (e as Error).message);
+  }
 }
 
 /* ------------------------------------------------------------------ invites */
@@ -187,6 +222,9 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     const rangeId = isRange(req.query.range) ? req.query.range : 'today';
     const range = rangeDates(rangeId);
     await ensureDailyTable().catch(() => undefined);
+    // Mentors who saved a read-only Deriv login get today's markup re-read now, even while they are offline.
+    await ensureReadTokenTable().catch(() => undefined);
+    await refreshSavedLogins(op.id);
 
     // Owner sees everyone; operators see their own subtree. Depth-limited recursive walk, indexed on parent_id.
     const rows = await query(
@@ -203,6 +241,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
               (select count(*) from operators c where c.parent_id = o.id)::int as direct_children,
               (select count(*) from site_clients sc join sites ss on ss.id = sc.site_id where ss.operator_id = o.id)::int as clients,
               e.markup_30d::float as markup_30d, s.custom_domain, s.deriv_app_id,
+              (select rt.expires_at from operator_read_tokens rt where rt.operator_id = o.id and rt.expires_at > now()) as read_until,
               dm.markup, dm.days_have, coalesce(dm.updated, e.fetched_at) as earnings_at,
               count(*) over ()::int as total
          from tree t

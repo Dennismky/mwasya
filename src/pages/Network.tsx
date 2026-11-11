@@ -14,6 +14,8 @@ interface Person {
   markup: number | null; days_have: number | null;
   /** The Deriv app this mentor's site uses, and what Deriv said the last time their markup was read. */
   deriv_app_id?: string | null;
+  /** Until when their saved read-only Deriv login keeps the markup fresh while they are offline (null = none). */
+  read_until?: string | null;
   sync?: { at: string; ok: boolean; http_status: number | null; reason: string | null; app_ids: string | null; today_usd: number | null; ok_at: string | null } | null;
 }
 
@@ -194,6 +196,9 @@ Their client site will only show a loading screen and they can't make changes un
                       if (!n) return p.earnings_at && <div className="hint" style={{ fontSize: 11 }}>synced {ago(p.earnings_at)}</div>;
                       return <div className={`nw-sync ${n.tone}`} title={n.tip}>{n.text}</div>;
                     })()}
+                    {p.read_until
+                      ? <div className="nw-sync ok" title={`Saved read-only Deriv login: refreshes when you open Network, even while they're offline, until ${fmtDate(p.read_until)}`}>Auto-sync on · until {new Date(p.read_until).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</div>
+                      : <div className="nw-sync" style={{ color: 'var(--muted, #64748b)' }} title="Only updates while they have mwasya.site open. It turns on the next time they sign in to mwasya.site.">Auto-sync off</div>}
                   </td>
                   <td className="mono"><b>{p.clients}</b></td>
                   <td className="mono">{p.direct_children}</td>

@@ -3069,3 +3069,9 @@ h1 { line-height: 1.12; }
 .nw-sync.ok { color: var(--muted, #64748b); }
 .nw-sync.warn { color: #b45309; font-weight: 600; }
 .nw-sync.bad { color: var(--danger, #dc2626); font-weight: 600; }
+
+/* Commissions: earnings sync (saved read-only Deriv login). */
+.sync-card { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; }
+.sync-card .sync-dot { width: 10px; height: 10px; border-radius: 50%; background: #94a3b8; flex: none; }
+.sync-card.on .sync-dot { background: #12A07A; box-shadow: 0 0 0 4px rgba(18, 160, 122, .18); }
+.sync-card .btn { padding: 8px 14px; font-size: 14px; min-height: 0; }

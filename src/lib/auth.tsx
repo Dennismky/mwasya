@@ -6,6 +6,8 @@ import { accountSocket } from './derivWs';
 export type AuthStatus = 'checking' | 'signed-out' | 'ready' | 'error';
 
 export interface Me {
+  /** Until when the mentor's saved read-only Deriv login (markup sync while offline) works; null = none saved. */
+  readUntil?: string | null;
   operator: { id: string; role: 'owner' | 'operator'; status: 'active' | 'suspended'; paidUntil: string | null; parent: { name: string | null; subdomain: string | null } | null };
   billing: { priceKes: number; periodDays: number; required: boolean; active: boolean; mpesa: boolean };
 }

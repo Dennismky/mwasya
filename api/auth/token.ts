@@ -7,6 +7,7 @@ import { resolveTenant } from '../_lib/tenant.js';
 import { clientIp, rateLimit } from '../_lib/guard.js';
 import { snapshotDays, snapshotEarnings, snapshotMonths } from '../_lib/earnings.js';
 import { burst } from '../_lib/burst.js';
+import { readTokenUntil, saveReadToken } from '../_lib/readTokens.js';
 
 /** Map the Deriv login to a Mwasya operator. Login still succeeds if this fails (Bot Forge will ask to re-login). */
 async function resolveOperator(token: string, invite?: string): Promise<{ id: string; existing: boolean } | undefined> {
@@ -77,6 +78,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const until = setPaySession(res, data.access_token, expiresAt, tenant.site.id);
       return res.status(200).json({ ok: true, cashierUntil: until });
     }
+    // Read-only earnings connect (scope application_read only): saved encrypted so markup stays up to date while the
+    // mentor is offline. Needs a signed-in mentor on mwasya.site; their trading session is untouched.
+    if (purpose === 'earnings') {
+      const s = getSession(req);
+      if (tenant.kind !== 'platform' || !s?.operatorId) return res.status(401).json({ error: 'not_logged_in' });
+      await saveReadToken(s.operatorId, data.access_token, expiresAt);
+      await Promise.race([
+        Promise.all([snapshotEarnings(s.operatorId, data.access_token), snapshotMonths(s.operatorId, data.access_token),
+          snapshotDays(s.operatorId, data.access_token, 14, { saved: true })]).catch(() => null),
+        new Promise((r) => setTimeout(r, 4000)),
+      ]);
+      return res.status(200).json({ ok: true, readUntil: new Date(expiresAt).toISOString() });
+    }
     // Only studio logins create/attach an operator workspace. Traders never become operators.
     const op = tenant.kind === 'platform' ? await resolveOperator(data.access_token, typeof invite === 'string' ? invite : undefined) : undefined;
     const operatorId = op?.id;
@@ -98,8 +112,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       Promise.all([snapshotEarnings(operatorId, data.access_token), snapshotMonths(operatorId, data.access_token), snapshotDays(operatorId, data.access_token, 6)]).catch(() => null),
       new Promise((r) => setTimeout(r, 3500)),
     ]);
+    // A mentor without a saved read-only login (or one ending within 3 days) is sent on to connect one right away.
+    // EDIT HERE: how early (days) before it ends the read-only login is renewed at sign-in.
+    const RENEW_DAYS = 3;
+    let needsReadLogin = false;
+    if (operatorId) {
+      const until = await readTokenUntil(operatorId).catch(() => null);
+      needsReadLogin = !until || new Date(until).getTime() < Date.now() + RENEW_DAYS * 864e5;
+    }
     setSession(res, { accessToken: data.access_token, expiresAt, operatorId, siteId: tenant.kind === 'site' ? tenant.site.id : undefined });
-    return res.status(200).json({ ok: true, expiresAt, returning });
+    return res.status(200).json({ ok: true, expiresAt, returning, needsReadLogin });
   } catch {
     return res.status(500).json({ error: 'server_error' });
   }

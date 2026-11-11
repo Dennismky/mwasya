@@ -1,5 +1,6 @@
 import { derivFetch } from './deriv.js';
 import { query } from './db.js';
+import { dropReadToken } from './readTokens.js';
 
 export interface MarkupStats {
   total_app_markup_usd?: number; total_volume_usd?: number; total_payout_usd?: number;
@@ -88,7 +89,7 @@ const SETTLE_MS = 3 * 3600e3;
  * had ended. Each visit fills up to DAYS_PER_VISIT days, so the 90-day history builds up over a few visits.
  * Returns how many days were saved. Never throws.
  */
-export async function snapshotDays(operatorId: string, token: string, limit = DAYS_PER_VISIT): Promise<number> {
+export async function snapshotDays(operatorId: string, token: string, limit = DAYS_PER_VISIT, opts: { saved?: boolean } = {}): Promise<number> {
   try {
     await ensureDailyTable();
     const today = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
@@ -115,7 +116,10 @@ export async function snapshotDays(operatorId: string, token: string, limit = DA
             const e = body?.errors?.[0] ?? body?.error;
             if (e) reason = [e.code, e.message].filter(Boolean).join(': ').slice(0, 200);
           }
+          if (opts.saved) reason = `Saved read-only login: ${reason}`;
           if (isToday) await recordSync(operatorId, { ok: false, status: r?.status ?? null, reason }).catch(() => undefined);
+          // A saved login Deriv no longer accepts (expired or revoked) is deleted; the mentor reconnects once.
+          if (opts.saved && isToday && r && (r.status === 401 || r.status === 403)) await dropReadToken(operatorId);
           return null;
         }
         const d = ((await r.json().catch(() => ({}))) as { data?: MarkupStats }).data;
