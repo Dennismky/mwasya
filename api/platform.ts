@@ -586,6 +586,10 @@ async function xmlDownload(req: VercelRequest, res: VercelResponse) {
   // A bot the mentor picked for their site (Free Bots list) loads there for clients too, even if it is still a draft.
   const tenant = await resolveTenant(req).catch(() => null);
   const siteId = tenant?.kind === 'site' ? tenant.site.id : null;
+  // Client sites: bots LOAD into Bot Builder, they are never handed out as files. Only the builder's own request
+  // (custom header, never a page visit or a plain link) gets the XML there, and it comes without a file name.
+  const inApp = req.headers['x-mwasya-load'] === '1' && req.headers['sec-fetch-dest'] !== 'document';
+  if (siteId && !inApp) return res.status(403).json({ error: 'load_in_bot_builder' });
   const [bot] = await query<{ name: string; xml: string }>(
     `update xml_bots b set downloads = downloads + case when b.status = 'published' or $3::uuid is not null then 1 else 0 end
        from operators o
@@ -596,7 +600,7 @@ async function xmlDownload(req: VercelRequest, res: VercelResponse) {
   if (!bot) return res.status(404).end();
   const file = (bot.name.replace(/[^A-Za-z0-9 _-]/g, '').trim().replace(/\s+/g, '_') || 'bot').slice(0, 60);
   res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-  res.setHeader('Content-Disposition', `attachment; filename="${file}.xml"`);
+  if (!siteId) res.setHeader('Content-Disposition', `attachment; filename="${file}.xml"`);
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   return res.status(200).send(bot.xml);

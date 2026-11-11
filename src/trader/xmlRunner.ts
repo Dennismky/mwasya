@@ -96,10 +96,38 @@ export class XmlBot {
     });
     const nextTick = () => new Promise<void>((r) => { wake = r; });
     const tickAnalysis = this.all('tick_analysis');
+    // The file's "Restart trading on error" (on by default in Deriv Bot): a failed buy or contract error starts the next
+    // round instead of stopping the bot. Problems with the file itself, and an ended session, still stop it.
+    const restartBlock = this.all('trade_definition_restartonerror')[0];
+    const restartOnError = restartBlock ? fieldText(restartBlock, 'RESTARTONERROR') !== 'FALSE' : true;
+    const fatal = (e: unknown) => e instanceof Halt || !(e instanceof Error) || e.message === 'SESSION_EXPIRED'
+      || /not supported|has no |looped too many|is missing|not a valid/i.test(e.message);
+    let errorsInARow = 0;
 
     try {
       for (;;) {
         if (this.h.shouldStop()) break;
+        try {
+          if (!(await this.round(nextTick, tickAnalysis))) break;
+          errorsInARow = 0;
+        } catch (e) {
+          if (!restartOnError || fatal(e)) throw e;
+          // EDIT HERE: how many failed rounds in a row before the bot gives up, and the pause before retrying.
+          if (++errorsInARow > 5) throw e;
+          this.h.log('error', `${(e as Error).message} Restarting (the bot's "Restart trading on error" is on).`);
+          this.purchased = null; this.pending = null; this.onDuring = null;
+          await new Promise((r) => setTimeout(r, 1000));
+        }
+      }
+    } catch (e) {
+      if (!(e instanceof Halt)) throw e;
+    } finally {
+      off();
+    }
+  }
+
+  /** One round: wait for the purchase conditions, buy, follow, run "after purchase". Returns false when the bot is done. */
+  private async round(nextTick: () => Promise<void>, tickAnalysis: Element[]): Promise<boolean> {
         // 2. Before purchase: re-run on each tick until a purchase happens.
         this.purchased = null;
         const before = this.top('before_purchase') ?? this.all('before_purchase')[0];
@@ -123,13 +151,11 @@ export class XmlBot {
         this.tradeAgain = false;
         const after = this.top('after_purchase') ?? this.all('after_purchase')[0];
         if (after) await this.execStatement(after, 'AFTERPURCHASE_STACK');
-        if (!this.tradeAgain) { this.h.log('info', 'The bot finished (no "Trade again").'); break; }
-      }
-    } catch (e) {
-      if (!(e instanceof Halt)) throw e;
-    } finally {
-      off();
-    }
+        if (!this.tradeAgain) {
+          this.h.log('info', `The bot stopped by its own rules: after this ${won ? 'win' : 'loss'} its "after purchase" blocks did not reach "Trade again" (total ${this.totalProfit >= 0 ? '+' : ''}${this.totalProfit.toFixed(2)} ${this.h.currency}).`);
+          return false;
+        }
+        return true;
   }
 
   /** Watch the open contract; runs "during purchase" on each update. */
@@ -265,7 +291,19 @@ export class XmlBot {
       case 'text_append': this.vars.set(this.varKey(b), str(this.vars.get(this.varKey(b))) + str(await this.value(b, 'TEXT'))); return;
       case 'procedures_callnoreturn': await this.call(b); return;
       case 'procedures_ifreturn': if (truthy(await this.value(b, 'CONDITION'))) throw new Return(await this.value(b, 'VALUE')); return;
-      case 'timeout': case 'loader': case 'console': case 'tick_analysis': return;
+      // Deriv's "Wait N seconds": waits, THEN runs the blocks inside it (often "Trade again"). Skipping the inner blocks
+      // made such bots stop after a win.
+      case 'timeout': {
+        const ms = Math.max(0, num(await this.value(b, 'SECONDS'))) * 1000;
+        const until = Date.now() + ms;
+        while (Date.now() < until) {
+          if (this.h.shouldStop()) throw new Halt();
+          await new Promise((r) => setTimeout(r, Math.min(200, until - Date.now())));
+        }
+        await this.execStatement(b, 'TIMEOUTSTACK');
+        return;
+      }
+      case 'loader': case 'console': case 'tick_analysis': return;
       default:
         if (/^(trade_definition|before_purchase|during_purchase|after_purchase|procedures_def)/.test(type)) return;
         throw new Error(`The "${type.replace(/_/g, ' ')}" block is not supported yet. The bot stopped before trading on it.`);

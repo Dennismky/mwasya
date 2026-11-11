@@ -5,7 +5,7 @@ import { fetchBotXml, preloadEditor, whenIdle } from './botFiles';
 import { Link } from 'react-router-dom';
 import { useTrader } from './TraderApp';
 
-/** Deriv Bot XML files the mentor published. Download, then Import in Deriv Bot. */
+/** Bots the mentor published. Clients load them into Bot Builder (no file downloads on client sites). */
 export default function FreeBots() {
   const { xmlBots, base, site } = useTrader();
   // Same rule as the rest of the site: no feature list means every feature is on.
@@ -32,13 +32,11 @@ export default function FreeBots() {
               {x.description && <p className="hint">{x.description}</p>}
               <div className="fb-actions">
                 {builder && <Link className="btn btn-primary" to={`${base}/bot-builder?bot=${x.id}`}><Icon.Chip /> Load in Bot Builder</Link>}
-                <a className="btn btn-secondary" href={`/api/xmlbots/download?id=${x.id}`}><Icon.Download /> Download .xml</a>
               </div>
             </article>
           ))}
         </div>
       )}
-      <a className="btn btn-secondary" style={{ alignSelf: 'flex-start' }} href="https://app.deriv.com/bot" target="_blank" rel="noreferrer">Open Deriv Bot ↗</a>
     </div>
   );
 }

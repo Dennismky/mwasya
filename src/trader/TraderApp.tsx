@@ -293,12 +293,17 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
               <button className="rp-open" aria-label="Show results panel" title="Results" onClick={() => togglePanel(true)}>«<span>Results</span></button>
               {/* EDIT HERE: phones and small screens: the minimised results card, a slim bar in the page (green Stopped, red Bot running). */}
               <div className="rp-mini">
-                <button className={`rp-bar ${bot.state === 'idle' ? 'stopped' : 'running'}`} aria-label={bot.state === 'idle' ? 'Open results. Bot stopped' : 'Open results. Bot running'} onClick={() => togglePanel(true)}>
-                  <span className="rp-bar-dot" aria-hidden="true" />
-                  <span>{bot.state === 'idle' ? 'Stopped' : 'Bot running'}</span>
-                  <span className="rp-bar-up" aria-hidden="true">▴</span>
-                </button>
-                {/* EDIT HERE: while a bot runs, a small Stop sits next to the minimised results (any page, e.g. D-Circles). */}
+                {/* Phones: Run (green) / Stop (glowing red) is a shortcut on every page; the ▴ button beside it is separate
+                    and only opens Summary / Transactions / Journal. Bot Builder has its own Run bar, so only ▴ shows there. */}
+                {!location.pathname.endsWith('/bot-builder') && (bot.state === 'idle'
+                  ? <button className="rp-go" disabled={preview || !auth.account} onClick={runSaved} title={savedBotName ? `Run ${savedBotName}` : 'Set up a bot in Bot Builder'}>
+                      <span aria-hidden="true">▶</span> Run{savedBotName ? <small>{savedBotName}</small> : null}
+                    </button>
+                  : <button className="rp-go running" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
+                      <span className="rp-go-dot" aria-hidden="true" />{bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}
+                    </button>)}
+                <button className="rp-up" aria-label="Open Summary, Transactions and Journal" title="Results" onClick={() => togglePanel(true)}>▴</button>
+                {/* Desktop: while a bot runs, a small Stop sits next to the Results tab (any page, e.g. D-Circles). */}
                 {bot.state !== 'idle' && !location.pathname.endsWith('/bot-builder') && (
                   <button className="rp-bar-stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
                     {bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}

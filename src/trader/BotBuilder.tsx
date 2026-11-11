@@ -43,7 +43,7 @@ export default function BotBuilder() {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [quick, setQuick] = useState(false);
-  const [settings, setSettings] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [params, setParams] = useSearchParams();
 
   const remember = (xml: string, m: Meta) => {
@@ -95,6 +95,7 @@ export default function BotBuilder() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = () => {
+    if (meta.fixed) return; // a mentor's free bot is never handed out as a file
     const xml = editor.current?.xml() ?? latestXml.current;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([xml], { type: 'text/xml' }));
@@ -127,6 +128,7 @@ export default function BotBuilder() {
     setMeta(m); setBotXml(next); remember(next, m);
   };
 
+  const fit = () => { const w = editor.current?.ws; if (w) { w.zoomToFit(); if (w.getScale() > 0.95) w.setScale(0.95); w.scrollCenter(); } };
   const running = bot.state !== 'idle';
   const run = () => {
     let xml = editor.current?.xml() ?? latestXml.current;
@@ -139,49 +141,99 @@ export default function BotBuilder() {
   return (
     <div className="bw bw-full">
       <section className="bw-main">
-        <div className="bw-toolbar" role="toolbar" aria-label="Bot tools">
-          <button className="bw-quick" onClick={() => setQuick(true)} disabled={running}>⚡ Quick strategy</button>
-          {/* EDIT HERE: the block menu, as a dropdown (Trade parameters, Purchase conditions, Restart trading…). */}
-          {!meta.fixed && (
-            <select className="bw-blocks" aria-label="Add blocks" disabled={running} value=""
-              onChange={(e) => { const i = Number(e.target.value); e.target.value = ''; if (Number.isInteger(i)) editor.current?.openMenu(i); }}>
-              <option value="" disabled>＋ Blocks</option>
-              {MENU.map((m, i) => <option key={m.id} value={i}>{m.name}</option>)}
-            </select>
-          )}
-          <span className="bw-sep" />
-          <button className="bw-tool" title="New bot" disabled={running} onClick={resetBot}>⟲</button>
-          <button className="bw-tool" title="Import XML" disabled={running || busy} onClick={() => fileInput.current?.click()}>📂</button>
-          <input ref={fileInput} type="file" accept=".xml,text/xml,application/xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
-          <button className="bw-tool bw-save" title="Save a copy to your device (.xml)" onClick={save}>💾<span>Save</span></button>
-          <span className="bw-sep" />
-          <button className="bw-tool" title="Undo" disabled={running} onClick={() => editor.current?.ws.undo(false)}>↶</button>
-          <button className="bw-tool" title="Redo" disabled={running} onClick={() => editor.current?.ws.undo(true)}>↷</button>
-          {/* bw-desk: hidden on phones (pinch to zoom there), so the toolbar stays short and the bot gets the room. */}
-          {!meta.fixed && <button className="bw-tool bw-desk" title="Tidy blocks" disabled={running} onClick={() => editor.current?.tidy()}>☷</button>}
-          <span className="bw-sep bw-desk" />
-          <button className="bw-tool bw-desk" title="Zoom in" onClick={() => editor.current?.ws.zoomCenter(1)}>＋</button>
-          <button className="bw-tool bw-desk" title="Zoom out" onClick={() => editor.current?.ws.zoomCenter(-1)}>－</button>
-          <button className="bw-tool" title="Fit bot to screen" onClick={() => { const w = editor.current?.ws; if (w) { w.zoomToFit(); if (w.getScale() > 0.95) w.setScale(0.95); w.scrollCenter(); } }}>⤢</button>
-          <button className="bw-tool" title="Back to the start (Trade parameters)" onClick={() => editor.current?.home()}>⌂</button>
-          <button className="bw-tool bw-desk" title="Centre" onClick={() => editor.current?.ws.scrollCenter()}>◎</button>
-          <span className="bw-sep" />
-          {xmlBots.length > 0 && (
-            <select className="bw-free" aria-label="Free bots" disabled={running || busy} value="" onChange={(e) => e.target.value && void loadFree(e.target.value)}>
-              <option value="">Free bots…</option>
-              {xmlBots.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
-          )}
-          {/* EDIT HERE: the market this bot trades. It is the same market as D-Circles, Charts and Quick Bot. */}
-          <label className="bw-market" title="The market this bot trades (same as D-Circles and Charts)">
-            <span>Market</span>
-            <select aria-label="Market" disabled={running} value={isBotMarket(market) ? market : xmlSymbol(botXml)} onChange={(e) => setMarket(e.target.value)}>
-              {BOT_MARKETS.map((m) => <option key={m.id} value={m.id}>{m.name.replace(' Index', '')}</option>)}
-            </select>
-          </label>
-          <button className="bw-pill" disabled={running} onClick={() => setSettings(true)}>Bot settings</button>
-          <span className="bw-name" title={meta.name}>{meta.name}</span>
+        {/* EDIT HERE: the Bot Builder bar. Everything (bot, settings, market, blocks, view, save) is in ONE dropdown,
+            "Bot ▾", with open/close sections; only the essentials stay on the bar. */}
+        <div className="bw-toolbar bm-bar" role="toolbar" aria-label="Bot tools">
+          <button className={`bm-btn ${menu ? 'on' : ''}`} aria-expanded={menu} aria-controls="bm-panel" onClick={() => setMenu((v) => !v)}>
+            <span className="bm-ico" aria-hidden="true">☰</span><span className="bm-title" title={meta.name}>{meta.name}</span><span className="bm-caret" aria-hidden="true">▾</span>
+          </button>
+          <button className="bw-quick" onClick={() => setQuick(true)} disabled={running}>⚡ Quick</button>
           <span className={`bw-saved ${savedAt ? 'on' : ''}`} aria-live="polite">{savedAt ? '✓ Saved' : ''}</span>
+          <span style={{ flex: 1 }} />
+          <button className="bw-tool" title="Fit bot to screen" onClick={fit}>⤢</button>
+          <button className="bw-tool" title="Back to the start (Trade parameters)" onClick={() => editor.current?.home()}>⌂</button>
+          <input ref={fileInput} type="file" accept=".xml,text/xml,application/xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
+
+          {menu && (
+            <>
+              <div className="bm-scrim" onClick={() => setMenu(false)} aria-hidden="true" />
+              <div className="bm-panel" id="bm-panel" role="dialog" aria-label="Bot menu">
+                <details className="bm-sec" open>
+                  <summary><span className="bm-sico">⚙</span>Bot settings<small>{meta.params.length ? `${meta.params.length} values` : 'none'}</small></summary>
+                  <div className="bm-body">
+                    {meta.params.length === 0
+                      ? <p className="hint">This bot has no start-up values. {meta.fixed ? 'It runs exactly as the mentor built it.' : 'Add them with blocks.'}</p>
+                      : <div className="bm-fields">{meta.params.map((p) => (
+                          <Field key={p.name} id={`bs-${p.name}`} label={p.name} value={p.value}
+                            onChange={(v) => { if (!running && v !== '' && Number.isFinite(Number(v))) setVar(p.name, Number(v)); }} />
+                        ))}</div>}
+                    {meta.notes.map((n) => <p key={n} className="hint">• {n}</p>)}
+                    <p className="hint">The values the bot starts with. Everything else runs exactly as built.</p>
+                  </div>
+                </details>
+
+                <details className="bm-sec" open>
+                  <summary><span className="bm-sico">📈</span>Market<small>{BOT_MARKETS.find((m) => m.id === (isBotMarket(market) ? market : xmlSymbol(botXml)))?.name.replace(' Index', '') ?? ''}</small></summary>
+                  <div className="bm-body">
+                    {/* EDIT HERE: the market this bot trades. It is the same market as D-Circles, Charts and Quick Bot. */}
+                    <select className="input" aria-label="Market" disabled={running} value={isBotMarket(market) ? market : xmlSymbol(botXml)} onChange={(e) => setMarket(e.target.value)}>
+                      {BOT_MARKETS.map((m) => <option key={m.id} value={m.id}>{m.name.replace(' Index', '')}</option>)}
+                    </select>
+                    <label className="bm-toggle" title="Stops after the open trade when you switch browser tab, minimise, lock your phone, or leave Bot Builder.">
+                      <input type="checkbox" checked={autoStop} onChange={(e) => setAutoStop(e.target.checked)} />
+                      <span className="bw-switch" aria-hidden="true" /> Stop when I leave
+                    </label>
+                  </div>
+                </details>
+
+                <details className="bm-sec">
+                  <summary><span className="bm-sico">🤖</span>Bots<small>{xmlBots.length ? `${xmlBots.length} free` : 'new · import'}</small></summary>
+                  <div className="bm-body">
+                    {xmlBots.length > 0 && (
+                      <div className="bm-list">
+                        {xmlBots.map((x) => (
+                          <button key={x.id} className="bm-item" disabled={running || busy} onClick={() => { setMenu(false); void loadFree(x.id); }}>
+                            <span>{x.name}</span><small>Load</small>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="bm-actions">
+                      <button className="btn btn-secondary" disabled={running} onClick={() => { setMenu(false); resetBot(); }}>⟲ New bot</button>
+                      <button className="btn btn-secondary" disabled={running || busy} onClick={() => { setMenu(false); fileInput.current?.click(); }}>📂 Import file</button>
+                      {/* A mentor's free bot is never handed out as a file. */}
+                      {!meta.fixed && <button className="btn btn-secondary" onClick={() => { setMenu(false); save(); }}>💾 Save copy</button>}
+                    </div>
+                  </div>
+                </details>
+
+                {!meta.fixed && (
+                  <details className="bm-sec">
+                    <summary><span className="bm-sico">🧩</span>Add blocks<small>{MENU.length} groups</small></summary>
+                    <div className="bm-body">
+                      {/* EDIT HERE: the block groups (Trade parameters, Purchase conditions, Restart trading…). */}
+                      <div className="bm-chips">
+                        {MENU.map((m, i) => <button key={m.id} className="bm-chip" disabled={running} onClick={() => { setMenu(false); editor.current?.openMenu(i); }}>{m.name}</button>)}
+                      </div>
+                    </div>
+                  </details>
+                )}
+
+                <details className="bm-sec">
+                  <summary><span className="bm-sico">🔍</span>View<small>zoom · undo</small></summary>
+                  <div className="bm-body bm-chips">
+                    <button className="bm-chip" disabled={running} onClick={() => editor.current?.ws.undo(false)}>↶ Undo</button>
+                    <button className="bm-chip" disabled={running} onClick={() => editor.current?.ws.undo(true)}>↷ Redo</button>
+                    <button className="bm-chip" onClick={() => editor.current?.ws.zoomCenter(1)}>＋ Zoom in</button>
+                    <button className="bm-chip" onClick={() => editor.current?.ws.zoomCenter(-1)}>－ Zoom out</button>
+                    <button className="bm-chip" onClick={() => { setMenu(false); fit(); }}>⤢ Fit</button>
+                    <button className="bm-chip" onClick={() => editor.current?.ws.scrollCenter()}>◎ Centre</button>
+                    {!meta.fixed && <button className="bm-chip" disabled={running} onClick={() => editor.current?.tidy()}>☷ Tidy</button>}
+                  </div>
+                </details>
+              </div>
+            </>
+          )}
         </div>
         {loadError && <p className="error bw-err">{loadError}</p>}
         <div className="bw-canvas">
@@ -195,30 +247,12 @@ export default function BotBuilder() {
       <div className="bw-runbar">
         <span className={`bb-status ${running ? 'on' : ''}`}><span className="bb-pulse" />{bot.state === 'running' ? 'Bot running' : bot.state === 'stopping' ? 'Stopping…' : 'Bot is not running'}</span>
         {preview && <span className="hint">Clients run bots here after logging in.</span>}
-        <label className="bw-autostop" title="Stops after the open trade when you switch browser tab, minimise, lock your phone, or leave Bot Builder.">
-          <input type="checkbox" checked={autoStop} onChange={(e) => setAutoStop(e.target.checked)} />
-          <span className="bw-switch" aria-hidden="true" />Stop when I leave
-        </label>
         {running
           ? <button className="bw-run stop" disabled={bot.state === 'stopping'} onClick={bot.stop}>■ Stop</button>
           : <button className="bw-run" disabled={preview} onClick={run}>▶ Run</button>}
       </div>
 
       {quick && <QuickStrategy initial={{ ...savedCfg(), ...(isBotMarket(market) ? { symbol: market } : {}) }} currency={currency} onClose={() => setQuick(false)} onApply={applyQuick} />}
-      {settings && (
-        <div className="cx-wrap" role="dialog" aria-modal="true" aria-label="Bot settings" onClick={() => setSettings(false)}>
-          <div className="cx" onClick={(e) => e.stopPropagation()}>
-            <header className="cx-head"><h2>Bot settings</h2><span className="cx-acct">{meta.name}</span><button className="cx-x" aria-label="Close" onClick={() => setSettings(false)}>✕</button></header>
-            <div className="cx-body">
-              {meta.params.length === 0 ? <p className="hint">This bot has no start-up numbers. {meta.fixed ? 'Change its values in the workspace.' : 'Edit it in the workspace.'}</p> : (
-                <div className="bb-row">{meta.params.map((p) => <Field key={p.name} id={`bs-${p.name}`} label={p.name} value={p.value} onChange={(v) => { if (v !== '' && Number.isFinite(Number(v))) setVar(p.name, Number(v)); }} />)}</div>
-              )}
-              {meta.notes.map((n) => <p key={n} className="hint">• {n}</p>)}
-              <p className="hint">These are the values the bot starts with. Everything else runs exactly as built.</p>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -7,7 +7,8 @@ const files = new Map<string, Promise<string>>();
 export function fetchBotXml(id: string): Promise<string> {
   let p = files.get(id);
   if (!p) {
-    p = fetch(`/api/xmlbots/download?id=${encodeURIComponent(id)}`).then((r) => { if (!r.ok) throw new Error('Could not load that bot.'); return r.text(); });
+    // The header marks Bot Builder's own load: client sites never hand bot files out as downloads.
+    p = fetch(`/api/xmlbots/download?id=${encodeURIComponent(id)}`, { headers: { 'X-Mwasya-Load': '1' } }).then((r) => { if (!r.ok) throw new Error('Could not load that bot.'); return r.text(); });
     p.catch(() => files.delete(id)); // a failed download is tried again next time
     files.set(id, p);
   }
