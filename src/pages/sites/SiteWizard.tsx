@@ -8,6 +8,7 @@ import { SocialFields, useSocials } from '../../components/Socials';
 import { squareImage } from '../../lib/imageFile';
 import { onBrand } from '../../lib/brandText';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
+import { SearchBox } from '../../components/SearchBox';
 
 interface Site {
   id: string; name: string; subdomain: string; tagline: string | null; accent: string; theme: 'light' | 'dark'; template: string; layout?: 'classic' | 'rail' | 'dock';
@@ -144,7 +145,7 @@ export default function SiteWizard() {
   const cardRef = useRef<HTMLDivElement>(null);
   const tilt = (dx: number) => { if (cardRef.current) cardRef.current.style.transform = dx ? `translateX(${dx * 0.6}px) rotateY(${dx / 18}deg)` : ''; };
   const swDown = (e: ReactPointerEvent) => {
-    if (!id || (e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
+    if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
     swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false };
   };
   const swMove = (e: ReactPointerEvent) => {
@@ -160,7 +161,7 @@ export default function SiteWizard() {
   const swUp = (e: ReactPointerEvent) => {
     const w = swipe.current; swipe.current = null; tilt(0);
     if (!w || w.id !== e.pointerId || !w.on || busy) return;
-    if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) void next();
+    if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) { if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }
     else if (w.dx >= SWIPE_AT && stepIdx > 0) go(stepIdx - 1);
   };
 
@@ -171,14 +172,17 @@ export default function SiteWizard() {
         {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
         <div className="wl3" role="tablist" aria-label={`Step ${stepIdx + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => {
-            const off = !id && i > 0;
-            const c = checks[s];
-            const state = off ? 'off' : c.ok ? 'ok' : 'bad';
+            // A new site (no saved site yet): later steps are not done, so they glow red too. Tapping one saves the name
+            // and moves on (or says the name comes first).
+            const fresh = !id && i > 0;
+            const c = fresh ? { ok: false, why: 'Not started: name your site first' } : checks[s];
+            const state = c.ok ? 'ok' : 'bad';
             return (
-              <button key={s} role="tab" aria-selected={i === stepIdx} disabled={off} onClick={() => go(i)}
+              <button key={s} role="tab" aria-selected={i === stepIdx} disabled={busy}
+                onClick={() => { if (!fresh) go(i); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}
                 className={`wl3-bulb ${state} ${i === stepIdx ? 'cur' : ''}`}
-                title={`${i + 1}. ${LABEL[s]}${off ? '' : c.ok ? ' ✓' : ` · ${c.why}`}`}
-                aria-label={`Step ${i + 1}, ${LABEL[s]}: ${off ? 'not started' : c.ok ? 'complete' : c.why}`}>
+                title={`${i + 1}. ${LABEL[s]}${c.ok ? ' ✓' : ` · ${c.why}`}`}
+                aria-label={`Step ${i + 1}, ${LABEL[s]}: ${c.ok ? 'complete' : c.why}`}>
                 <i aria-hidden="true" />
               </button>
             );
@@ -191,13 +195,13 @@ export default function SiteWizard() {
           <div className="wiz-stage">
             {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
             {id && stepIdx > 0 && <button className={`wiz-peek prev ${checks[STEPS[stepIdx - 1]].ok ? 'ok' : 'bad'}`} onClick={() => go(stepIdx - 1)} aria-label={`Back to ${LABEL[STEPS[stepIdx - 1]]}`}><span>‹ {LABEL[STEPS[stepIdx - 1]]}</span></button>}
-            {id && stepIdx < STEPS.length - 1 && <button className={`wiz-peek next ${checks[STEPS[stepIdx + 1]].ok ? 'ok' : 'bad'}`} onClick={() => go(stepIdx + 1)} aria-label={`Go to ${LABEL[STEPS[stepIdx + 1]]}`}><span>{LABEL[STEPS[stepIdx + 1]]} ›</span></button>}
+            {stepIdx < STEPS.length - 1 && <button className={`wiz-peek next ${checks[STEPS[stepIdx + 1]].ok ? 'ok' : 'bad'}`} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }} aria-label={`Go to ${LABEL[STEPS[stepIdx + 1]]}`}><span>{LABEL[STEPS[stepIdx + 1]]} ›</span></button>}
             <div key={step} ref={cardRef} className={`wiz-card in-${dir}`}>
             <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><i aria-hidden="true" />{stepIdx + 1} / {STEPS.length} · {LABEL[step]}</span>
             {step === 'name' && (
               <section className="wiz-q">
                 <h1>What should we call your site?</h1>
-                <input className="wiz-big" autoFocus maxLength={40} placeholder="toptrades.site" value={name} onChange={(e) => setName(e.target.value)}
+                <input className="wiz-big" autoFocus maxLength={40} placeholder="toptrades.site" value={name} onChange={(e) => { setName(e.target.value); setError(''); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && canNext) void next(); }} aria-label="Site name" />
                 {errors.name && <p className="error">{errors.name}</p>}
               </section>
@@ -446,7 +450,7 @@ function BotsStep({ site, selected, onChange }: { site: Site; selected: string[]
         </div>
         {msg && <p className="error">{msg}</p>}
         <div className="row" style={{ gap: 8 }}>
-          <input className="input" style={{ flex: 1 }} type="search" placeholder="Search bots…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <SearchBox style={{ flex: 1 }} placeholder="Search bots…" value={q} onChange={setQ} slash={false} />
           <button className="btn btn-secondary" onClick={() => onChange((bots ?? []).map((b) => b.id))}>Select all</button>
           <button className="btn btn-secondary" onClick={() => onChange([])}>Clear</button>
         </div>

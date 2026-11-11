@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/ui';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
+import { SearchBox } from '../../components/SearchBox';
 
 export interface SiteSummary {
   id: string; name: string; subdomain: string; status: 'draft' | 'live' | 'paused'; accent: string;
@@ -75,7 +76,7 @@ export default function MyWebsites() {
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
         ))}
       </div>
-      <input className="input" type="search" placeholder="Search by name or domain" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search sites" />
+      <SearchBox placeholder="Search by name or domain" value={q} onChange={setQ} label="Search sites" />
       {error && <p className="error" role="alert">{error}</p>}
 
       {sites === null ? <p className="muted"><span className="spinner" />Loading…</p>

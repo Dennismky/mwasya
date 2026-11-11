@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from '../components/motion';
 import { useAuth } from '../lib/auth';
 import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
+import { SearchBox } from '../components/SearchBox';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -151,8 +152,7 @@ Their client site will only show a loading screen and they can't make changes un
 
       <section className="card stack" style={{ gap: 16 }}>
         <div className="row" style={{ gap: 12, alignItems: 'center' }}>
-          <input className="input" style={{ flex: '1 1 260px' }} type="search" placeholder="Search by site name, address or Deriv account…"
-            value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search people" />
+          <SearchBox style={{ flex: '1 1 260px' }} placeholder="Search by site name, address or Deriv account…" value={q} onChange={setQ} label="Search people" />
           <select className="input" style={{ width: 'auto' }} value={scope} onChange={(e) => { setScope(e.target.value as 'all'); setPage(1); }} aria-label="Who to show">
             <option value="all">Entire network</option>
             <option value="direct">Direct referrals</option>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from '../components/motion';
+import { SearchBox } from '../components/SearchBox';
 
 interface Row {
   operator_id: string; fee_mode: 'fixed' | 'percent' | 'none'; fee_kes: number; fee_pct: number; operator_status: string; phone: string | null;
@@ -82,7 +83,7 @@ export default function Fees() {
           <section className="card stack" style={{ gap: 12 }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <b>{monthLabel(data.period)} · commission from {monthLabel(data.commissionMonth)}</b>
-              <input className="input" type="search" style={{ width: 'auto', minWidth: 220 }} placeholder="Search site, account or code" value={q} onChange={(e) => setQ(e.target.value)} />
+              <SearchBox style={{ minWidth: 240 }} placeholder="Search site, account or code" value={q} onChange={setQ} />
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table className="table">
