@@ -8,6 +8,7 @@ import DuesBell from './DuesBell';
 import ProfilePhoto from './ProfilePhoto';
 import { Loader } from './Loader';
 import { ToTop } from './motion';
+import { useAutoUpdate } from '../lib/autoUpdate';
 
 type NavKey = Parameters<ReturnType<typeof useT>>[0];
 // EDIT HERE: studio (mwasya.site) sidebar menu. owner: true = only you see it.
@@ -38,6 +39,8 @@ export default function AppShell() {
 function Shell() {
   const auth = useAuth();
   const location = useLocation();
+  // Open tabs pick up a new deploy by themselves (at the next page change).
+  useAutoUpdate(location.pathname);
   const [open, setOpen] = useState(false);
   const t = useT();
   const { lang, setLang } = useLang();
