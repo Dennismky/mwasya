@@ -81,8 +81,16 @@ export default function SiteWizard() {
     return true;
   };
 
-  const next = async () => {
-    if (asOwner) { if (stepIdx < STEPS.length - 1) go(stepIdx + 1); else navigate('/network'); return; }
+  /**
+   * Save this step, then move. `to` = where to go (default: the next step, which is what Continue does).
+   * Arrows, swipes, lights and the side cards call this too, so nothing typed on a card is lost when moving.
+   * When moving that way, the step saves only if something on it changed.
+   */
+  const next = async (to?: number) => {
+    const dest = to ?? stepIdx + 1;
+    if (asOwner) { if (dest < STEPS.length && dest >= 0) go(dest); else navigate('/network'); return; }
+    const dirty = to === undefined || Object.keys(draft).length > 0 || (step === 'name' && name.trim() !== (site?.name ?? '')) || step === 'socials';
+    if (!dirty && id) { go(dest); return; }
     if (step === 'name') {
       if (!id) {
         setBusy(true); setError('');
@@ -105,8 +113,8 @@ export default function SiteWizard() {
     if (step === 'bots' && draft.free_bots && !(await save({ free_bots: draft.free_bots }))) return;
     if (step === 'deriv' && !(await save({ derivAppId: draft.derivAppId ?? site?.deriv_app_id ?? '', markup: draft.markup ?? site?.markup ?? 0 }))) return;
     if (step === 'socials' && !(await socials.save())) return;
-    if (step === 'review') return publish();
-    go(stepIdx + 1);
+    if (step === 'review' && to === undefined) return publish();
+    go(dest);
   };
 
   const publish = async () => {
@@ -130,8 +138,8 @@ export default function SiteWizard() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], .fc3') || busy) return;
-      if (e.key === 'ArrowLeft' && stepIdx > 0) go(stepIdx - 1);
-      if (e.key === 'ArrowRight' && stepIdx < STEPS.length - 1 && id) go(stepIdx + 1);
+      if (e.key === 'ArrowLeft' && stepIdx > 0) void next(stepIdx - 1);
+      if (e.key === 'ArrowRight' && stepIdx < STEPS.length - 1 && id) void next(stepIdx + 1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -159,7 +167,7 @@ export default function SiteWizard() {
     const w = swipe.current; swipe.current = null; tilt(0);
     if (!w || w.id !== e.pointerId || !w.on || busy) return;
     if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) { if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }
-    else if (w.dx >= SWIPE_AT && stepIdx > 0) go(stepIdx - 1);
+    else if (w.dx >= SWIPE_AT && stepIdx > 0) void next(stepIdx - 1);
   };
 
   /** The content of one step card (also drawn, inert, on the cards either side, so the steps read as one deck). */
@@ -334,7 +342,7 @@ export default function SiteWizard() {
             const state = c.ok ? 'ok' : 'bad';
             return (
               <button key={s} role="tab" aria-selected={i === stepIdx} disabled={busy}
-                onClick={() => { if (!fresh) go(i); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}
+                onClick={() => { if (!fresh) void next(i); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}
                 className={`wl3-bulb ${state} ${i === stepIdx ? 'cur' : ''}`}
                 title={`${i + 1}. ${LABEL[s]}${c.ok ? ' ✓' : ` · ${c.why}`}`}
                 aria-label={`Step ${i + 1}, ${LABEL[s]}: ${c.ok ? 'complete' : c.why}`}>
@@ -357,7 +365,7 @@ export default function SiteWizard() {
               return (
                 <div key={`${st}-${d}`} className={`wiz-ghost ${d < 0 ? 'prev' : 'next'} ${checks[st].ok ? 'ok' : 'bad'}`} style={{ '--glow': GLOW[st] } as CSSProperties}
                   role="button" tabIndex={-1} aria-label={`${d < 0 ? 'Back to' : 'Go to'} ${LABEL[st]}`}
-                  onClick={() => { if (id) go(j); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>
+                  onClick={() => { if (busy) return; if (id) void next(j); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>
                   <div className="wiz-ghost-in" {...({ inert: '' } as object)} aria-hidden="true">
                     <span className={`wiz-card-tag ${checks[st].ok ? 'ok' : 'bad'}`}><b className="wiz-num">{j + 1}</b>{LABEL[st]} · {j + 1} of {STEPS.length}<i /></span>
                     {view || st === 'name' ? stepBody(st) : <section className="wiz-q"><h1>{LABEL[st]}</h1><p>Name your site first.</p></section>}
@@ -365,8 +373,8 @@ export default function SiteWizard() {
                 </div>
               );
             })}
-            <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => go(stepIdx - 1)}>‹</button>
-            <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) go(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
+            <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹</button>
+            <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) void next(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
             <div key={step} ref={cardRef} className={`wiz-card glow in-${dir}`} style={{ '--glow': GLOW[step] } as CSSProperties}>
             {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span></div>}
             <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>
@@ -378,8 +386,8 @@ export default function SiteWizard() {
       </main>
 
       <footer className="wiz-foot">
-        <button className="btn btn-ghost" disabled={stepIdx === 0 || busy} onClick={() => go(stepIdx - 1)}>‹ Back</button>
-        <button className="btn wiz-next" disabled={!canNext || busy} onClick={next}>
+        <button className="btn btn-ghost" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹ Back</button>
+        <button className="btn wiz-next" disabled={!canNext || busy} onClick={() => void next()}>
           {asOwner ? (step === 'review' ? 'Back to Network' : 'Next ›') : busy ? 'Saving…' : step === 'review' ? (view?.status === 'live' ? 'Save & redeploy' : 'Deploy site') : 'Continue'}
         </button>
       </footer>
