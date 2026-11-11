@@ -8,6 +8,7 @@ import { SocialFields, useSocials } from '../../components/Socials';
 import { squareImage } from '../../lib/imageFile';
 import { onBrand } from '../../lib/brandText';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
+import { STEPS, STEP_LABEL as LABEL, checkSteps, type Step } from '../../shared/siteSteps';
 import { SearchBox } from '../../components/SearchBox';
 
 interface Site {
@@ -24,10 +25,7 @@ const LAYOUTS = [
   { id: 'dock', name: 'Dock', text: 'Tools in a bottom bar on every screen' },
 ] as const;
 
-const STEPS = ['name', 'address', 'features', 'logo', 'design', 'colours', 'bots', 'deriv', 'domain', 'socials', 'review'] as const;
-type Step = (typeof STEPS)[number];
-// EDIT HERE: the name of each step, shown on its light and on the cards peeking from the sides.
-const LABEL: Record<Step, string> = { name: 'Name', address: 'Address', features: 'Tabs', logo: 'Logo', design: 'Design', colours: 'Colours', bots: 'Free bots', deriv: 'Deriv app', domain: 'Domain', socials: 'Socials', review: 'Deploy' };
+
 // EDIT HERE: how far (px) a sideways drag on a card must travel to swipe to the next / previous step.
 const SWIPE_AT = 70;
 // Mwasya's palette first; mentors can still pick any custom colour for their own site.
@@ -118,27 +116,8 @@ export default function SiteWizard() {
 
   // One light per step: green when that step is complete and correct, red (glowing neon) when something is missing or
   // wrong, even for steps not on screen. Tapping a light swipes the cards to that step.
-  const checks: Record<Step, { ok: boolean; why: string }> = (() => {
-    const v = view;
-    const sub = draft.subdomain ?? v?.subdomain ?? '';
-    const appId = draft.derivAppId ?? v?.deriv_app_id ?? '';
-    const c: Record<Step, { ok: boolean; why: string }> = {
-      name: { ok: name.trim().length >= 2 && !(step === 'name' && errors.name), why: 'Give your site a name (2 letters or more)' },
-      address: { ok: /^[a-z0-9-]{3,40}$/.test(sub) && !(step === 'address' && errors.subdomain), why: 'Pick a free address (3 or more letters or numbers)' },
-      features: { ok: (draft.features ?? v?.features ?? []).length > 0, why: 'Turn on at least one tab' },
-      logo: { ok: !(step === 'logo' && errors.logo), why: errors.logo ?? '' },
-      design: { ok: true, why: '' },
-      colours: { ok: /^#[0-9a-f]{6}$/i.test(draft.accent ?? v?.accent ?? ''), why: 'Pick a colour' },
-      bots: { ok: true, why: '' },
-      deriv: { ok: !!appId && !(step === 'deriv' && errors.derivAppId), why: errors.derivAppId ?? 'Paste your Deriv App ID' },
-      domain: { ok: !v?.custom_domain || v.domain_status === 'verified', why: v?.domain_status === 'error' ? 'There is a problem with your domain' : 'Your domain is not connected yet (DNS)' },
-      socials: { ok: true, why: '' },
-      review: { ok: false, why: 'Not deployed yet' },
-    };
-    const missing = STEPS.filter((x) => x !== 'review' && !c[x].ok);
-    c.review = { ok: !missing.length && v?.status === 'live', why: missing.length ? `Fix first: ${missing.map((x) => LABEL[x]).join(', ')}` : 'Not deployed yet: press Deploy site' };
-    return c;
-  })();
+  const checks = checkSteps(view ? { ...view, name, subdomain: draft.subdomain ?? view.subdomain, features: draft.features ?? view.features, accent: draft.accent ?? view.accent, deriv_app_id: draft.derivAppId ?? view.deriv_app_id } : { name },
+    { name: step === 'name' ? errors.name : undefined, address: step === 'address' ? errors.subdomain : undefined, logo: step === 'logo' ? errors.logo : undefined, deriv: step === 'deriv' ? errors.derivAppId : undefined });
 
   // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
   const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean } | null>(null);

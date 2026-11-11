@@ -3,6 +3,7 @@ import { toast } from '../components/motion';
 import { useAuth } from '../lib/auth';
 import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 import { SearchBox } from '../components/SearchBox';
+import { STEPS, STEP_LABEL, checkSteps } from '../shared/siteSteps';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -17,6 +18,8 @@ interface Person {
   deriv_app_id?: string | null;
   /** Until when their saved read-only Deriv login keeps the markup fresh while they are offline (null = none). */
   read_until?: string | null;
+  /** For the owner's Setup lights. */
+  site_features?: string[] | null; site_accent?: string | null; site_domain_status?: string | null;
   sync?: { at: string; ok: boolean; http_status: number | null; reason: string | null; app_ids: string | null; today_usd: number | null; ok_at: string | null } | null;
 }
 
@@ -169,7 +172,7 @@ Their client site will only show a loading screen and they can't make changes un
         <div style={{ overflowX: 'auto', opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
           <table className="table">
             <thead>
-              <tr><th>Site</th><th>Deriv accounts</th><th>Invited by</th><th>
+              <tr><th>Site</th>{isOwner && <th>Setup</th>}<th>Deriv accounts</th><th>Invited by</th><th>
                 {/* EDIT HERE: the markup period, chosen right on the column header. */}
                 <label className="th-pick" title="Choose which markup to show">
                   <span>Markup</span>
@@ -186,6 +189,7 @@ Their client site will only show a loading screen and they can't make changes un
                     <b>{p.site_name ?? <span className="muted">No site yet</span>}</b>
                     {p.subdomain && <div className="hint mono">{p.custom_domain ?? `${p.subdomain}.mwasya.site`}</div>}
                   </td>
+                  {isOwner && <td><SetupLights p={p} /></td>}
                   <td className="mono hint">{p.accounts ?? '—'}</td>
                   <td className="hint">{p.depth === 1 ? (isOwner ? 'You' : 'You') : (p.parent_site ?? '—')}</td>
                   <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : 'Not connected yet'}>
@@ -480,6 +484,28 @@ function SitesClients({ sites }: { sites: Detail['sites'] }) {
         </div>
       )}
       {sites.length > 3 && <button className="btn btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setAll((a) => !a)}>{all ? 'Show less' : `Show more (${sites.length - 3})`}</button>}
+    </div>
+  );
+}
+
+/**
+ * Owner only: the 11 setup steps of this mentor's site as small lights, the same as the mentor sees in their wizard.
+ * Green = done and correct, red neon = not done yet or wrong (hover a light for the reason).
+ */
+function SetupLights({ p }: { p: Person }) {
+  const site = p.site_id ? { name: p.site_name, subdomain: p.subdomain, features: p.site_features ?? [], accent: p.site_accent, deriv_app_id: p.deriv_app_id,
+    custom_domain: p.custom_domain, domain_status: p.site_domain_status, status: p.site_status } : null;
+  const c = checkSteps(site);
+  const done = site ? STEPS.filter((s) => c[s].ok).length : 0;
+  return (
+    <div className="nw-steps" title={site ? `${done} of ${STEPS.length} steps done` : 'No site started yet'}>
+      <span className="wl3 wl3-mini">
+        {STEPS.map((s, i) => {
+          const ok = !!site && c[s].ok;
+          return <span key={s} className={`wl3-bulb ${ok ? 'ok' : 'bad'}`} title={`${i + 1}. ${STEP_LABEL[s]}${!site ? ': not started' : ok ? ' ✓' : ` · ${c[s].why}`}`}><i aria-hidden="true" /></span>;
+        })}
+      </span>
+      <small className="hint">{site ? `${done}/${STEPS.length}${p.site_status === 'live' ? ' · live' : ''}` : 'not started'}</small>
     </div>
   );
 }

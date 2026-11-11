@@ -232,6 +232,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
               (select count(*) from operators c where c.parent_id = o.id)::int as direct_children,
               (select count(*) from site_clients sc join sites ss on ss.id = sc.site_id where ss.operator_id = o.id)::int as clients,
               e.markup_30d::float as markup_30d, s.custom_domain, s.deriv_app_id,
+              s.features as site_features, s.accent as site_accent, s.domain_status as site_domain_status,
               (select rt.expires_at from operator_read_tokens rt where rt.operator_id = o.id and rt.expires_at > now()) as read_until,
               dm.markup, dm.days_have, coalesce(dm.updated, e.fetched_at) as earnings_at,
               count(*) over ()::int as total
