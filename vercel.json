@@ -3,7 +3,7 @@
   "rewrites": [
     { "source": "/api/:group(me|invites|network|billing|commissions|xmlbots|support|settings|domains|sites|dues)", "destination": "/api/platform?group=:group" },
     { "source": "/api/:group(me|invites|network|billing|commissions|xmlbots|support|settings|domains|sites|dues)/:rest*", "destination": "/api/platform?group=:group&rest=:rest*" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
