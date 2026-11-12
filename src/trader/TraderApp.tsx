@@ -103,11 +103,17 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const [socials, setSocials] = useState<Socials>({});
   const [menu, setMenu] = useState(false);
   const [more, setMore] = useState(false);
+  // Phones with the top bar: keep the open page's tab in view (centred) after every page change.
+  const navRef = useRef<HTMLElement>(null);
   const [disclaimer, setDisclaimer] = useState(false);
   const [cashier, setCashier] = useState(() => new URLSearchParams(window.location.search).get('cashier') === '1');
   useEffect(() => { if (cashier && window.location.search.includes('cashier=1')) window.history.replaceState(null, '', window.location.pathname); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [notice, setNotice] = useState('');
   const location = useLocation();
+  useEffect(() => {
+    const nav = navRef.current, on = nav?.querySelector<HTMLElement>('.tp-tab.active');
+    if (nav && on && nav.scrollWidth > nav.clientWidth) nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  }, [location.pathname, auth.status]);
   useEffect(() => { setMore(false); setMenu(false); }, [location.pathname]);
 
   const resetDemo = async () => {
@@ -201,6 +207,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   // Older sites have no feature list yet: show everything.
   const has = (f?: string) => !f || !site.features?.length || site.features.includes(f);
   const tabs = TABS.filter((t) => has(t.feature));
+  // Phones: the mentor's choice (Design step on Mwasya) of a scrolling top bar of pages instead of the ☰ menu.
+  const tabsBar = Boolean(site.features?.includes('navtabs'));
 
   // Preview: the mentor sees their own announcements under the bell.
   useEffect(() => {
@@ -232,7 +240,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const style = { '--primary': site.accent, '--primary-hover': site.accent, '--accent': site.accent, '--on-accent': onBrand(site.accent), '--accent-ink': brandInk(site.accent, dark), '--accent-neon': brandNeon(site.accent) } as CSSProperties;
 
   return (
-    <div className={`tp tpl-${site.template ?? 'bothub'} tp-l-${site.layout ?? 'classic'} ${dark ? 'tp-dark' : ''}`} style={style} data-theme={dark ? 'dark' : undefined}>
+    <div className={`tp tpl-${site.template ?? 'bothub'} tp-l-${site.layout ?? 'classic'} ${tabsBar ? 'tp-m-tabs' : ''} ${dark ? 'tp-dark' : ''}`} style={style} data-theme={dark ? 'dark' : undefined}>
       <header className="tp-head">
         <button className="tp-burger" aria-label="Menu" aria-expanded={more} onClick={() => setMore((m) => !m)}>☰</button>
         {site.logoUrl ? <img className="brand-mark" src={site.logoUrl} alt="" style={{ objectFit: "cover" }} /> : <span className="brand-mark" style={{ background: site.accent }}>{site.name.charAt(0).toUpperCase()}</span>}
@@ -265,7 +273,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
       </header>
 
       {/* Laptop/tablet: every tab fits the width, no sideways scrolling. Phones use the bottom bar instead. */}
-      <nav className="tp-nav" aria-label="Trading tools">
+      <nav className="tp-nav" aria-label="Trading tools" ref={navRef}>
         {tabs.map((t) => (
           <NavLink key={t.to} to={base + t.to} end={t.end} className={({ isActive }) => `tp-tab ${isActive ? 'active' : ''}`} title={t.label}>
             {t.icon}<span>{t.label}</span>

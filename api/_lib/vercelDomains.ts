@@ -83,14 +83,34 @@ export async function addDomain(domain: string): Promise<DomainState> {
   return checkDomain(domain);
 }
 
+/**
+ * Proof straight from the domain itself: it answers over https with this platform's own site API, i.e. DNS points at us,
+ * the certificate works and our database maps the domain to a live site. Used when Vercel's API can't be asked.
+ */
+async function servesOurSite(domain: string): Promise<boolean> {
+  try {
+    const r = await fetch(`https://${domain}/api/site`, { redirect: 'manual', signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return false;
+    const j = (await r.json().catch(() => null)) as { kind?: string } | null;
+    return j?.kind === 'site';
+  } catch { return false; }
+}
+
 export async function checkDomain(domain: string): Promise<DomainState> {
   const pid = encodeURIComponent(process.env.VERCEL_PROJECT_ID!);
   const d = await call(`/v9/projects/${pid}/domains/${encodeURIComponent(domain)}`);
   if (d.status === 404) return { verified: false, configured: false, records: recordsFor(domain), error: 'Domain is not attached. Save it again.' };
+  const cfg = d.ok ? await call(`/v6/domains/${encodeURIComponent(domain)}/config`) : d;
+  if (!d.ok || !cfg.ok) {
+    // Vercel couldn't be asked (e.g. VERCEL_TOKEN expired or was rotated): that is not the mentor's DNS being wrong.
+    // Check the domain directly instead; the server log says why Vercel failed, so the owner can renew the token.
+    console.error('checkDomain: Vercel API failed', domain, d.status, cfg.status, (cfg.j.error as { code?: string } | undefined)?.code);
+    const live = await servesOurSite(domain);
+    return { verified: live, configured: live, secure: live, records: live ? [] : recordsFor(domain) };
+  }
   const verified = d.j.verified === true;
   const verification = (d.j.verification as { type: string; domain: string; value: string }[] | undefined) ?? [];
-  const cfg = await call(`/v6/domains/${encodeURIComponent(domain)}/config`);
-  const configured = cfg.ok && cfg.j.misconfigured === false;
+  const configured = cfg.j.misconfigured === false;
   let secure = verified && configured ? await answersHttps(domain) : false;
   // DNS is right but no certificate yet: ask Vercel to issue one now instead of waiting on its own retry.
   if (verified && configured && !secure && (await requestCert(domain))) secure = await answersHttps(domain);

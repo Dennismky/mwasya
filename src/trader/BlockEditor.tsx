@@ -44,6 +44,41 @@ export function learnShapes(doc: Document): Map<string, Shape> {
   return shapes;
 }
 
+/**
+ * Some bot files (exported by other tools) leave out the <mutation> that tells Blockly how many branches or slots a block has,
+ * e.g. an if block using IF1 / DO1 / ELSE with no <mutation elseif="1" else="1">. Blockly would then build a plain one-branch
+ * block and silently drop every block in the missing branches (and they would be lost on save). Rebuild the mutation from
+ * the inputs the file actually uses, so every block appears. A mutation that already covers the inputs is left alone.
+ */
+export function repairMutations(doc: Document) {
+  const used = (b: Element, re: RegExp) => {
+    let max = -1;
+    for (const c of Array.from(b.children)) { const m = (c.getAttribute('name') ?? '').match(re); if (m && (c.tagName === 'value' || c.tagName === 'statement')) max = Math.max(max, Number(m[1])); }
+    return max;
+  };
+  const mutation = (b: Element) => {
+    let m = Array.from(b.children).find((c) => c.tagName === 'mutation');
+    if (!m) { m = doc.createElementNS(b.namespaceURI, 'mutation'); b.insertBefore(m, b.firstChild); }
+    return m;
+  };
+  for (const b of Array.from(doc.getElementsByTagName('block')).concat(Array.from(doc.getElementsByTagName('shadow')))) {
+    const type = b.getAttribute('type');
+    if (type === 'controls_if') {
+      const branches = Math.max(used(b, /^IF(\d+)$/), used(b, /^DO(\d+)$/));
+      const hasElse = Array.from(b.children).some((c) => c.tagName === 'statement' && c.getAttribute('name') === 'ELSE');
+      const m = mutation(b);
+      if (branches > Number(m.getAttribute('elseif') ?? 0)) m.setAttribute('elseif', String(branches));
+      if (hasElse) m.setAttribute('else', '1');
+      if (!m.attributes.length) m.remove();
+    } else if (type === 'text_join' || type === 'lists_create_with') {
+      const items = used(b, /^ADD(\d+)$/) + 1;
+      const m = Array.from(b.children).find((c) => c.tagName === 'mutation');
+      if (!m) { if (items > 0) mutation(b).setAttribute('items', String(items)); }
+      else if (items > Number(m.getAttribute('items') ?? 0)) m.setAttribute('items', String(items));
+    }
+  }
+}
+
 type BlockDef = { init: (this: Blockly.Block) => void; [k: string]: unknown };
 /** Our own / Blockly's definition of a block before any file added pieces to it. */
 const originals = new Map<string, BlockDef>();
@@ -163,6 +198,32 @@ export function untangle(ws: Blockly.WorkspaceSvg): boolean {
 }
 
 /**
+ * Phones: put every block group in one column (Trade parameters, Purchase, …, Restart), one under the other, so nothing
+ * sits off to the side of a narrow screen. Groups keep their reading order: column by column, top to bottom.
+ */
+// EDIT HERE: below this screen width (px) a bot's groups are stacked in one column.
+const ONE_COLUMN_BELOW = 700;
+export function stackForPhone(ws: Blockly.WorkspaceSvg): boolean {
+  if (window.innerWidth >= ONE_COLUMN_BELOW) return false;
+  const tops = ws.getTopBlocks(false).filter((b) => !b.isInsertionMarker());
+  if (tops.length < 2) return false;
+  const rects = tops.map((b) => ({ b, r: b.getBoundingRectangle(), xy: b.getRelativeToSurfaceXY() }));
+  rects.sort((a, c) => a.xy.x - c.xy.x || a.xy.y - c.xy.y);
+  const cols: (typeof rects)[] = [];
+  for (const it of rects) { const col = cols[cols.length - 1]; if (col && it.xy.x - col[0].xy.x < SAME_COLUMN) col.push(it); else cols.push([it]); }
+  if (cols.length < 2) return false;
+  let y = 0;
+  for (const col of cols) {
+    col.sort((a, c) => a.xy.y - c.xy.y);
+    for (const { b, r } of col) {
+      b.moveBy(-r.left, y - r.top); // its visible left edge to 0, its top to y
+      y += r.bottom - r.top + GAP_Y;
+    }
+  }
+  return true;
+}
+
+/**
  * Open a bot the way Deriv Bot does: readable block size, starting at the top-left (Trade parameters first).
  * Small bots that fit are shown whole; big bots are never shrunk until their text can't be read.
  */
@@ -202,6 +263,7 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
     try {
       defineMwasyaBlocks();
       const dom = Blockly.utils.xml.textToDom(xml);
+      repairMutations(dom.ownerDocument);
       defineShapes(learnShapes(dom.ownerDocument));
       const dark = !!el.closest('.tp-dark');
       // The block menu itself is hidden (see .be .blocklyToolbox in styles.css): Bot Builder's "Blocks" dropdown opens
@@ -240,7 +302,7 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
         }),
       });
       Blockly.Xml.domToWorkspace(dom, workspace);
-      untangle(workspace);
+      if (!stackForPhone(workspace)) untangle(workspace);
       Blockly.svgResize(workspace); // the menu column is hidden: give its width to the bot
       if (fixed) {
         for (const b of workspace.getAllBlocks(false)) { b.setMovable(false); b.setDeletable(false); b.contextMenu = false; }

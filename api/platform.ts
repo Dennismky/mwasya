@@ -216,6 +216,8 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     // Mentors who saved a read-only Deriv login get today's markup re-read now, even while they are offline.
     await ensureReadTokenTable().catch(() => undefined);
     await refreshSavedLogins(op.id);
+    // The owner's Network shows every site's setup lights: waiting domains are re-checked here too.
+    if (op.role === 'owner') await recheckDomains('true', []);
 
     // Owner sees everyone; operators see their own subtree. Depth-limited recursive walk, indexed on parent_id.
     const rows = await query(
@@ -934,7 +936,8 @@ async function domains(req: VercelRequest, res: VercelResponse, rest: string) {
 
 /* ------------------------------------------------------------------ sites (many per mentor; built step by step) */
 
-const FEATURES = ['bots', 'freebots', 'manual', 'charts', 'analysis', 'risk', 'learn', 'contact', 'deposit'] as const;
+// 'navtabs' is a setting, not a page: phones get a scrolling top bar of pages instead of the ☰ menu (Design step).
+const FEATURES = ['bots', 'freebots', 'manual', 'charts', 'analysis', 'risk', 'learn', 'contact', 'deposit', 'navtabs'] as const;
 const TEMPLATES = ['bothub', 'signaldesk', 'chartfloor', 'primedesk', 'nightmarket'] as const;
 const SITE_FULL = `id, operator_id, name, subdomain, tagline, accent, theme, template, layout, features, free_bots, deriv_app_id, markup::float as markup, status,
   custom_domain, domain_status, (logo is not null) as has_logo, client_logins, sub_login_at, domain_login_at, created_at, updated_at`;
@@ -1051,6 +1054,7 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
       const status = ['draft', 'live', 'paused'].includes(String(req.query.status)) ? String(req.query.status) : '';
       const q = String(req.query.q ?? '').trim().slice(0, 60);
       const like = q ? `%${q.replace(/[%_\\]/g, (x) => '\\' + x)}%` : '';
+      await recheckDomains('operator_id = $1', [op.id]);
       const rows = await query<SiteFull>(
         `select ${SITE_FULL} from sites where operator_id = $1 and ($2 = '' or status = $2)
             and ($3 = '' or name ilike $3 or subdomain ilike $3 or coalesce(custom_domain, '') ilike $3)
@@ -1076,6 +1080,7 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
   if (!isUuid(id)) return res.status(404).json({ error: 'not_found' });
   // The owner may READ any mentor's site (to view it as a client sees it). Every change still requires being its mentor.
   const ownerRead = op.role === 'owner' && req.method === 'GET' && (!action || action === 'socials') && isUuid(id);
+  if (req.method === 'GET' && !action) await recheckDomains('id = $1 and ($3::boolean or operator_id = $2)', [id, op.id, ownerRead]);
   const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead]);
   if (!site) return res.status(404).json({ error: 'not_found' });
   if (ownerRead && !action && site.operator_id !== op.id) {
@@ -1249,13 +1254,37 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
   return res.status(405).json({ error: 'method_not_allowed' });
 }
 
+/** Live only once https works too, so clients never land on a "not secure" warning. */
+const domainVerdict = (st: { verified: boolean; configured: boolean; secure?: boolean; error?: string }) => (st.error ? 'error' : st.verified && st.configured && st.secure ? 'verified' : 'pending');
+
+// EDIT HERE: how often a domain that is still waiting (DNS / https) is checked again by itself, and how long a page waits for it.
+const DOMAIN_RECHECK_MS = 5 * 60_000, DOMAIN_RECHECK_WAIT_MS = 5000, DOMAIN_RECHECK_MAX = 5;
+/**
+ * Domains still "waiting" are checked again whenever their mentor's sites (or the owner's Network) load, so a domain whose
+ * DNS finished after it was connected turns Live by itself, without anyone opening the Domain step. Never throws.
+ */
+async function recheckDomains(where: string, params: unknown[]): Promise<void> {
+  if (!domainsConfigured()) return;
+  try {
+    const due = await query<{ id: string; custom_domain: string }>(
+      `select id, custom_domain from sites where ${where} and custom_domain is not null and domain_status in ('pending', 'error')
+         and (domain_checked_at is null or domain_checked_at < now() - make_interval(secs => ${DOMAIN_RECHECK_MS / 1000}))
+       order by domain_checked_at nulls first limit ${DOMAIN_RECHECK_MAX}`, params);
+    if (!due.length) return;
+    const work = Promise.all(due.map(async (s) => {
+      const st = await checkDomain(s.custom_domain).catch(() => null);
+      if (st) await query(`update sites set domain_status = $2, domain_checked_at = now() where id = $1`, [s.id, domainVerdict(st)]);
+    }));
+    await Promise.race([work, new Promise((ok) => setTimeout(ok, DOMAIN_RECHECK_WAIT_MS))]);
+  } catch (e) { console.error('recheckDomains', (e as Error).message); }
+}
+
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 /** /api/sites/:id/domain — POST { domain } connect one you own · GET re-check DNS · DELETE disconnect. */
 async function siteDomain(req: VercelRequest, res: VercelResponse, op: Operator, site: SiteFull) {
   if (!domainsConfigured()) return res.status(503).json({ error: 'Custom domains are not enabled yet. Ask the platform owner.' });
-  // Live only once https works too, so clients never land on a "not secure" warning.
-  const verdict = (st: { verified: boolean; configured: boolean; secure?: boolean; error?: string }) => (st.error ? 'error' : st.verified && st.configured && st.secure ? 'verified' : 'pending');
+  const verdict = domainVerdict;
   if (req.method === 'POST') {
     if (!hasAccess(op, await getBilling())) return res.status(402).json({ error: 'payment_required' });
     if (!(await rateLimit(`domain:${op.id}`, 10, 3600))) return res.status(429).json({ error: 'Too many changes. Try again later.' });

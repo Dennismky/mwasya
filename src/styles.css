@@ -3706,3 +3706,42 @@ h1 { line-height: 1.12; }
 .wl3-mini .wl3-bulb::after, .wl3-mini .wl3-bulb i::after { animation-play-state: paused; }
 .nw-steps:hover .wl3-bulb::after, .nw-steps:hover .wl3-bulb i::after,
 .ovp-item:hover .wl3-bulb::after, .ovp-item:hover .wl3-bulb i::after { animation-play-state: running; }
+
+/* =================== Client sites: phones can use a scrolling top bar instead of ☰ (mentor's choice, 'navtabs') =================== */
+@media (max-width: 900px) {
+  .tp.tp-m-tabs .tp-burger { display: none; }
+  .tp.tp-m-tabs > .tp-nav { display: flex !important; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px 8px; gap: 6px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent); }
+  .tp.tp-m-tabs > .tp-nav::-webkit-scrollbar { display: none; }
+  .tp.tp-m-tabs > .tp-nav .tp-tab { flex: none; min-width: auto; scroll-snap-align: center; padding: 8px 13px; font-size: 13px; gap: 6px; border-radius: 980px; border-bottom: 0; animation: none; }
+  .tp.tp-m-tabs > .tp-nav .tp-tab svg { width: 15px; height: 15px; }
+  .tp.tp-m-tabs > .tp-nav .tp-tab span { overflow: visible; }
+  /* The ☰ drawer held Cashier: with the top bar it sits in the header again. */
+  .tp.tp-m-tabs .tp-head .tp-cashier { display: inline-flex; }
+}
+
+/* Design step: pictures of the two phone menus (not working menus). */
+.wiz-mnav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mn-mock { display: flex; flex-direction: column; width: 100%; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; margin-bottom: 6px; background: #0E1A30; pointer-events: none; user-select: none; }
+.mn-head { display: flex; align-items: center; gap: 6px; padding: 7px 8px; background: #0B1530; color: #fff; font-size: 10px; }
+.mn-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-burger { font-style: normal; font-size: 12px; width: 18px; height: 18px; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .25); border-radius: 5px; }
+.mn-logo { width: 14px; height: 14px; border-radius: 4px; background: var(--d-accent, #1F4FD1); flex: none; }
+.mn-tabs { display: flex; gap: 4px; padding: 5px 6px; overflow: hidden; background: #0B1530; border-top: 1px solid rgba(255, 255, 255, .06);
+  -webkit-mask-image: linear-gradient(90deg, #000 75%, transparent); mask-image: linear-gradient(90deg, #000 75%, transparent); }
+.mn-tabs i { flex: none; font-style: normal; font-size: 8.5px; font-weight: 700; color: #C9D3E3; padding: 3px 7px; border-radius: 980px; background: rgba(255, 255, 255, .07); }
+.mn-tabs i.on { background: var(--d-accent, #1F4FD1); color: #fff; }
+.mn-tabs i:nth-child(2) { animation: mn-swipe 3.2s ease-in-out infinite; }
+.wiz-layout:not(:hover) .mn-tabs i { animation: none; }
+@keyframes mn-swipe { 50% { transform: translateX(-3px); } }
+.mn-body { flex: 1; display: flex; flex-direction: column; gap: 5px; padding: 8px; }
+.mn-body i { display: block; height: 9px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
+.mn-body i:first-child { height: 22px; background: color-mix(in srgb, var(--d-accent, #1F4FD1) 30%, transparent); }
+.mn-body i:last-child { width: 60%; }
+@media (max-width: 600px) { .wiz-mnav { grid-template-columns: 1fr 1fr; } }
+.wiz-mnav > .wiz-layout, .mn-mock, .mn-head, .mn-tabs { min-width: 0; }
+.wiz-mnav > .wiz-layout { overflow: hidden; }
+.mn-mock { flex: none; }
+.mn-head, .mn-tabs { flex: none; }
+.mn-body { min-height: 0; overflow: hidden; }

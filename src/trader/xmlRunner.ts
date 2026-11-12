@@ -242,7 +242,9 @@ export class XmlBot {
       case 'math_change': this.vars.set(this.varKey(b), num(this.vars.get(this.varKey(b))) + num(await this.value(b, 'DELTA'))); return;
       case 'controls_if': {
         const mut = kids(b).find((c) => c.tagName === 'mutation');
-        const elseifs = Number(mut?.getAttribute('elseif') ?? 0);
+        // Files without a <mutation> still use IF1, IF2…: count the branches the file actually has.
+        const used = kids(b).reduce((n, c) => { const m = (c.getAttribute('name') ?? '').match(/^IF(\d+)$/); return m ? Math.max(n, Number(m[1])) : n; }, 0);
+        const elseifs = Math.max(Number(mut?.getAttribute('elseif') ?? 0), used);
         for (let i = 0; i <= elseifs; i++) {
           if (truthy(await this.value(b, `IF${i}`))) { await this.execStatement(b, `DO${i}`); return; }
         }
@@ -321,6 +323,13 @@ export class XmlBot {
   }
 
   /* ---------------- values ---------------- */
+  /** How many ADD0, ADD1… slots a join / list block has: its <mutation items>, or the slots the file uses when that is missing. */
+  private slots(b: Element): number {
+    const said = Number(kids(b).find((c) => c.tagName ===  'mutation')?.getAttribute('items') ?? 0);
+    const used = kids(b).reduce((n, c) => { const m = (c.getAttribute('name') ?? '').match(/^ADD(d+)$/); return m ? Math.max(n, Number(m[1]) + 1) : n; }, 0);
+    return Math.max(said, used);
+  }
+
   private async value(parent: Element, name: string): Promise<Val> {
     const b = firstBlock(named(parent, 'value', name));
     return b ? this.eval(b) : undefined;
@@ -409,13 +418,13 @@ export class XmlBot {
       case 'logic_negate': return !truthy(await this.value(b, 'BOOL'));
       case 'logic_ternary': return truthy(await this.value(b, 'IF')) ? this.value(b, 'THEN') : this.value(b, 'ELSE');
       case 'text_join': {
-        const items = Number(kids(b).find((c) => c.tagName === 'mutation')?.getAttribute('items') ?? 0);
+        const items = this.slots(b);
         let s = ''; for (let i = 0; i < items; i++) s += str(await this.value(b, `ADD${i}`)); return s;
       }
       case 'text_length': return str(await this.value(b, 'VALUE')).length;
       case 'text_isEmpty': return str(await this.value(b, 'VALUE')).length === 0;
       case 'lists_create_with': {
-        const items = Number(kids(b).find((c) => c.tagName === 'mutation')?.getAttribute('items') ?? 0);
+        const items = this.slots(b);
         const out: Val[] = []; for (let i = 0; i < items; i++) out.push(await this.value(b, `ADD${i}`)); return out;
       }
       case 'lists_length': return ((await this.value(b, 'VALUE')) as unknown[] | undefined)?.length ?? 0;

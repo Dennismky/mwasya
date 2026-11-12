@@ -25,6 +25,11 @@ const LAYOUTS = [
   { id: 'dock', name: 'Dock', text: 'Tools in a bottom bar on every screen' },
 ] as const;
 
+// EDIT HERE: the two ways clients can move between pages on a phone (Design step).
+const MOBILE_NAV = [
+  { id: 'menu', name: 'Menu button', text: '☰ at the top opens a side menu' },
+  { id: 'tabs', name: 'Scrolling top bar', text: 'Pages in a bar under the header; swipe it sideways' },
+] as const;
 
 // EDIT HERE: how far (px) a sideways drag on a card must travel to swipe to the next / previous step.
 const SWIPE_AT = 70;
@@ -111,7 +116,7 @@ export default function SiteWizard() {
     if (step === 'address' && !(await save({ subdomain: draft.subdomain ?? site?.subdomain }))) return;
     if (step === 'features' && !(await save({ features: draft.features ?? site?.features }))) return;
     if (step === 'logo' && !(await save({ ...(draft.logo !== undefined ? { logo: draft.logo } : {}), tagline: draft.tagline ?? site?.tagline ?? '' }))) return;
-    if (step === 'design' && (draft.template || draft.layout) && !(await save({ ...(draft.template ? { template: draft.template, accent: draft.accent, theme: draft.theme } : {}), ...(draft.layout ? { layout: draft.layout } : {}) }))) return;
+    if (step === 'design' && (draft.template || draft.layout || draft.features) && !(await save({ ...(draft.template ? { template: draft.template, accent: draft.accent, theme: draft.theme } : {}), ...(draft.layout ? { layout: draft.layout } : {}), ...(draft.features ? { features: draft.features } : {}) }))) return;
     if (step === 'colours' && !(await save({ accent: draft.accent ?? site?.accent, theme: draft.theme ?? site?.theme }))) return;
     if (step === 'bots' && draft.free_bots && !(await save({ free_bots: draft.free_bots }))) return;
     if (step === 'deriv' && !(await save({ derivAppId: draft.derivAppId ?? site?.deriv_app_id ?? '', markup: draft.markup ?? site?.markup ?? 0 }))) return;
@@ -263,6 +268,26 @@ export default function SiteWizard() {
                       <button key={l.id} className={`wiz-layout ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setDraft({ ...draft, layout: l.id })}>
                         <span className={`wl-mock wl-${l.id}`}><i className="wl-nav" /><i className="wl-body" /></span>
                         <b>{l.name}</b><small>{l.text}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+                {/* EDIT HERE: how clients move between pages on phones. Stored as 'navtabs' in the site's features. */}
+                <h2 className="wiz-sub">On phones</h2>
+                <div className="wiz-layouts wiz-mnav">
+                  {MOBILE_NAV.map((m) => {
+                    const cur = draft.features ?? view.features;
+                    const on = cur.includes('navtabs') === (m.id === 'tabs');
+                    return (
+                      <button key={m.id} className={`wiz-layout ${on ? 'on' : ''}`} aria-pressed={on}
+                        onClick={() => setDraft({ ...draft, features: m.id === 'tabs' ? [...cur.filter((x) => x !== 'navtabs'), 'navtabs'] : cur.filter((x) => x !== 'navtabs') })}>
+                        {/* A picture of the phone's top, not a working menu. */}
+                        <span className={`mn-mock mn-is-${m.id}`} aria-hidden="true" style={{ '--d-accent': view.accent } as CSSProperties}>
+                          <span className="mn-head">{m.id === 'menu' && <i className="mn-burger">☰</i>}<i className="mn-logo" /><b>{view.name}</b></span>
+                          {m.id === 'tabs' && <span className="mn-tabs"><i className="on">Dashboard</i><i>Bot Builder</i><i>Quick Bot</i><i>Reports</i><i>Charts</i></span>}
+                          <span className="mn-body"><i /><i /><i /></span>
+                        </span>
+                        <b>{m.name}</b><small>{m.text}</small>
                       </button>
                     );
                   })}
