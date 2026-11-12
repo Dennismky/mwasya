@@ -10,6 +10,11 @@ import { parseDerivXml, setXmlSymbol, setXmlVariable, xmlSymbol, type LoadedBot 
 import { BOT_MARKETS, isBotMarket, marketOfSymbol, useMarket } from './market';
 import { fetchBotXml, preloadEditor } from './botFiles';
 import { CONTRACTS, Field, StrategyFields, strategyProblems } from './StrategyForm';
+import { contractClash } from './xmlRunner';
+
+/** Contract type and a Purchase block that disagree (a copy saved before they were kept in step), or null. */
+const clashOf = (xml: string) => { try { return contractClash(new DOMParser().parseFromString(xml, 'text/xml')); } catch { return null; } };
+const contractLabel = (id: string) => CONTRACTS.find((x) => x.id === id)?.label ?? id;
 
 const BlockEditor = lazy(() => preloadEditor() as Promise<typeof import('./BlockEditor')>);
 /** The bot always trades the site-wide market (the one the client analyses), when it is a Volatility index. */
@@ -30,7 +35,8 @@ export default function BotBuilder() {
   const [market, setMarket] = useMarket();
   const savedCfg = (): BotConfig => { try { return { ...DEFAULT_CONFIG, ...JSON.parse(localStorage.getItem(key) ?? '{}') }; } catch { return DEFAULT_CONFIG; } };
   // The bot is always blocks. Signals / Daily Plan write settings and clear the saved XML, so it is regenerated here.
-  const [botXml, setBotXml] = useState<string>(() => onMarket(localStorage.getItem(`${key}_xml`) || configToXml(savedCfg()), market));
+  // The bot keeps its own market (the one built into it, or the one the client set in Bot Builder).
+  const [botXml, setBotXml] = useState<string>(() => localStorage.getItem(`${key}_xml`) || configToXml(savedCfg()));
   const [savedAt, setSavedAt] = useState(0);
   // Opening a free bot from the Free Bots page: show "Opening…" instead of the previous bot until it arrives.
   const [loadingName, setLoadingName] = useState(() => (new URLSearchParams(window.location.search).get('bot') ? 'free bot' : ''));
@@ -38,6 +44,9 @@ export default function BotBuilder() {
     try { return JSON.parse(localStorage.getItem(`${key}_name`) ?? 'null') ?? { name: 'My bot', params: [], notes: [] }; } catch { return { name: 'My bot', params: [], notes: [] }; }
   });
   const latestXml = useRef(botXml);
+  // The bot trades what the client chose: when its two contract settings disagree, the client picks one (nothing is guessed).
+  const [clash, setClash] = useState(() => clashOf(botXml));
+  useEffect(() => { setClash(clashOf(botXml)); }, [botXml]);
   const editor = useRef<EditorApi | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -52,27 +61,35 @@ export default function BotBuilder() {
   };
   const openBot = (raw: string, name: string, fixed = false) => {
     const b = parseDerivXml(raw, name);
+    // The bot trades the market it was built for; the site's market follows it (not the other way round).
     const own = xmlSymbol(raw);
-    const xml = onMarket(raw, market);
+    const xml = raw;
+    if (own && isBotMarket(own) && own !== market) setMarket(own);
     // A mentor's bot keeps the title the mentor gave it.
     const m = { name: fixed ? name : b.name, params: b.params, notes: b.notes, fixed };
     setMeta(m); setBotXml(xml); remember(xml, m);
-    const moved = own && own !== xmlSymbol(xml);
-    toast(moved ? `${m.name} loaded · set to ${BOT_MARKETS.find((x) => x.id === market)?.name ?? market}` : `${m.name} loaded`);
+    toast(own ? `${m.name} loaded · ${BOT_MARKETS.find((x) => x.id === own)?.name ?? own}` : `${m.name} loaded`);
   };
   const onBlocksChange = (xml: string) => {
+    setClash(clashOf(xml));
     // Changing the market inside the blocks changes it for the whole site (D-Circles, Charts, Quick Bot follow).
     const sym = xmlSymbol(xml);
     if (sym && sym !== market && isBotMarket(sym)) setMarket(sym);
     try { const b = parseDerivXml(xml, meta.name); const m = { name: meta.name, params: b.params, notes: b.notes, fixed: meta.fixed }; setMeta(m); remember(xml, m); }
     catch { latestXml.current = xml; try { localStorage.setItem(`${key}_xml`, xml); setSavedAt(Date.now()); } catch { /* storage full */ } }
   };
-  // The client picked another market (here, D-Circles, Charts, Signals…): move the bot onto it.
+  // Opening Bot Builder: the site's market follows the bot's own market. Browsing another market on Charts, D-Circles…
+  // never moves the bot; only the client changing it here (in the blocks or the Market picker) does.
   useEffect(() => {
-    if (!isBotMarket(market) || xmlSymbol(latestXml.current) === market) return;
-    if (editor.current) editor.current.setMarket(market);
-    else { const next = onMarket(latestXml.current, market); setBotXml(next); remember(next, meta); }
-  }, [market]); // eslint-disable-line react-hooks/exhaustive-deps
+    const own = xmlSymbol(latestXml.current);
+    if (own && isBotMarket(own) && own !== market) setMarket(own);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The client picked a market in Bot Builder's Market picker: the bot trades there. */
+  const chooseMarket = (sym: string) => {
+    setMarket(sym);
+    if (editor.current) editor.current.setMarket(sym);
+    else { const next = onMarket(latestXml.current, sym); setBotXml(next); remember(next, meta); }
+  };
 
   const importFile = async (f: File) => {
     setLoadError('');
@@ -131,10 +148,19 @@ export default function BotBuilder() {
   const fit = () => { const w = editor.current?.ws; if (w) { w.zoomToFit(); if (w.getScale() > 0.95) w.setScale(0.95); w.scrollCenter(); } };
   const running = bot.state !== 'idle';
   const run = () => {
-    let xml = editor.current?.xml() ?? latestXml.current;
-    // Last check: the bot trades the market the client is looking at.
-    if (isBotMarket(market) && xmlSymbol(xml) && xmlSymbol(xml) !== market) { editor.current?.setMarket(market); xml = onMarket(xml, market); }
+    // Exactly what is on screen now, including a change made a moment ago (saving waits 0.3 s after the last edit).
+    const xml = editor.current?.xml() ?? latestXml.current;
+    // The market in the blocks is the client's latest choice (picking one elsewhere already moved the blocks to it).
+    const sym = xmlSymbol(xml);
+    if (sym && isBotMarket(sym) && sym !== market) setMarket(sym);
+    const c = clashOf(xml);
+    if (c) { setClash(c); toast(`Choose ${contractLabel(c.type)} or ${contractLabel(c.purchase)} first`); return; }
     void bot.runXml(xml);
+  };
+  const pickContract = (id: string) => {
+    if (editor.current) editor.current.setContract(id);
+    setClash(null);
+    toast(`The bot trades ${contractLabel(id)}`);
   };
 
 
@@ -179,7 +205,7 @@ export default function BotBuilder() {
                   <h3 className="bm-h"><span className="bm-sico">📈</span>Market<small>{BOT_MARKETS.find((m) => m.id === (isBotMarket(market) ? market : xmlSymbol(botXml)))?.name.replace(' Index', '') ?? ''}</small></h3>
                   <div className="bm-body">
                     {/* EDIT HERE: the market this bot trades. It is the same market as D-Circles, Charts and Quick Bot. */}
-                    <select className="input" aria-label="Market" disabled={running} value={isBotMarket(market) ? market : xmlSymbol(botXml)} onChange={(e) => setMarket(e.target.value)}>
+                    <select className="input" aria-label="Market" disabled={running} value={xmlSymbol(latestXml.current) || market} onChange={(e) => chooseMarket(e.target.value)}>
                       {BOT_MARKETS.map((m) => <option key={m.id} value={m.id}>{m.name.replace(' Index', '')}</option>)}
                     </select>
                     <label className="bm-toggle" title="Stops after the open trade when you switch browser tab, minimise, lock your phone, or leave Bot Builder.">
@@ -239,9 +265,19 @@ export default function BotBuilder() {
           )}
         </div>
         {loadError && <p className="error bw-err">{loadError}</p>}
+        {/* EDIT HERE: shown when the bot's Contract type and Purchase block disagree. The client's pick is applied to both. */}
+        {clash && !running && (
+          <div className="bw-clash" role="alert">
+            <span><b>Which contract should this bot trade?</b> Contract type says {contractLabel(clash.type)}, the Purchase block says {contractLabel(clash.purchase)}.</span>
+            <span className="bw-clash-btns">
+              <button className="btn btn-primary" onClick={() => pickContract(clash.type)}>Trade {contractLabel(clash.type)}</button>
+              <button className="btn btn-secondary" onClick={() => pickContract(clash.purchase)}>Trade {contractLabel(clash.purchase)}</button>
+            </span>
+          </div>
+        )}
         <div className="bw-canvas">
           <Suspense fallback={<div className="bb-blocks-wait"><span className="spinner" /> Opening the workspace…</div>}>
-            {!loadingName && <BlockEditor xml={botXml} locked={running} fixed={!!meta.fixed} onChange={onBlocksChange} onReady={(api) => { editor.current = api; if (api && isBotMarket(market) && xmlSymbol(latestXml.current) !== market) api.setMarket(market); }} />}
+            {!loadingName && <BlockEditor xml={botXml} locked={running} fixed={!!meta.fixed} onChange={onBlocksChange} onReady={(api) => { editor.current = api; }} />}
           </Suspense>
           {loadingName && <div className="bb-blocks-wait"><span className="spinner" /> Opening {loadingName}…</div>}
         </div>

@@ -26,6 +26,20 @@ export interface RunnerHooks {
 class Halt extends Error {}
 class Break extends Error {}
 class Continue extends Error {}
+/**
+ * Contract type (one contract, not "Both") and a Purchase block that buys something else: the client must choose.
+ * Returns the two choices, or null when they agree.
+ */
+export function contractClash(doc: Document): { type: string; purchase: string } | null {
+  const blocks = Array.from(doc.getElementsByTagName('block'));
+  const field = (b: Element, n: string) => (Array.from(b.children).find((c) => c.tagName === 'field' && c.getAttribute('name') === n)?.textContent ?? '').trim();
+  const ct = blocks.find((b) => b.getAttribute('type') === 'trade_definition_contracttype');
+  const type = ct ? field(ct, 'TYPE_LIST').toUpperCase() : '';
+  if (!type || type === 'BOTH') return null;
+  const other = blocks.filter((b) => b.getAttribute('type') === 'purchase').map((b) => field(b, 'PURCHASE_LIST').toUpperCase()).find((p) => p && p !== type);
+  return other ? { type, purchase: other } : null;
+}
+
 class Return extends Error { constructor(public value: unknown) { super('return'); } }
 
 type Val = unknown;
@@ -66,7 +80,6 @@ export class XmlBot {
     if (this.doc.getElementsByTagName('parsererror').length) throw new Error('This is not a valid bot file.');
   }
 
-  private warnedType = false;
   private top(type: string) { return Array.from(this.doc.documentElement.children).find((b) => b.tagName === 'block' && b.getAttribute('type') === type); }
   private all(type: string) { return Array.from(this.doc.getElementsByTagName('block')).filter((b) => b.getAttribute('type') === type); }
   private varKey(b: Element, field = 'VAR') { const f = named(b, 'field', field); return (f?.textContent ?? '').trim(); }
@@ -74,6 +87,10 @@ export class XmlBot {
   async run() {
     const def = this.top('trade_definition') ?? this.all('trade_definition')[0];
     if (!def) throw new Error('This bot has no Trade parameters block.');
+    // The bot trades exactly what the client chose. If Contract type and a Purchase block disagree (a copy saved before
+    // they were kept in step), nothing is guessed: the client picks one in Bot Builder first.
+    const clash = contractClash(this.doc);
+    if (clash) throw new Error(`Contract type says ${clash.type} but Purchase says ${clash.purchase}. Open Bot Builder and pick which one to trade.`);
     for (const p of this.all('procedures_defnoreturn').concat(this.all('procedures_defreturn'))) this.procs.set(fieldText(p, 'NAME'), p);
 
     // 1. Trade parameters.
@@ -198,14 +215,8 @@ export class XmlBot {
     });
   }
 
-  private async purchase(asked: string) {
+  private async purchase(type: string) {
     if (this.purchased) return;
-    // Like Deriv Bot: when Trade parameters' "Contract type" names one contract (not "Both"), that is what is bought,
-    // even if an older saved copy left the Purchase block on the other one (e.g. Contract type Matches, Purchase Differs).
-    const ct = this.all('trade_definition_contracttype')[0];
-    const chosen = ct ? fieldText(ct, 'TYPE_LIST').toUpperCase() : '';
-    const type = chosen && chosen !== 'BOTH' && chosen !== asked ? chosen : asked;
-    if (type !== asked && !this.warnedType) { this.warnedType = true; this.h.log('info', `Contract type is ${type}, so ${type} is bought (the Purchase block said ${asked}).`); }
     const o = this.tradeOptions!;
     const amount = Number(num(await this.value(o, 'AMOUNT')).toFixed(2));
     const duration = Math.max(1, Math.round(num(await this.value(o, 'DURATION')) || 1));
@@ -333,7 +344,7 @@ export class XmlBot {
   /** How many ADD0, ADD1… slots a join / list block has: its <mutation items>, or the slots the file uses when that is missing. */
   private slots(b: Element): number {
     const said = Number(kids(b).find((c) => c.tagName ===  'mutation')?.getAttribute('items') ?? 0);
-    const used = kids(b).reduce((n, c) => { const m = (c.getAttribute('name') ?? '').match(/^ADD(d+)$/); return m ? Math.max(n, Number(m[1]) + 1) : n; }, 0);
+    const used = kids(b).reduce((n, c) => { const m = (c.getAttribute('name') ?? '').match(/^ADD(\d+)$/); return m ? Math.max(n, Number(m[1]) + 1) : n; }, 0);
     return Math.max(said, used);
   }
 

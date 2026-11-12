@@ -205,6 +205,8 @@ export function keepContractsInStep(ws: Blockly.Workspace) {
 
 export interface EditorApi {
   ws: Blockly.WorkspaceSvg; xml: () => string; showBlocks: (types: string[]) => void; tidy: () => void;
+  /** Trade this contract everywhere: Trade type, Contract type and every Purchase block. */
+  setContract: (contract: string) => void;
   /** Put the bot on this market (every Market block). */
   setMarket: (symbol: string) => void;
   /** Readable size, scrolled to the top-left. */
@@ -372,6 +374,14 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
         },
         xml: () => Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(w)),
         showBlocks: (types) => w.getToolbox()?.getFlyout()?.show({ kind: 'flyoutToolbox', contents: types.map((type) => ({ kind: 'block', type })) }),
+        setContract: (contract) => {
+          const pair = pairOf(contract);
+          for (const b of w.getAllBlocks(false)) {
+            if (b.type === 'trade_definition_tradetype' && pair) { b.getField('TRADETYPECAT_LIST')?.setValue(pair === 'risefall' ? 'callput' : 'digits'); b.getField('TRADETYPE_LIST')?.setValue(pair); }
+            if (b.type === 'trade_definition_contracttype') b.getField('TYPE_LIST')?.setValue(contract);
+            if (b.type === 'purchase') b.getField('PURCHASE_LIST')?.setValue(contract);
+          }
+        },
         setMarket: (symbol) => {
           const [market, sub] = marketOfSymbol(symbol);
           for (const b of w.getAllBlocks(false)) {

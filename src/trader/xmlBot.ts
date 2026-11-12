@@ -58,9 +58,7 @@ export function parseDerivXml(xml: string, fileName = 'Imported bot'): LoadedBot
 
   const symbol = field('SYMBOL_LIST');
   if (symbol) cfg.symbol = symbol;
-  // "Contract type" wins when it names one contract (as the runner does); "Both" leaves it to the Purchase block.
-  const typeList = field('TYPE_LIST').toUpperCase();
-  const contract = (typeList && typeList !== 'BOTH' ? typeList : '') || field('PURCHASE_LIST') || typeList;
+  const contract = field('PURCHASE_LIST') || field('TYPE_LIST').toUpperCase();
   if (SUPPORTED.includes(contract)) cfg.contract = contract as BotConfig['contract'];
   else if (contract) notes.push(`Contract ${contract} is not supported here. Using ${cfg.contract}.`);
   const unit = field('DURATIONTYPE_LIST');
