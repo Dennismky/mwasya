@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Blockly from 'blockly';
 import { MENU, OpenDropdown, defineMwasyaBlocks } from './blocks';
 import { marketOfSymbol } from './market';
+import { defineDerivBlocks, pickJoinForms } from './derivBlocks';
 import { fitScale } from '../lib/fit';
 
 /**
@@ -312,8 +313,11 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
     const save = () => { timer = undefined; if (!workspace) return; try { changeRef.current(Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace))); } catch { /* workspace already closed */ } };
     try {
       defineMwasyaBlocks();
+      defineDerivBlocks(); // Deriv Bot's other blocks, worded as Deriv Bot shows them
       const dom = Blockly.utils.xml.textToDom(xml);
       repairMutations(dom.ownerDocument);
+      // Deriv's "set text/list to create … with" or Blockly's join: draw the form this file uses.
+      for (const type of pickJoinForms(dom.ownerDocument)) { originals.delete(type); additions.delete(type); }
       defineShapes(learnShapes(dom.ownerDocument));
       const dark = !!el.closest('.tp-dark');
       // The block menu itself is hidden (see .be .blocklyToolbox in styles.css): Bot Builder's "Blocks" dropdown opens

@@ -308,6 +308,13 @@ export class XmlBot {
         this.vars.set(this.varKey(b, 'VARIABLE'), parts.join(''));
         return;
       }
+      case 'lists_create_with': {
+        // Deriv's "set VARIABLE to create list with" these lines (a statement; Blockly's ADD0… form is a value, below).
+        const items: Val[] = [];
+        for (let s = firstBlock(named(b, 'statement', 'STACK')); s; s = firstBlock(kids(s).find((c) => c.tagName === 'next'))) items.push(await this.value(s, 'VALUE'));
+        this.vars.set(this.varKey(b, 'VARIABLE'), items);
+        return;
+      }
       case 'text_append': this.vars.set(this.varKey(b), str(this.vars.get(this.varKey(b))) + str(await this.value(b, 'TEXT'))); return;
       case 'procedures_callnoreturn': await this.call(b); return;
       case 'procedures_ifreturn': if (truthy(await this.value(b, 'CONDITION'))) throw new Return(await this.value(b, 'VALUE')); return;
