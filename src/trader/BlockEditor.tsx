@@ -155,6 +155,54 @@ export function defineShapes(found: Map<string, Shape>) {
   }
 }
 
+/** Each trade type and its two contracts (Deriv Bot's pairs). */
+const PAIRS: Record<string, [string, string]> = {
+  overunder: ['DIGITOVER', 'DIGITUNDER'], matchesdiffers: ['DIGITMATCH', 'DIGITDIFF'], evenodd: ['DIGITEVEN', 'DIGITODD'], risefall: ['CALL', 'PUT'],
+};
+const pairOf = (contract: string) => Object.keys(PAIRS).find((k) => PAIRS[k].includes(contract));
+
+/**
+ * Keep Trade type, Contract type and every Purchase block in step, like Deriv Bot: pick Matches anywhere and the bot
+ * buys Matches (it used to be possible to set Contract type to Matches while the Purchase block still said Differs).
+ */
+export function keepContractsInStep(ws: Blockly.Workspace) {
+  let busy = false;
+  const set = (b: Blockly.Block, field: string, v: string) => { const f = b.getField(field); if (f && f.getValue() !== v) f.setValue(v); };
+  ws.addChangeListener((e) => {
+    if (busy || e.type !== Blockly.Events.BLOCK_CHANGE) return;
+    const ev = e as Blockly.Events.BlockChange;
+    if (ev.element !== 'field' || !ev.blockId) return;
+    const b = ws.getBlockById(ev.blockId);
+    if (!b) return;
+    const v = String(ev.newValue ?? '');
+    const all = (type: string) => ws.getAllBlocks(false).filter((x) => x.type === type);
+    const types = all('trade_definition_tradetype'), contracts = all('trade_definition_contracttype'), buys = all('purchase');
+    const choose = (contract: string, setTypeList: boolean) => {
+      const pair = pairOf(contract);
+      if (pair) for (const t of types) { set(t, 'TRADETYPECAT_LIST', pair === 'risefall' ? 'callput' : 'digits'); set(t, 'TRADETYPE_LIST', pair); }
+      if (setTypeList) for (const c of contracts) set(c, 'TYPE_LIST', contract);
+      else for (const c of contracts) { const cur = String(c.getFieldValue('TYPE_LIST') ?? ''); if (cur !== 'both' && cur !== contract) set(c, 'TYPE_LIST', contract); }
+      for (const p of buys) set(p, 'PURCHASE_LIST', contract);
+    };
+    busy = true;
+    Blockly.Events.setGroup(ev.group || true);
+    try {
+      if (b.type === 'trade_definition_contracttype' && ev.name === 'TYPE_LIST' && v !== 'both') choose(v, true);
+      else if (b.type === 'purchase' && ev.name === 'PURCHASE_LIST') {
+        // Contract type "Both" keeps Both: the bot may still buy either; only a single contract type follows the Purchase block.
+        const pair = pairOf(v);
+        if (pair) for (const t of types) { set(t, 'TRADETYPECAT_LIST', pair === 'risefall' ? 'callput' : 'digits'); set(t, 'TRADETYPE_LIST', pair); }
+        for (const c of contracts) { const cur = String(c.getFieldValue('TYPE_LIST') ?? ''); if (cur !== 'both' && cur !== v) set(c, 'TYPE_LIST', v); }
+        // Other Purchase blocks keep their own choice when Contract type is Both (a bot may buy Over in one place, Under in another).
+        if (contracts.every((c) => c.getFieldValue('TYPE_LIST') !== 'both')) for (const p of buys) set(p, 'PURCHASE_LIST', v);
+      } else if (b.type === 'trade_definition_tradetype' && ev.name === 'TRADETYPE_LIST' && PAIRS[v]) {
+        const cur = String(buys[0]?.getFieldValue('PURCHASE_LIST') ?? contracts[0]?.getFieldValue('TYPE_LIST') ?? '');
+        if (!PAIRS[v].includes(cur)) choose(PAIRS[v][0], false);
+      }
+    } finally { Blockly.Events.setGroup(false); busy = false; }
+  });
+}
+
 export interface EditorApi {
   ws: Blockly.WorkspaceSvg; xml: () => string; showBlocks: (types: string[]) => void; tidy: () => void;
   /** Put the bot on this market (every Market block). */
@@ -303,6 +351,7 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
       });
       Blockly.Xml.domToWorkspace(dom, workspace);
       if (!stackForPhone(workspace)) untangle(workspace);
+      keepContractsInStep(workspace);
       Blockly.svgResize(workspace); // the menu column is hidden: give its width to the bot
       if (fixed) {
         for (const b of workspace.getAllBlocks(false)) { b.setMovable(false); b.setDeletable(false); b.contextMenu = false; }

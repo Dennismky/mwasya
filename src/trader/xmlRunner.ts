@@ -66,6 +66,7 @@ export class XmlBot {
     if (this.doc.getElementsByTagName('parsererror').length) throw new Error('This is not a valid bot file.');
   }
 
+  private warnedType = false;
   private top(type: string) { return Array.from(this.doc.documentElement.children).find((b) => b.tagName === 'block' && b.getAttribute('type') === type); }
   private all(type: string) { return Array.from(this.doc.getElementsByTagName('block')).filter((b) => b.getAttribute('type') === type); }
   private varKey(b: Element, field = 'VAR') { const f = named(b, 'field', field); return (f?.textContent ?? '').trim(); }
@@ -197,8 +198,14 @@ export class XmlBot {
     });
   }
 
-  private async purchase(type: string) {
+  private async purchase(asked: string) {
     if (this.purchased) return;
+    // Like Deriv Bot: when Trade parameters' "Contract type" names one contract (not "Both"), that is what is bought,
+    // even if an older saved copy left the Purchase block on the other one (e.g. Contract type Matches, Purchase Differs).
+    const ct = this.all('trade_definition_contracttype')[0];
+    const chosen = ct ? fieldText(ct, 'TYPE_LIST').toUpperCase() : '';
+    const type = chosen && chosen !== 'BOTH' && chosen !== asked ? chosen : asked;
+    if (type !== asked && !this.warnedType) { this.warnedType = true; this.h.log('info', `Contract type is ${type}, so ${type} is bought (the Purchase block said ${asked}).`); }
     const o = this.tradeOptions!;
     const amount = Number(num(await this.value(o, 'AMOUNT')).toFixed(2));
     const duration = Math.max(1, Math.round(num(await this.value(o, 'DURATION')) || 1));
