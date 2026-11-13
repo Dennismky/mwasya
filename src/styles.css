@@ -3895,8 +3895,6 @@ h1 { line-height: 1.12; }
 .tx-reset { flex: 1; height: 44px; border-radius: 6px; border: 1px solid var(--tx-line); background: none; color: inherit; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
 .tx-reset:disabled { opacity: .35; cursor: default; }
 .tx-reset:hover:not(:disabled) { background: color-mix(in srgb, currentColor 8%, transparent); }
-.rp .bw-stopline .bw-go { display: none; }
-@media (min-width: 1001px) { .rp .bw-stopline .bw-go { display: inline-flex; } }
 .rp .bw-stopline .bw-clear-ico { display: none; }
 /* View Detail: every transaction in a table. */
 .tx-modal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(6, 10, 24, .6); }
@@ -3920,7 +3918,13 @@ h1 { line-height: 1.12; }
 @media (max-width: 700px) { .tp-main.tp-fit.with-panel .rp { height: 70dvh; } }
 
 /* Phones: Run / Stop live in the bottom bar only, never inside the results popup (its bottom row is just Reset). */
-@media (max-width: 1000px) { .rp .bw-stopline .bw-stop, .rp .bw-stopline .bw-go { display: none !important; } }
 
 /* Phones: while the results card (Summary / Transactions / Journal) is open, the Run / Stop bars step out of the way. */
 @media (max-width: 1000px) { .tp-main:has(> .rp) .bw-runbar, .tp-main:has(> .rp) .rp-mini { display: none !important; } }
+
+/* Results card: Reset and Run side by side (Stop in Run's place while a bot runs), on phones and desktop. */
+.rp .bw-stopline { display: flex; gap: 10px; align-items: stretch; }
+.rp .bw-stopline > .tx-reset, .rp .bw-stopline > .bw-go, .rp .bw-stopline > .bw-stop { flex: 1 1 0; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; font-weight: 800; font-size: 15px; }
+.rp .bw-stopline > .bw-go { background: var(--ws-run, #2A9D8F); color: #fff; border: 0; cursor: pointer; }
+.rp .bw-stopline > .bw-stop { background: #E5484D; color: #fff; border: 0; cursor: pointer; }
+.rp .bw-stopline > .bw-go:hover, .rp .bw-stopline > .bw-stop:hover:not(:disabled) { filter: brightness(1.08); }
