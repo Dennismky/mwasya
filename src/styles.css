@@ -3921,3 +3921,6 @@ h1 { line-height: 1.12; }
 
 /* Phones: Run / Stop live in the bottom bar only, never inside the results popup (its bottom row is just Reset). */
 @media (max-width: 1000px) { .rp .bw-stopline .bw-stop, .rp .bw-stopline .bw-go { display: none !important; } }
+
+/* Phones: while the results card (Summary / Transactions / Journal) is open, the Run / Stop bars step out of the way. */
+@media (max-width: 1000px) { .tp-main:has(> .rp) .bw-runbar, .tp-main:has(> .rp) .rp-mini { display: none !important; } }
