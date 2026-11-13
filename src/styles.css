@@ -3914,3 +3914,7 @@ h1 { line-height: 1.12; }
 .rp .bw-stat small { font-weight: 800; color: inherit; opacity: 1; }
 .rp .bw-stat b { font-family: inherit; font-weight: 500; }
 .tx-none { margin: 4px 0; opacity: .7; }
+
+/* The results card keeps one size whichever tab is open (Summary, Transactions, Journal); the list scrolls inside it. */
+@media (max-width: 1000px) { .rp { height: 46dvh; } }
+@media (max-width: 700px) { .tp-main.tp-fit.with-panel .rp { height: 70dvh; } }
