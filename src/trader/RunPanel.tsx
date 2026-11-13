@@ -1,7 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Trade, useBotEngine } from './botEngine';
-import { decimalsOf, lastDigit, useTicks } from './ticks';
-import { useMarket } from './market';
 import { useMoney } from '../lib/fx';
 import { confirm3d } from '../components/motion';
 
@@ -118,29 +116,6 @@ export function RunPanel({ bot, currency, onCollapse, onRun, botName }: {
   );
 }
 
-// EDIT HERE: how many recent ticks the digit line counts.
-const DIGIT_TICKS = 60;
-/** "Most Appearing 🟢 >>> 9 👍 18.33% || 2nd Most … || Least … || 2nd Least … Based on last 60 ticks" for the client's market. */
-function DigitLine() {
-  const [symbol] = useMarket();
-  const { prices } = useTicks(symbol, DIGIT_TICKS);
-  const line = useMemo(() => {
-    if (prices.length < 10) return null;
-    const dec = decimalsOf(prices);
-    const counts = Array<number>(10).fill(0);
-    for (const p of prices) counts[lastDigit(p, dec)]++;
-    const order = counts.map((n, d) => ({ d, n })).sort((x, y) => y.n - x.n || x.d - y.d);
-    return { most: order[0], second: order[1], least: order[9], secondLeast: order[8], total: prices.length };
-  }, [prices]);
-  if (!line) return <p className="tx-digits tx-wait">Reading the last {DIGIT_TICKS} ticks…</p>;
-  const pct = (n: number) => `${+((n / line.total) * 100).toFixed(2)}%`;
-  return (
-    <p className="tx-digits">
-      Most Appearing 🟢 &gt;&gt;&gt; {line.most.d} 👍 {pct(line.most.n)} || 2nd Most Appearing 🔵 &gt;&gt;&gt; {line.second.d} 👍 {pct(line.second.n)} || Least Appearing 🔴 &gt;&gt;&gt; {line.least.d} 👍 {pct(line.least.n)} || 2nd Least Appearing 🟠 &gt;&gt;&gt; {line.secondLeast.d} 👍 {pct(line.secondLeast.n)} Based on last {line.total} ticks
-    </p>
-  );
-}
-
 /** A market mark plus the contract's direction (up for Over/Rise, down for Under/Fall, = / ≠ for Matches / Differs). */
 function TypeIcon({ type }: { type: string }) {
   const t = type.toUpperCase();
@@ -173,15 +148,10 @@ function Transactions({ trades, money, currency, onDetail }: { trades: Trade[]; 
         <button disabled={!trades.length} onClick={download}>Download</button>
         <button disabled={!trades.length} onClick={onDetail}>View Detail</button>
       </div>
-      <DigitLine />
+      {/* No trades yet: nothing but the buttons and one short line. */}
+      {trades.length === 0 ? <p className="tx-none">No transactions yet.</p> : <>
       <div className="tx-head"><span>Type</span><span>Entry/Exit spot</span><span>Buy price and P/L</span></div>
-      {trades.length === 0 ? (
-        <div className="tx-row tx-skel" aria-label="No transactions yet">
-          <span />
-          <span className="tx-spots"><i className="tx-in" /><em /><i className="tx-out" /><em /></span>
-          <span className="tx-money"><em /><em /></span>
-        </div>
-      ) : trades.map((t) => (
+      {trades.map((t) => (
         <div key={t.id} className={`tx-row ${t.status}`}>
           <TypeIcon type={t.type} />
           <span className="tx-spots"><i className="tx-in" /><b className="mono">{t.entry ?? '—'}</b><i className="tx-out" /><b className="mono">{t.exit ?? (t.status === 'open' ? '…' : '—')}</b></span>
@@ -189,6 +159,7 @@ function Transactions({ trades, money, currency, onDetail }: { trades: Trade[]; 
             <b className={t.status === 'open' ? '' : t.profit >= 0 ? 'up' : 'down'}>{t.status === 'open' ? '…' : `${t.profit < 0 ? '-' : ''}${money(Math.abs(t.profit))}${unit}`}</b></span>
         </div>
       ))}
+      </>}
     </div>
   );
 }

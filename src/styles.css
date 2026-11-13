@@ -3913,3 +3913,4 @@ h1 { line-height: 1.12; }
 .rp .bw-tabs { border-bottom: 0; }
 .rp .bw-stat small { font-weight: 800; color: inherit; opacity: 1; }
 .rp .bw-stat b { font-family: inherit; font-weight: 500; }
+.tx-none { margin: 4px 0; opacity: .7; }
