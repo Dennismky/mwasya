@@ -4000,3 +4000,43 @@ h1 { line-height: 1.12; }
 .be .mw-pill > g > .blocklyText, .be .mw-pill > g > text { fill: #FFFFFF !important; }
 /* Bot Builder has its own Run bar: the small results bar there shows only the arrow (no second status). */
 .rp-mini:not(:has(.rp-go)) .rp-status { display: none !important; }
+
+/* Transaction rows (statefx look): tall rows split by lines, small coloured market mark + red arrow, entry dot / exit ring,
+   right-aligned buy price over the P/L (+green / -red). */
+.rp .tx-row { min-height: 60px; padding: 12px 6px; font-size: 13px; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.rp .tx-row:hover { background: color-mix(in srgb, currentColor 4%, transparent); }
+.rp .tx-type { gap: 10px; }
+.rp .tx-dir, .rp .tx-row.won .tx-dir, .rp .tx-dir.down { stroke: #E5484D; }
+.rp .tx-sym, .rp .tx-row.won .tx-sym { color: #E5484D; }
+.rp .tx-spots { gap: 8px 10px; }
+.rp .tx-spots b, .rp .tx-money b { font-family: inherit; font-weight: 500; font-size: 13px; font-variant-numeric: tabular-nums; }
+.rp .tx-money { gap: 8px; }
+.rp .tx-head { font-size: 13px; padding: 14px 6px; }
+
+/* Bottom status bar: Run / Stop beside "Connected" while the results card is closed. */
+.tp-foot-run { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 16px; margin-right: 12px; border: 0; border-radius: 6px; background: var(--ws-run, #2A9D8F); color: #fff; font: inherit; font-weight: 800; font-size: 13.5px; cursor: pointer; }
+.tp-foot-run .rp-play { border-width: 6px 0 6px 9px; }
+.tp-foot-run.stop { background: #E5484D; }
+.tp-foot-run:disabled { opacity: .5; cursor: default; }
+.tp-foot-run:hover:not(:disabled) { filter: brightness(1.08); }
+
+/* One line everywhere: the client header never wraps (the site name gives way first), and Blocks menu names stay on one line. */
+.tp .tp-head { flex-wrap: nowrap !important; min-width: 0; }
+.tp .tp-head > .stack { min-width: 0; overflow: hidden; }
+.tp .tp-head > .stack b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 700px) {
+  .tp .tp-head { gap: 6px; padding-left: 10px; padding-right: 10px; }
+  .tp .tp-head > .stack { display: none; }
+  .tp .tp-head .tp-switch { transform: scale(.82); margin: 0 -4px; }
+  .tp .tp-head .tp-cashier, .tp .tp-head .tp-deposit { padding: 0 12px; height: 36px; font-size: 14px; }
+  .tp .tp-head .as-btn { padding: 4px 8px; gap: 6px; }
+  .tp .tp-head .as-btn .as-main b { font-size: 13.5px; }
+  .tp .tp-head .tp-user { width: 34px; height: 34px; padding: 0; }
+}
+@media (max-width: 380px) { .tp .tp-head .tp-switch { display: none; } }
+.bb-cats button span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-cats button { font-size: 13.5px; }
+.rp .tx-head span { white-space: nowrap; }
+.rp .tx-head { grid-template-columns: minmax(56px, .8fr) 1.3fr 1.3fr; }
+.rp .tx-row { grid-template-columns: minmax(56px, .8fr) 1.3fr 1.3fr; }
+.tp-status .tp-foot-run { margin-right: 10px; }

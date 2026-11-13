@@ -334,6 +334,11 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
 
       <footer className="tp-foot">
         <span className="tp-status">
+          {/* EDIT HERE: Run / Stop beside "Connected" whenever the results card is closed (Bot Builder has its own Run bar). */}
+          {!showPanel && !location.pathname.endsWith('/bot-builder') && (bot.state === 'idle'
+            ? <button className="tp-foot-run" disabled={preview || !auth.account} onClick={runSaved} title={savedBotName ? `Run ${savedBotName}` : 'Set up a bot in Bot Builder'}><span className="rp-play" aria-hidden="true" />Run</button>
+            : <button className="tp-foot-run stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">{bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}</button>)}
+
           {live.length > 0
             ? <><span className="dot dot-real pulse" /> {live.length} bot{live.length > 1 ? 's' : ''} running · <b className="mono" style={{ color: livePnl >= 0 ? 'var(--success)' : 'var(--danger)' }}>{livePnl >= 0 ? '+' : ''}{livePnl.toFixed(2)}</b></>
             : preview ? <><span className="dot dot-demo" /> Preview</> : <><span className={`dot ${runner.conn === 'ready' ? 'dot-real' : 'dot-demo'}`} /> {runner.conn === 'ready' ? 'Connected' : 'Connecting…'}</>}

@@ -122,15 +122,19 @@ function TypeIcon({ type }: { type: string }) {
   const down = /UNDER|PUT|FALL|EVEN/.test(t);
   return (
     <span className="tx-type" title={type}>
-      <svg className="tx-mkt" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2" y="9" width="3" height="7" rx="1" /><rect x="8.5" y="4" width="3" height="12" rx="1" /><rect x="15" y="7" width="3" height="9" rx="1" /></svg>
+      <svg className="tx-mkt" viewBox="0 0 22 22" width="20" height="20" aria-hidden="true">
+        <rect x="2" y="11" width="3" height="8" rx="1" fill="#4D7CFE" /><rect x="7" y="7" width="3" height="12" rx="1" fill="#6EA8FE" />
+        <rect x="12" y="9" width="3" height="10" rx="1" fill="#4D7CFE" /><rect x="17" y="5" width="3" height="14" rx="1" fill="#6EA8FE" />
+        <circle cx="18.5" cy="3" r="2.2" fill="#E5484D" /><circle cx="3.5" cy="7.5" r="1.6" fill="#16A34A" />
+      </svg>
       {/MATCH/.test(t) ? <b className="tx-sym">=</b> : /DIFF/.test(t) ? <b className="tx-sym">≠</b>
-        : <svg className={`tx-dir ${down ? 'down' : 'up'}`} viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d={down ? 'M3 5l6 6 3-3 5 5M17 9v4h-4' : 'M3 15l6-6 3 3 5-5M17 11V7h-4'} fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+        : <svg className={`tx-dir ${down ? 'down' : 'up'}`} viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><path d={down ? 'M5 4l9 9M14 7v6H8' : 'M5 13l9-9M8 4h6v6'} fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /><path d="M3 19h16" strokeWidth="2.2" strokeLinecap="round" /></svg>}
     </span>
   );
 }
 
 /** Transactions: Download / View Detail, the digit line, and Type | Entry/Exit spot | Buy price and P/L (a grey placeholder row while empty). */
-function Transactions({ trades, money, currency, onDetail }: { trades: Trade[]; money: (n: number) => string; currency: string; onDetail: () => void }) {
+export function Transactions({ trades, money, currency, onDetail }: { trades: Trade[]; money: (n: number) => string; currency: string; onDetail: () => void }) {
   // money() already ends with the currency ("1.00 USD", "KSh 130"); add it only if it does not.
   const unit = money(0).includes(currency) || currency === 'KSh' ? '' : ` ${currency}`;
   const download = () => {
@@ -154,9 +158,9 @@ function Transactions({ trades, money, currency, onDetail }: { trades: Trade[]; 
       {trades.map((t) => (
         <div key={t.id} className={`tx-row ${t.status}`}>
           <TypeIcon type={t.type} />
-          <span className="tx-spots"><i className="tx-in" /><b className="mono">{t.entry ?? '—'}</b><i className="tx-out" /><b className="mono">{t.exit ?? (t.status === 'open' ? '…' : '—')}</b></span>
-          <span className="tx-money mono"><b>{money(t.stake)}{unit}</b>
-            <b className={t.status === 'open' ? '' : t.profit >= 0 ? 'up' : 'down'}>{t.status === 'open' ? '…' : `${t.profit < 0 ? '-' : ''}${money(Math.abs(t.profit))}${unit}`}</b></span>
+          <span className="tx-spots"><i className="tx-in" /><b>{t.entry ?? '—'}</b><i className="tx-out" /><b>{t.exit ?? (t.status === 'open' ? '…' : '—')}</b></span>
+          <span className="tx-money"><b>{money(t.stake)}{unit}</b>
+            <b className={t.status === 'open' ? '' : t.profit >= 0 ? 'up' : 'down'}>{t.status === 'open' ? '…' : `${t.profit < 0 ? '-' : t.profit > 0 ? '+' : ''}${money(Math.abs(t.profit))}${unit}`}</b></span>
         </div>
       ))}
       </>}
