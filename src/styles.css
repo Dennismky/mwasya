@@ -4048,3 +4048,6 @@ h1 { line-height: 1.12; }
 .rp .bw-stat { gap: 6px; text-align: center; }
 .rp .bw-stat small { font-size: 12px; font-weight: 800; }
 .rp .bw-stat b { font-size: 12.5px; font-weight: 400; font-family: inherit; font-variant-numeric: tabular-nums; }
+
+/* Phones: the bottom bar already has Run (and the open card has its own), so the status-bar Run is desktop-only. */
+@media (max-width: 1000px) { .tp-foot-run { display: none !important; } }
