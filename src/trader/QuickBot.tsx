@@ -46,7 +46,7 @@ function describe(spec: BotSpec) {
 
 /** Published Bot Forge bots — Deriv runs them server-side on the client's own account. */
 export default function QuickBot() {
-  const { bots, runner, preview, bot: engine, site, autoStop, setAutoStop } = useTrader();
+  const { bots, runner, preview, bot: engine, site } = useTrader();
   const auth = useAuth();
   const [error, setError] = useState('');
   const account = auth.account;
@@ -96,7 +96,7 @@ export default function QuickBot() {
         </select>
         <span className="hint">Percentages: last {stats.n || STATS_TICKS} ticks, live.</span>
       </section>
-      <CreateBot market={statsMarket} currency={currency} stats={stats} ready={ready} engine={engine} siteKey={site.subdomain} preview={preview} autoStop={autoStop} setAutoStop={setAutoStop} />
+      <CreateBot market={statsMarket} currency={currency} stats={stats} ready={ready} engine={engine} siteKey={site.subdomain} preview={preview} />
 
       {runner.conn === 'error' && <p className="error" role="alert">Can't reach your Deriv account: {runner.connError}</p>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -167,9 +167,9 @@ export default function QuickBot() {
  * It trades from this browser on the client's own Deriv account, buying in a single request so it catches the tick it waits for.
  * Results show in the Summary / Transactions / Journal panel.
  */
-function CreateBot({ market, currency, stats, ready, engine, siteKey, preview, autoStop, setAutoStop }: {
+function CreateBot({ market, currency, stats, ready, engine, siteKey, preview }: {
   market: string; currency: string; stats: { pct: number[]; n: number; rise: number; last?: number }; ready: boolean;
-  engine: ReturnType<typeof useTrader>['bot']; siteKey: string; preview: boolean; autoStop: boolean; setAutoStop: (on: boolean) => void;
+  engine: ReturnType<typeof useTrader>['bot']; siteKey: string; preview: boolean;
 }) {
   // EDIT HERE: settings a new client starts with in "Create your bot".
   const key = `mw_qb_own_${siteKey}`;
@@ -205,10 +205,6 @@ function CreateBot({ market, currency, stats, ready, engine, siteKey, preview, a
       <div className="qb-create-foot">
         <div className="qb-win"><b className="mono">{ready && stats.n ? `${winPct.toFixed(1)}%` : '…'}</b><span>{contractName(cfg)} · of the last {stats.n || 1000} ticks</span></div>
         {running && <span className="mono qb-live">{s.runs} runs · <b style={{ color: s.pnl >= 0 ? 'var(--success)' : 'var(--danger)' }}>{m.signed(s.pnl)}</b></span>}
-        <label className="bw-autostop" title="Stops after the open trade when you switch browser tab, minimise, lock your phone, or open a page other than the bots.">
-          <input type="checkbox" checked={autoStop} onChange={(e) => setAutoStop(e.target.checked)} />
-          <span className="bw-switch" aria-hidden="true" />Stop when I leave
-        </label>
         {running
           ? <button className="bw-run stop" disabled={engine.state === 'stopping'} onClick={engine.stop}>■ {engine.state === 'stopping' ? 'Stopping…' : 'Stop'}</button>
           : <button className="bw-run" disabled={preview || problems.length > 0} onClick={run} title={problems[0]}>▶ Run my bot</button>}

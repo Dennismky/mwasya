@@ -25,7 +25,7 @@ type Meta = Pick<LoadedBot, 'name' | 'params' | 'notes'> & { fixed?: boolean };
 
 /** Bot Builder: blocks menu (left) · toolbar + workspace (centre) · Summary / Transactions / Journal (right) · Run bar. */
 export default function BotBuilder() {
-  const { site, xmlBots, bot, autoStop, setAutoStop } = useTrader();
+  const { site, xmlBots, bot } = useTrader();
   const auth = useAuth();
   const account = auth.account;
   const currency = account?.currency ?? 'USD';
@@ -208,10 +208,6 @@ export default function BotBuilder() {
                     <select className="input" aria-label="Market" disabled={running} value={xmlSymbol(latestXml.current) || market} onChange={(e) => chooseMarket(e.target.value)}>
                       {BOT_MARKETS.map((m) => <option key={m.id} value={m.id}>{m.name.replace(' Index', '')}</option>)}
                     </select>
-                    <label className="bm-toggle" title="Stops after the open trade when you switch browser tab, minimise, lock your phone, or leave Bot Builder.">
-                      <input type="checkbox" checked={autoStop} onChange={(e) => setAutoStop(e.target.checked)} />
-                      <span className="bw-switch" aria-hidden="true" /> Stop when I leave
-                    </label>
                   </div>
                 </section>
 

@@ -150,8 +150,10 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   // Daily Plan does not trade, and Manual Trader has its own trade panel on the right (like a trading terminal), so the results panel stays out of the way there.
   const noPanel = /\/(manual|risk)$/.test(location.pathname);
   const showPanel = panelOpen && !noPanel;
-  const [autoStop, setAutoStopState] = useState(() => localStorage.getItem('mw_autostop') !== '0');
-  const setAutoStop = (on: boolean) => { setAutoStopState(on); localStorage.setItem('mw_autostop', on ? '1' : '0'); };
+  // The "Stop when I leave" switch was removed: a bot keeps running when the client changes page or tab (like Deriv Bot).
+  // EDIT HERE: set to true to stop bots again when the client leaves the page / tab.
+  const autoStop = false;
+  const setAutoStop = (_on: boolean) => undefined;
   const botRef = useRef(bot);
   botRef.current = bot;
   // Security: stop when the browser tab is hidden (another tab, minimised, phone locked)…
