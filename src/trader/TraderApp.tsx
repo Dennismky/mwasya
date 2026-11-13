@@ -150,6 +150,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   // Daily Plan does not trade, and Manual Trader has its own trade panel on the right (like a trading terminal), so the results panel stays out of the way there.
   const noPanel = /\/(manual|risk)$/.test(location.pathname);
   const showPanel = panelOpen && !noPanel;
+  // Bot Builder and Quick Bot have their own Run button: the shared Run (bottom bar, status bar) steps aside there.
+  const ownRun = /\/(bot-builder|quick-bot)$/.test(location.pathname);
   // The "Stop when I leave" switch was removed: a bot keeps running when the client changes page or tab (like Deriv Bot).
   // EDIT HERE: set to true to stop bots again when the client leaves the page / tab.
   const autoStop = false;
@@ -309,7 +311,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
               <div className="rp-mini">
                 {/* Phones: Run (green) / Stop (glowing red) is a shortcut on every page; the ▴ button beside it is separate
                     and only opens Summary / Transactions / Journal. Bot Builder has its own Run bar, so only ▴ shows there. */}
-                {!location.pathname.endsWith('/bot-builder') && (bot.state === 'idle'
+                {!ownRun && (bot.state === 'idle'
                   ? <button className="rp-go" disabled={preview || !auth.account} onClick={runSaved} title={savedBotName ? `Run ${savedBotName}` : 'Set up a bot in Bot Builder'}>
                       <span className="rp-play" aria-hidden="true" />Run
                     </button>
@@ -320,7 +322,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
                 <span className={`rp-status ${bot.state !== 'idle' ? 'on' : ''}`} aria-live="polite">{bot.state === 'idle' ? 'Bot is not running' : bot.state === 'stopping' ? 'Bot is stopping…' : 'Bot is running'}</span>
                 <button className="rp-up" aria-label="Open Summary, Transactions and Journal" title="Results" onClick={() => togglePanel(true)}>▴</button>
                 {/* Desktop: while a bot runs, a small Stop sits next to the Results tab (any page, e.g. D-Circles). */}
-                {bot.state !== 'idle' && !location.pathname.endsWith('/bot-builder') && (
+                {bot.state !== 'idle' && !ownRun && (
                   <button className="rp-bar-stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
                     {bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}
                   </button>
@@ -335,7 +337,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
       <footer className="tp-foot">
         <span className="tp-status">
           {/* EDIT HERE: Run / Stop beside "Connected" whenever the results card is closed (Bot Builder has its own Run bar). */}
-          {!showPanel && !location.pathname.endsWith('/bot-builder') && (bot.state === 'idle'
+          {!showPanel && !ownRun && (bot.state === 'idle'
             ? <button className="tp-foot-run" disabled={preview || !auth.account} onClick={runSaved} title={savedBotName ? `Run ${savedBotName}` : 'Set up a bot in Bot Builder'}><span className="rp-play" aria-hidden="true" />Run</button>
             : <button className="tp-foot-run stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">{bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}</button>)}
 
