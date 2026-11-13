@@ -36,18 +36,13 @@ const GUIDES: Guide[] = [
     'Pick a market and a trade type.',
     'Set the stake and duration.',
     'Check the payout shown before you buy.',
-    'Tap Buy. Follow it live in Reports.',
+    'Tap Buy and follow the trade live on the same page.',
   ] },
   { id: 'plan', title: 'Plan your day', time: '1 min', to: '/risk', cta: 'Open Daily Plan', steps: [
     'Choose Safe, Balanced or Bold.',
     'Read your stake, profit target and loss limit.',
     'Tap Use this plan in Bot Builder.',
     'Stop for the day when you reach either limit.',
-  ] },
-  { id: 'reports', title: 'Check your results', time: '1 min', to: '/reports', cta: 'Open Reports', steps: [
-    'Open positions show live profit and loss. Sell early if you want.',
-    'Statement lists every deposit, buy and sell.',
-    'Profit table shows each closed trade.',
   ] },
 ];
 

@@ -27,7 +27,6 @@ import QuickBot from './QuickBot';
 import RiskCalculator from './RiskCalculator';
 import TraderDashboard from './TraderDashboard';
 import BotBuilder from './BotBuilder';
-import Reports from './Reports';
 import { Ticker } from './Ticker';
 import { AppLoader, Loader } from '../components/Loader';
 import { preloadEditor, whenIdle } from './botFiles';
@@ -60,7 +59,6 @@ const TABS: { to: string; label: string; short: string; icon: ReactNode; end?: b
   { to: '/bot-builder', label: 'Bot Builder', short: 'Builder', icon: <Icon.Gear />, feature: 'bots' },
   { to: '/quick-bot', label: 'Quick Bot', short: 'Bots', icon: <Icon.Chip />, feature: 'bots', primary: true },
   { to: '/manual', label: 'Manual Trader', short: 'Trade', icon: <Icon.Window />, feature: 'manual', primary: true },
-  { to: '/reports', label: 'Reports', short: 'Reports', icon: <Icon.Card />, primary: true },
   { to: '/free-bots', label: 'Free Bots', short: 'Free Bots', icon: <Icon.Code />, feature: 'freebots' },
   { to: '/charts', label: 'Charts', short: 'Charts', icon: <Icon.Chart />, feature: 'charts' },
   { to: '/signals', label: 'Signals', short: 'Signals', icon: <Icon.Chip />, feature: 'analysis' },
@@ -86,7 +84,8 @@ export default function TraderApp({ site, bots, xmlBots, base = '/app', preview 
           <Route path="signals" element={<Signals />} />
           <Route path="tutorials" element={<Tutorials />} />
           <Route path="risk" element={<RiskCalculator />} />
-          <Route path="reports" element={<Reports />} />
+          {/* Reports was removed: old links land on the dashboard. */}
+          <Route path="reports" element={<Navigate to={base} replace />} />
           <Route path="*" element={<Navigate to={base} replace />} />
         </Route>
       </Routes>
@@ -149,7 +148,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
     return () => removeEventListener('popstate', onBack);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Daily Plan does not trade, and Manual Trader has its own trade panel on the right (like a trading terminal), so the results panel stays out of the way there.
-  const noPanel = /\/(manual|reports|risk)$/.test(location.pathname);
+  const noPanel = /\/(manual|risk)$/.test(location.pathname);
   const showPanel = panelOpen && !noPanel;
   const [autoStop, setAutoStopState] = useState(() => localStorage.getItem('mw_autostop') !== '0');
   const setAutoStop = (on: boolean) => { setAutoStopState(on); localStorage.setItem('mw_autostop', on ? '1' : '0'); };

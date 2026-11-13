@@ -3837,3 +3837,16 @@ h1 { line-height: 1.12; }
 .wiz-pal input[type=color] { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; flex: none; }
 .wiz-pal small { color: var(--muted); font-family: var(--mono, monospace); font-size: 11.5px; }
 .wiz-pal-x { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: none; color: inherit; cursor: pointer; }
+
+/* Workspace design: Run is a flat teal button (white play mark, square-ish corners, no 3D), Stop is the same in red. */
+.tpl-workspace { --ws-run: #2A9D8F; }
+@media (max-width: 1000px) {
+  .tpl-workspace .rp-mini .rp-go { height: 46px; min-width: 120px; padding: 0 22px; gap: 10px; border-radius: 6px; font-size: 17px; font-weight: 800; letter-spacing: .01em;
+    background: var(--ws-run) !important; color: #fff; border: 0; box-shadow: none !important; transform: none !important; text-shadow: none; animation: none; }
+  .tpl-workspace .rp-mini .rp-go::before, .tpl-workspace .rp-mini .rp-go::after { display: none !important; }
+  .tpl-workspace .rp-mini .rp-go:hover:not(:disabled) { filter: brightness(1.08); }
+  .tpl-workspace .rp-mini .rp-go:active:not(:disabled) { filter: brightness(.94); }
+  .tpl-workspace .rp-mini .rp-go .rp-play { border-width: 8px 0 8px 12px; filter: none; }
+  .tpl-workspace .rp-mini .rp-go.running { background: #E5484D !important; animation: none; }
+  .tpl-workspace .rp-mini .rp-go:disabled { opacity: .55; }
+}

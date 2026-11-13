@@ -293,7 +293,7 @@ export default function SiteWizard() {
                         {/* A picture of the phone's top, not a working menu. */}
                         <span className={`mn-mock mn-is-${m.id}`} aria-hidden="true" style={{ '--d-accent': view.accent } as CSSProperties}>
                           <span className="mn-head">{m.id === 'menu' && <i className="mn-burger">☰</i>}<i className="mn-logo" /><b>{view.name}</b></span>
-                          {m.id === 'tabs' && <span className="mn-tabs"><i className="on">Dashboard</i><i>Bot Builder</i><i>Quick Bot</i><i>Reports</i><i>Charts</i></span>}
+                          {m.id === 'tabs' && <span className="mn-tabs"><i className="on">Dashboard</i><i>Bot Builder</i><i>Quick Bot</i><i>Free Bots</i><i>Charts</i></span>}
                           <span className="mn-body"><i /><i /><i /></span>
                         </span>
                         <b>{m.name}</b><small>{m.text}</small>

@@ -21,7 +21,7 @@ const TIPS_OF_DAY = [
   'A run stops at its take profit too. Taking profit is part of the plan.',
   'Doubling after losses can empty a balance fast. Set a Daily Plan first.',
   'Small, steady stakes last longer than big ones.',
-  'Use Reports to review every trade, not just the wins.',
+  'Review every trade in Transactions, not just the wins.',
   'Digit stats describe the past only. Each tick is random.',
   'Take breaks. Bots keep their limits even when you step away.',
 ];
