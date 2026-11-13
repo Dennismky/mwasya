@@ -89,7 +89,7 @@ export function RunPanel({ bot, currency, onCollapse, onRun, botName }: {
       {/* EDIT HERE: the bottom row. Run (the bot last set up in Bot Builder) / Stop while it runs, plus a small clear icon. */}
       <div className="bw-stopline">
         {/* EDIT HERE: the full-width Reset (clears transactions, journal and totals). While a bot runs, Stop takes its place. */}
-        {!running && <button className="tx-reset" disabled={s.runs + bot.journal.length === 0} onClick={clear}>Reset</button>}
+        <button className="tx-reset" disabled={running || s.runs + bot.journal.length === 0} title={running ? 'Stop the bot to reset' : undefined} onClick={clear}>Reset</button>
         {running ? (
           <button className="bw-stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
             {bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}

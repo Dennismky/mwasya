@@ -3918,3 +3918,6 @@ h1 { line-height: 1.12; }
 /* The results card keeps one size whichever tab is open (Summary, Transactions, Journal); the list scrolls inside it. */
 @media (max-width: 1000px) { .rp { height: 46dvh; } }
 @media (max-width: 700px) { .tp-main.tp-fit.with-panel .rp { height: 70dvh; } }
+
+/* Phones: Run / Stop live in the bottom bar only, never inside the results popup (its bottom row is just Reset). */
+@media (max-width: 1000px) { .rp .bw-stopline .bw-stop, .rp .bw-stopline .bw-go { display: none !important; } }
