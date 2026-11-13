@@ -11,11 +11,18 @@ import { fitScale } from '../lib/fit';
  * block in the file gets a definition generated from the file's own structure, so any bot opens.
  */
 
-const COLOURS: [RegExp, string][] = [
-  [/^controls_|^logic_/, '#3B5BDB'], [/^math_/, '#2F6FD6'], [/^variables_/, '#4263EB'], [/^trade_definition$/, '#1E3A8A'], [/^(before|after|during)_purchase$/, '#1E3A8A'], [/^trade_definition_/, '#1F4FD1'], [/purchase|^trade_again|^contract/, '#2F80ED'],
-  [/notify|text_print|text_statement/, '#475F94'], [/tick|candle|ohlc|digit|stat/, '#0284C7'], [/read_details|total_profit|balance|profit/, '#3949AB'], [/sell/, '#0369A1'],
-];
-const colourOf = (type: string) => COLOURS.find(([re]) => re.test(type))?.[1] ?? '#3D5A99';
+/** Header blocks (dark navy, white text); every other block is drawn light (Deriv Bot look). */
+export const SECTION_TYPES = new Set(['trade_definition', 'before_purchase', 'during_purchase', 'after_purchase', 'tick_analysis', 'block_holder', 'procedures_defnoreturn', 'procedures_defreturn']);
+const colourOf = (type: string) => (SECTION_TYPES.has(type) || /^(before|after|during)_purchase$/.test(type) ? '#1B3A63' : '#E9ECF1');
+const PILL_TYPES = new Set(['math_number', 'math_number_positive', 'text', 'logic_boolean', 'variables_get']);
+/** Mark header blocks so their text is white (styles.css: .be .mw-head). */
+function markHeads(ws: Blockly.WorkspaceSvg) {
+  for (const b of ws.getAllBlocks(false)) {
+    if (SECTION_TYPES.has(b.type)) b.addClass('mw-head');
+    // Value-only blocks (a number, a word, true/false) are drawn as one dark pill.
+    if (PILL_TYPES.has(b.type)) b.addClass('mw-pill');
+  }
+}
 const pretty = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 interface Shape { fields: Map<string, Set<string>>; values: Set<string>; statements: Set<string>; output: boolean; previous: boolean; next: boolean; order: string[] }
@@ -338,24 +345,20 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
         theme: Blockly.Theme.defineTheme(dark ? 'mw-dark' : 'mw-light', {
           name: dark ? 'mw-dark' : 'mw-light', base: Blockly.Themes.Classic,
           // EDIT HERE: blue and white — every core block family in its own shade of blue (no pink, green or brown).
-          blockStyles: {
-            logic_blocks: { colourPrimary: '#3B5BDB', colourSecondary: '#5C7CFA', colourTertiary: '#2B44A8' },
-            loop_blocks: { colourPrimary: '#1C7ED6', colourSecondary: '#4DABF7', colourTertiary: '#1864AB' },
-            math_blocks: { colourPrimary: '#2F6FD6', colourSecondary: '#5A8FE6', colourTertiary: '#2253A6' },
-            text_blocks: { colourPrimary: '#475F94', colourSecondary: '#6A80B0', colourTertiary: '#344773' },
-            list_blocks: { colourPrimary: '#0284C7', colourSecondary: '#38A6DD', colourTertiary: '#02679B' },
-            variable_blocks: { colourPrimary: '#4263EB', colourSecondary: '#6C86F0', colourTertiary: '#2F4BC0' },
-            procedure_blocks: { colourPrimary: '#364FC7', colourSecondary: '#5C6FD6', colourTertiary: '#27399A' },
-          },
+          // EDIT HERE: Deriv Bot look: every core block family has a light body (dark text, dark pills: see .be in styles.css).
+          blockStyles: Object.fromEntries(['logic_blocks', 'loop_blocks', 'math_blocks', 'text_blocks', 'list_blocks', 'variable_blocks', 'variable_dynamic_blocks', 'colour_blocks']
+            .map((k) => [k, { colourPrimary: '#E9ECF1', colourSecondary: '#DDE2E9', colourTertiary: '#C3CAD5' }])
+            .concat([['procedure_blocks', { colourPrimary: '#1B3A63', colourSecondary: '#2A4E7E', colourTertiary: '#102844' }]])),
           categoryStyles: {},
           componentStyles: {
-            workspaceBackgroundColour: dark ? '#121821' : '#FFFFFF', scrollbarColour: '#94A3B8',
+            workspaceBackgroundColour: dark ? '#0B0D12' : '#FFFFFF', scrollbarColour: '#94A3B8',
             toolboxBackgroundColour: dark ? '#0E1C33' : '#FFFFFF', toolboxForegroundColour: dark ? '#E6ECF5' : '#0B1F3A',
             flyoutBackgroundColour: dark ? '#12223B' : '#F1F4F9', flyoutOpacity: 0.97,
           },
         }),
       });
       Blockly.Xml.domToWorkspace(dom, workspace);
+      markHeads(workspace);
       if (!stackForPhone(workspace)) untangle(workspace);
       keepContractsInStep(workspace);
       Blockly.svgResize(workspace); // the menu column is hidden: give its width to the bot
@@ -396,6 +399,7 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
       });
       // Every change is saved (in this browser) shortly after the client stops editing, and at once when they leave.
       workspace.addChangeListener((e) => {
+        if (e.type === Blockly.Events.BLOCK_CREATE && workspace) markHeads(workspace);
         if (e.isUiEvent) return;
         clearTimeout(timer);
         timer = setTimeout(save, 300);

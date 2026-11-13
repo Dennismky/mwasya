@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { confirm3d, toast } from '../components/motion';
 import { PREVIEW_ACCOUNT_ID, useAuth } from '../lib/auth';
 import { MENU, configToXml } from './blocks';
@@ -25,7 +25,18 @@ type Meta = Pick<LoadedBot, 'name' | 'params' | 'notes'> & { fixed?: boolean };
 
 /** Bot Builder: blocks menu (left) · toolbar + workspace (centre) · Summary / Transactions / Journal (right) · Run bar. */
 export default function BotBuilder() {
-  const { site, xmlBots, bot } = useTrader();
+  const { site, xmlBots, bot, base } = useTrader();
+  // Left column (desktop): the Blocks menu can fold away; the search finds blocks by name.
+  const [blocksOpen, setBlocksOpen] = useState(true);
+  const [blockQuery, setBlockQuery] = useState('');
+  const has = (f: string) => !site.features?.length || site.features.includes(f);
+  const findBlocks = (q: string) => {
+    setBlockQuery(q);
+    const t = q.trim().toLowerCase().replace(/\s+/g, '_');
+    if (!t) { editor.current?.openMenu(-1); return; }
+    const types = MENU.flatMap((m) => m.blocks).filter((b) => b.toLowerCase().includes(t) || b.replace(/_/g, ' ').toLowerCase().includes(q.trim().toLowerCase()));
+    if (types.length) editor.current?.showBlocks(types);
+  };
   const auth = useAuth();
   const account = auth.account;
   const currency = account?.currency ?? 'USD';
@@ -165,8 +176,42 @@ export default function BotBuilder() {
 
 
   return (
-    <div className="bw bw-full">
+    <div className="bw bw-full bb-ws">
+      {/* EDIT HERE: the left column (desktop): Quick strategy and the Blocks menu with search and its groups. */}
+      <aside className="bb-side" aria-label="Blocks">
+        <button className="bb-quick" onClick={() => setQuick(true)} disabled={running}>Quick strategy</button>
+        <section className="bb-blocks">
+          <button className="bb-blocks-h" aria-expanded={blocksOpen} onClick={() => setBlocksOpen((o) => !o)}>Blocks menu <span aria-hidden="true">{blocksOpen ? '⌃' : '⌄'}</span></button>
+          {blocksOpen && (meta.fixed
+            ? <p className="hint bb-blocks-note">This is the mentor's bot: you can change its values, not its blocks.</p>
+            : <>
+                <label className="bb-search"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                  <input type="search" placeholder="Search" value={blockQuery} onChange={(e) => findBlocks(e.target.value)} aria-label="Search blocks" disabled={running} /></label>
+                <ul className="bb-cats">
+                  {MENU.map((m, i) => (
+                    <li key={m.id}><button disabled={running} onClick={() => { setBlockQuery(''); editor.current?.openMenu(i); }}>
+                      <span className={`bb-cat-ico bb-cat-${m.id}`} aria-hidden="true" /><span>{m.name}</span></button></li>
+                  ))}
+                </ul>
+              </>)}
+        </section>
+      </aside>
       <section className="bw-main">
+        {/* EDIT HERE: the icon toolbar over the blocks (reset, open, arrange, charts, analysis, undo, redo, zoom). */}
+        <div className="bb-tools" role="toolbar" aria-label="Workspace tools">
+          {!meta.fixed && <button className="bb-t red" title="New bot (reset)" aria-label="New bot" disabled={running} onClick={() => void resetBot()}><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5M20 20v-4h-4" /></svg></button>}
+          <button className="bb-t blue" title="Open a bot file" aria-label="Open a bot file" disabled={running || busy} onClick={() => fileInput.current?.click()}><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg></button>
+          {!meta.fixed && <button className="bb-t violet" title="Arrange blocks" aria-label="Arrange blocks" disabled={running} onClick={() => editor.current?.tidy()}><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6" /></svg></button>}
+          <span className="bb-sep" />
+          {has('charts') && <Link className="bb-t green" title="Charts" aria-label="Charts" to={`${base}/charts`}><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg></Link>}
+          {has('analysis') && <Link className="bb-t blue" title="D-Circles (digit analysis)" aria-label="D-Circles" to={`${base}/analysis`}><svg viewBox="0 0 24 24"><path d="M12 3v9h9A9 9 0 1 1 12 3z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg></Link>}
+          <span className="bb-sep" />
+          <button className="bb-t" title="Undo" aria-label="Undo" disabled={running} onClick={() => editor.current?.ws.undo(false)}><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg></button>
+          <button className="bb-t" title="Redo" aria-label="Redo" disabled={running} onClick={() => editor.current?.ws.undo(true)}><svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg></button>
+          <span className="bb-sep" />
+          <button className="bb-t amber" title="Zoom in" aria-label="Zoom in" onClick={() => editor.current?.ws.zoomCenter(1)}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M11 8v6M8 11h6" /></svg></button>
+          <button className="bb-t amber" title="Zoom out" aria-label="Zoom out" onClick={() => editor.current?.ws.zoomCenter(-1)}><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5M8 11h6" /></svg></button>
+        </div>
         {/* EDIT HERE: the Bot Builder bar. Everything (bot, settings, market, blocks, view, save) is in ONE dropdown,
             "Bot ▾", with open/close sections; only the essentials stay on the bar. */}
         <div className="bw-toolbar bm-bar" role="toolbar" aria-label="Bot tools">

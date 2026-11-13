@@ -1,5 +1,5 @@
 import * as Blockly from 'blockly';
-import { C, OpenDropdown } from './blocks';
+import { C, LIGHT, OpenDropdown } from './blocks';
 
 /**
  * Deriv Bot's own blocks that Mwasya's block menu doesn't offer, defined so an imported bot reads the way it does in
@@ -23,13 +23,13 @@ const MACD: Opt[] = [['Histogram', '0'], ['MACD', '1'], ['Signal', '2']];
 const SPECS: Record<string, Spec> = {
   // Utility
   timeout: { parts: [{ s: 'TIMEOUTSTACK' }, 'Run after', { v: 'SECONDS' }, 'second(s)'], stmt: 'both', colour: C.notify },
-  tick_analysis: { parts: ['Function that runs on every tick', { s: 'TICKANALYSIS_STACK' }], stmt: 'top', colour: C.data },
-  block_holder: { parts: ['Blocks that never run on their own', { s: 'USEFUL_BLOCKS' }], stmt: 'top', colour: '#6B7A99' },
+  tick_analysis: { parts: ['Function that runs on every tick', { s: 'TICKANALYSIS_STACK' }], stmt: 'top', colour: C.section },
+  block_holder: { parts: ['Blocks that never run on their own', { s: 'USEFUL_BLOCKS' }], stmt: 'top', colour: C.section },
   loader: { parts: ['Load block from', { f: 'URL', text: 'http://www.example.com/block.xml' }], stmt: 'both', colour: C.notify },
   console: { parts: ['Console', { f: 'CONSOLE_TYPE', opts: [['log', 'log'], ['warn', 'warn'], ['error', 'error'], ['info', 'info']] }, { v: 'MESSAGE' }], stmt: 'both', colour: C.notify },
   notify_telegram: { parts: ['Notify Telegram', 'access token', { v: 'TELEGRAM_ACCESS_TOKEN' }, 'chat ID', { v: 'TELEGRAM_CHAT_ID' }, 'message', { v: 'TELEGRAM_MESSAGE' }], stmt: 'both', colour: C.notify },
   text_statement: { parts: [{ v: 'TEXT' }], stmt: 'both', colour: C.notify, inline: true },
-  lists_statement: { parts: [{ v: 'VALUE' }], stmt: 'both', colour: '#0284C7', inline: true },
+  lists_statement: { parts: [{ v: 'VALUE' }], stmt: 'both', colour: LIGHT, inline: true },
   epoch: { parts: ['Seconds since epoch'], out: 'Number', colour: C.data },
   todatetime: { parts: ['To date/time', { v: 'TIMESTAMP' }], out: 'String', colour: C.data, inline: true },
   totimestamp: { parts: ['To timestamp', { v: 'DATETIME' }], out: 'Number', colour: C.data, inline: true },
@@ -46,29 +46,29 @@ const SPECS: Record<string, Spec> = {
   get_ohlc: { parts: ['In candles list get #', { v: 'CANDLEINDEX', check: 'Number' }, 'from end with interval', { f: 'CANDLEINTERVAL_LIST', opts: INTERVAL }], out: true, colour: C.data, inline: true },
 
   // Indicators: "set VARIABLE to <indicator>" statements, their array versions, and the parameter blocks inside them.
-  sma_statement: { parts: ['set', { f: 'VARIABLE', text: 'sma' }, 'to Simple Moving Average', { s: 'STATEMENT' }], stmt: 'both', colour: '#0E7490' },
-  sma_array: { parts: ['Simple Moving Average Array', { s: 'STATEMENT' }], out: 'Array', colour: '#0E7490' },
-  ema_statement: { parts: ['set', { f: 'VARIABLE', text: 'ema' }, 'to Exponential Moving Average', { s: 'STATEMENT' }], stmt: 'both', colour: '#0E7490' },
-  ema_array: { parts: ['Exponential Moving Average Array', { s: 'STATEMENT' }], out: 'Array', colour: '#0E7490' },
-  rsi_statement: { parts: ['set', { f: 'VARIABLE', text: 'rsi' }, 'to Relative Strength Index', { s: 'STATEMENT' }], stmt: 'both', colour: '#0E7490' },
-  rsi_array: { parts: ['Relative Strength Index Array', { s: 'STATEMENT' }], out: 'Array', colour: '#0E7490' },
-  bb_statement: { parts: ['set', { f: 'VARIABLE', text: 'bb' }, 'to Bollinger Bands', { f: 'BBRESULT_LIST', opts: BB }, { s: 'STATEMENT' }], stmt: 'both', colour: '#0E7490' },
-  bb_array: { parts: ['Bollinger Bands Array', { f: 'BBRESULT_LIST', opts: BB }, { s: 'STATEMENT' }], out: 'Array', colour: '#0E7490' },
-  macd_statement: { parts: ['set', { f: 'VARIABLE', text: 'macd' }, 'to MACD', { f: 'MACDFIELDS_LIST', opts: MACD }, { s: 'STATEMENT' }], stmt: 'both', colour: '#0E7490' },
-  macd_array: { parts: ['MACD Array', { f: 'MACDFIELDS_LIST', opts: MACD }, { s: 'STATEMENT' }], out: 'Array', colour: '#0E7490' },
-  input_list: { parts: ['Input list', { v: 'INPUT_LIST', check: 'Array' }], stmt: 'both', colour: '#155E75', inline: true },
-  period: { parts: ['Period', { v: 'PERIOD', check: 'Number' }], stmt: 'both', colour: '#155E75', inline: true },
-  std_dev_multiplier_up: { parts: ['Standard deviation up multiplier', { v: 'UPMULTIPLIER', check: 'Number' }], stmt: 'both', colour: '#155E75', inline: true },
-  std_dev_multiplier_down: { parts: ['Standard deviation down multiplier', { v: 'DOWNMULTIPLIER', check: 'Number' }], stmt: 'both', colour: '#155E75', inline: true },
-  fast_ema_period: { parts: ['Fast EMA period', { v: 'FAST_EMA_PERIOD', check: 'Number' }], stmt: 'both', colour: '#155E75', inline: true },
-  slow_ema_period: { parts: ['Slow EMA period', { v: 'SLOW_EMA_PERIOD', check: 'Number' }], stmt: 'both', colour: '#155E75', inline: true },
-  signal_ema_period: { parts: ['Signal EMA period', { v: 'SIGNAL_EMA_PERIOD', check: 'Number' }], stmt: 'both', colour: '#155E75', inline: true },
+  sma_statement: { parts: ['set', { f: 'VARIABLE', text: 'sma' }, 'to Simple Moving Average', { s: 'STATEMENT' }], stmt: 'both', colour: LIGHT },
+  sma_array: { parts: ['Simple Moving Average Array', { s: 'STATEMENT' }], out: 'Array', colour: LIGHT },
+  ema_statement: { parts: ['set', { f: 'VARIABLE', text: 'ema' }, 'to Exponential Moving Average', { s: 'STATEMENT' }], stmt: 'both', colour: LIGHT },
+  ema_array: { parts: ['Exponential Moving Average Array', { s: 'STATEMENT' }], out: 'Array', colour: LIGHT },
+  rsi_statement: { parts: ['set', { f: 'VARIABLE', text: 'rsi' }, 'to Relative Strength Index', { s: 'STATEMENT' }], stmt: 'both', colour: LIGHT },
+  rsi_array: { parts: ['Relative Strength Index Array', { s: 'STATEMENT' }], out: 'Array', colour: LIGHT },
+  bb_statement: { parts: ['set', { f: 'VARIABLE', text: 'bb' }, 'to Bollinger Bands', { f: 'BBRESULT_LIST', opts: BB }, { s: 'STATEMENT' }], stmt: 'both', colour: LIGHT },
+  bb_array: { parts: ['Bollinger Bands Array', { f: 'BBRESULT_LIST', opts: BB }, { s: 'STATEMENT' }], out: 'Array', colour: LIGHT },
+  macd_statement: { parts: ['set', { f: 'VARIABLE', text: 'macd' }, 'to MACD', { f: 'MACDFIELDS_LIST', opts: MACD }, { s: 'STATEMENT' }], stmt: 'both', colour: LIGHT },
+  macd_array: { parts: ['MACD Array', { f: 'MACDFIELDS_LIST', opts: MACD }, { s: 'STATEMENT' }], out: 'Array', colour: LIGHT },
+  input_list: { parts: ['Input list', { v: 'INPUT_LIST', check: 'Array' }], stmt: 'both', colour: LIGHT, inline: true },
+  period: { parts: ['Period', { v: 'PERIOD', check: 'Number' }], stmt: 'both', colour: LIGHT, inline: true },
+  std_dev_multiplier_up: { parts: ['Standard deviation up multiplier', { v: 'UPMULTIPLIER', check: 'Number' }], stmt: 'both', colour: LIGHT, inline: true },
+  std_dev_multiplier_down: { parts: ['Standard deviation down multiplier', { v: 'DOWNMULTIPLIER', check: 'Number' }], stmt: 'both', colour: LIGHT, inline: true },
+  fast_ema_period: { parts: ['Fast EMA period', { v: 'FAST_EMA_PERIOD', check: 'Number' }], stmt: 'both', colour: LIGHT, inline: true },
+  slow_ema_period: { parts: ['Slow EMA period', { v: 'SLOW_EMA_PERIOD', check: 'Number' }], stmt: 'both', colour: LIGHT, inline: true },
+  signal_ema_period: { parts: ['Signal EMA period', { v: 'SIGNAL_EMA_PERIOD', check: 'Number' }], stmt: 'both', colour: LIGHT, inline: true },
 };
 
 /** Deriv's statement forms of two blocks Blockly also has (with different inputs). Which one a file uses decides which is drawn. */
 const DERIV_FORMS: Record<string, Spec> = {
   text_join: { parts: ['set', { f: 'VARIABLE', text: 'text' }, 'to create text with', { s: 'STACK' }], stmt: 'both', colour: C.notify },
-  lists_create_with: { parts: ['set', { f: 'VARIABLE', text: 'list' }, 'to create list with', { s: 'STACK' }], stmt: 'both', colour: '#0284C7' },
+  lists_create_with: { parts: ['set', { f: 'VARIABLE', text: 'list' }, 'to create list with', { s: 'STACK' }], stmt: 'both', colour: LIGHT },
 };
 
 function initFrom(spec: Spec) {

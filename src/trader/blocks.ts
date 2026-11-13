@@ -8,7 +8,10 @@ import { SYMBOLS, symbolName } from './ticks';
  */
 
 // EDIT HERE: Bot Builder block colours (one per block family) — blue and white only, distinct shades so each family stays readable.
-export const C = { section: '#1E3A8A', trade: '#1F4FD1', purchase: '#2F80ED', sell: '#0369A1', restart: '#3949AB', data: '#0284C7', notify: '#475F94' };
+// Deriv Bot look: the numbered section blocks are dark navy; every block inside them has a light body with dark text
+// (its dropdowns and numbers are dark pills, styled in styles.css under .be).
+export const LIGHT = '#E9ECF1';
+export const C = { section: '#1B3A63', trade: LIGHT, purchase: LIGHT, sell: LIGHT, restart: LIGHT, data: LIGHT, notify: LIGHT };
 
 const contractOptions: [string, string][] = [
   ['Over', 'DIGITOVER'], ['Under', 'DIGITUNDER'], ['Matches', 'DIGITMATCH'], ['Differs', 'DIGITDIFF'],

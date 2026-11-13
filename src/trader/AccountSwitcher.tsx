@@ -83,10 +83,12 @@ export function AccountSwitcher({ preview, onResetDemo }: { preview: boolean; on
   return (
     <div className="as" ref={box}>
       <button ref={btn} className={`as-btn ${account?.isVirtual ? "demo" : "real"}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span className="as-flag">{account?.isVirtual ? 'Demo' : 'Real'}</span>
+        {/* EDIT HERE: the account button: a round flag (US for USD; Kenya when balances show in KSh), then the balance.
+            Demo accounts keep a small "Demo" tag. Real / Demo and USD / KSh are chosen in the card that opens. */}
+        <span className="as-flagico">{fx.cur === 'KES' && (account?.currency ?? 'USD') === 'USD' ? <KenyaFlag size={24} /> : <CurrencyIcon currency={account?.currency} size={24} />}</span>
+        {account?.isVirtual && <span className="as-demo">Demo</span>}
         <span className="as-main">
           <b className="mono" key={fx.cur}>{parseAmount(auth.balance) === undefined ? auth.balance : shownBalance}</b>
-          <small className="mono as-id">{fx.cur === 'KES' && (account?.currency ?? 'USD') === 'USD' ? <KenyaFlag size={13} /> : <CurrencyIcon currency={account?.currency} size={13} />}{account?.id}</small>
         </span>
         <svg className="as-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </button>
