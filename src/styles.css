@@ -4040,3 +4040,11 @@ h1 { line-height: 1.12; }
 .rp .tx-head { grid-template-columns: minmax(56px, .8fr) 1.3fr 1.3fr; }
 .rp .tx-row { grid-template-columns: minmax(56px, .8fr) 1.3fr 1.3fr; }
 .tp-status .tp-foot-run { margin-right: 10px; }
+
+/* Results panel numbers sized like the statefx screenshot: small and plain. */
+.rp .tx-spots b, .rp .tx-money b { font-size: 12.5px; font-weight: 400; }
+.rp .tx-head { font-size: 12.5px; }
+.rp .bw-stats { gap: 14px 6px; padding: 12px 10px; }
+.rp .bw-stat { gap: 6px; text-align: center; }
+.rp .bw-stat small { font-size: 12px; font-weight: 800; }
+.rp .bw-stat b { font-size: 12.5px; font-weight: 400; font-family: inherit; font-variant-numeric: tabular-nums; }
