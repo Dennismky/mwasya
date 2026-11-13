@@ -4,6 +4,8 @@ import type { Socials } from '../shared/socials';
 export interface SiteBranding {
   name: string; subdomain: string; accent: string; theme: 'light' | 'dark'; appId: string;
   template?: string; layout?: string; features?: string[]; tagline?: string | null; logoUrl?: string | null;
+  /** Extra colours picked in the Colours step (missing = the design's own). */
+  palette?: { bg?: string; bar?: string; cta?: string } | null;
 }
 export interface Announcement { id: string; title: string; body: string; created_at: string }
 export interface SiteVideo { id: string; title: string; youtube_id: string }

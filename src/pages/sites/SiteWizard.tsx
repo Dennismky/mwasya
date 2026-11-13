@@ -16,7 +16,16 @@ interface Site {
   features: string[]; free_bots: string[]; deriv_app_id: string | null; markup: number; status: string;
   custom_domain: string | null; domain_status: string; logoUrl: string | null; url: string; subdomainUrl: string;
   ready?: Readiness;
+  /** Extra colours for the client site (missing = the design's own). */
+  palette?: { bg?: string; bar?: string; cta?: string } | null;
 }
+
+// EDIT HERE: the extra colours a mentor can pick in the Colours step (keys must match PALETTE_KEYS in api/platform.ts).
+const PALETTE = [
+  { key: 'bg', label: 'Page background', fallback: '#0B1023' },
+  { key: 'bar', label: 'Tab bar', fallback: '#11163A' },
+  { key: 'cta', label: 'Deposit button', fallback: '#E5484D' },
+] as const;
 interface CatalogBot { id: string; name: string; description: string; catalog: boolean; mine: boolean }
 
 const LAYOUTS = [
@@ -117,7 +126,7 @@ export default function SiteWizard() {
     if (step === 'features' && !(await save({ features: draft.features ?? site?.features }))) return;
     if (step === 'logo' && !(await save({ ...(draft.logo !== undefined ? { logo: draft.logo } : {}), tagline: draft.tagline ?? site?.tagline ?? '' }))) return;
     if (step === 'design' && (draft.template || draft.layout || draft.features) && !(await save({ ...(draft.template ? { template: draft.template, accent: draft.accent, theme: draft.theme } : {}), ...(draft.layout ? { layout: draft.layout } : {}), ...(draft.features ? { features: draft.features } : {}) }))) return;
-    if (step === 'colours' && !(await save({ accent: draft.accent ?? site?.accent, theme: draft.theme ?? site?.theme }))) return;
+    if (step === 'colours' && !(await save({ accent: draft.accent ?? site?.accent, theme: draft.theme ?? site?.theme, ...(draft.palette !== undefined ? { palette: draft.palette ?? {} } : {}) }))) return;
     if (step === 'bots' && draft.free_bots && !(await save({ free_bots: draft.free_bots }))) return;
     if (step === 'deriv' && !(await save({ derivAppId: draft.derivAppId ?? site?.deriv_app_id ?? '', markup: draft.markup ?? site?.markup ?? 0 }))) return;
     if (step === 'socials' && !(await socials.save())) return;
@@ -304,6 +313,21 @@ export default function SiteWizard() {
                 </div>
                 <div className="seg" style={{ maxWidth: 320, margin: '0 auto' }}>
                   {(['dark', 'light'] as const).map((t) => <button key={t} className={view.theme === t ? 'on' : ''} aria-pressed={view.theme === t} onClick={() => setDraft({ ...draft, theme: t })}>{t === 'dark' ? 'Dark' : 'Light'}</button>)}
+                </div>
+                {/* EDIT HERE: the extra colour pickers (background, tab bar, Deposit button). Empty = the design's own colour. */}
+                <h2 className="wiz-sub">More colours</h2>
+                <div className="wiz-palette">
+                  {PALETTE.map((p) => {
+                    const cur = (draft.palette ?? view.palette ?? {})[p.key];
+                    const setColour = (v: string | undefined) => { const next = { ...(draft.palette ?? view.palette ?? {}) }; if (v) next[p.key] = v; else delete next[p.key]; setDraft({ ...draft, palette: next }); };
+                    return (
+                      <label key={p.key} className={`wiz-pal ${cur ? 'on' : ''}`}>
+                        <input type="color" value={cur ?? p.fallback} onChange={(e) => setColour(e.target.value.toUpperCase())} aria-label={p.label} />
+                        <span className="stack"><b>{p.label}</b><small>{cur ?? 'Design default'}</small></span>
+                        {cur && <button type="button" className="wiz-pal-x" aria-label={`Reset ${p.label}`} onClick={(e) => { e.preventDefault(); setColour(undefined); }}>↺</button>}
+                      </label>
+                    );
+                  })}
                 </div>
                 <Preview site={view} />
               </section>

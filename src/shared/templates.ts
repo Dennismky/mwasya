@@ -1,5 +1,6 @@
 /** Site designs a mentor picks in the builder. Colour and light/dark can still be changed after picking. */
 export const SITE_TEMPLATES = [
+  { id: 'workspace', name: 'Workspace', blurb: 'Dark trading workspace: tabs, tiles, bot cards', accent: '#B4602F', theme: 'dark', hero: 'Import a bot, build one from scratch, or start with a quick strategy.' },
   { id: 'bothub', name: 'Bot Hub', blurb: 'Bots first, bold and dark', accent: '#1F4FD1', theme: 'dark', hero: 'Automated bots and one dashboard for every account you trade.' },
   { id: 'signaldesk', name: 'Signal Desk', blurb: 'Clean and bright, for signal groups', accent: '#0F6E9E', theme: 'light', hero: 'Follow the signals, run the bots, trade with confidence.' },
   { id: 'chartfloor', name: 'Chart Floor', blurb: 'Charts and analysis up front', accent: '#0E7C66', theme: 'dark', hero: 'Live charts, digit stats and tools to read the market.' },

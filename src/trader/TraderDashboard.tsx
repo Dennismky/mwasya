@@ -1,4 +1,6 @@
-import { Link } from 'react-router-dom';
+import { useRef, useState, type CSSProperties } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { parseDerivXml } from './xmlBot';
 import { Icon } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { useTrader } from './TraderApp';
@@ -31,7 +33,67 @@ const FAQ = [
   ['How do I use a Free Bot file?', 'Download the .xml file, open Deriv Bot, choose Import, and select the file.'],
 ];
 
+// EDIT HERE: the Workspace design's home tiles (order, names, colours). 'f' = the site feature that must be on.
+const WS_TILES: { key: string; label: string; icon: JSX.Element; hue: string; to?: string; f?: string }[] = [
+  { key: 'import', label: 'Import bot', icon: <Icon.Code />, hue: '#2563EB' },
+  { key: 'builder', label: 'Bot Builder', icon: <Icon.Gear />, hue: '#0EA5E9', to: '/bot-builder', f: 'bots' },
+  { key: 'quick', label: 'Quick strategy', icon: <Icon.Chip />, hue: '#14B8A6', to: '/bot-builder?quick=1', f: 'bots' },
+  { key: 'free', label: 'Free Bots', icon: <Icon.Code />, hue: '#F59E0B', to: '/free-bots', f: 'freebots' },
+  { key: 'quickbot', label: 'Quick Bot', icon: <Icon.Chip />, hue: '#8B5CF6', to: '/quick-bot', f: 'bots' },
+  { key: 'manual', label: 'Manual Trader', icon: <Icon.Window />, hue: '#E11D48', to: '/manual', f: 'manual' },
+  { key: 'charts', label: 'Charts', icon: <Icon.Chart />, hue: '#16A34A', to: '/charts', f: 'charts' },
+  { key: 'circles', label: 'D-Circles', icon: <Icon.Help />, hue: '#7C3AED', to: '/analysis', f: 'analysis' },
+  { key: 'plan', label: 'Daily Plan', icon: <Icon.Card />, hue: '#EA580C', to: '/risk', f: 'risk' },
+];
+
+/** Workspace design: "Hello …!" and big tool tiles, like a bot workspace. Importing a file opens it in Bot Builder. */
+function WorkspaceHome() {
+  const { site, base } = useTrader();
+  const auth = useAuth();
+  const name = useDerivName(auth.accounts[0]?.id);
+  const navigate = useNavigate();
+  const file = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState('');
+  const has = (f?: string) => !f || !site.features?.length || site.features.includes(f);
+  const importFile = async (f: File) => {
+    setError('');
+    if (f.size > 2_000_000) return setError('That file is too large for a bot file.');
+    try {
+      const xml = await f.text();
+      const b = parseDerivXml(xml, f.name);
+      // Bot Builder opens the bot saved on this device: save it there, then go.
+      const key = `mw_bot_${site.subdomain}`;
+      localStorage.setItem(`${key}_xml`, xml);
+      localStorage.setItem(`${key}_name`, JSON.stringify({ name: b.name, params: b.params, notes: b.notes }));
+      navigate(`${base}/bot-builder`);
+    } catch (e) { setError((e as Error).message); }
+  };
+  return (
+    <div className="ws-home">
+      <h1 className="ws-hello">Hello {name || auth.account?.id || 'trader'}!</h1>
+      <p className="ws-sub">{site.tagline || 'Import a bot from your device, build one from scratch, or start with a quick strategy.'}</p>
+      <div className="ws-tiles">
+        {WS_TILES.filter((t) => has(t.f)).map((t) => {
+          const inner = <><span className="ws-ico" aria-hidden="true">{t.icon}</span><b>{t.label}</b></>;
+          const style = { '--h': t.hue } as CSSProperties;
+          return t.to
+            ? <Link key={t.key} className="ws-tile" style={style} to={base + t.to}>{inner}</Link>
+            : <button key={t.key} className="ws-tile" style={style} onClick={() => file.current?.click()}>{inner}</button>;
+        })}
+      </div>
+      {error && <p className="error">{error}</p>}
+      <input ref={file} type="file" accept=".xml,text/xml,application/xml" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
+    </div>
+  );
+}
+
 export default function TraderDashboard() {
+  const { site } = useTrader();
+  if (site.template === 'workspace') return <WorkspaceHome />;
+  return <ClassicHome />;
+}
+
+function ClassicHome() {
   const { site, bots, xmlBots, base } = useTrader();
   const auth = useAuth();
   const name = useDerivName(auth.accounts[0]?.id);

@@ -938,15 +938,22 @@ async function domains(req: VercelRequest, res: VercelResponse, rest: string) {
 
 // 'navtabs' is a setting, not a page: phones get a scrolling top bar of pages instead of the ☰ menu (Design step).
 const FEATURES = ['bots', 'freebots', 'manual', 'charts', 'analysis', 'risk', 'learn', 'contact', 'deposit', 'navtabs'] as const;
-const TEMPLATES = ['bothub', 'signaldesk', 'chartfloor', 'primedesk', 'nightmarket'] as const;
+const TEMPLATES = ['workspace', 'bothub', 'signaldesk', 'chartfloor', 'primedesk', 'nightmarket'] as const;
+// EDIT HERE: the extra colours a mentor can pick (Colours step): page background, top bars, and the Deposit / Run buttons.
+const PALETTE_KEYS = ['bg', 'bar', 'cta'] as const;
+let paletteReady: Promise<unknown> | null = null;
+/** The palette column is added the first time a mentor saves colours (reads work before it exists: see SITE_FULL). */
+const ensurePalette = () => (paletteReady ??= query(`alter table sites add column if not exists palette jsonb`).catch((e) => { paletteReady = null; throw e; }));
 const SITE_FULL = `id, operator_id, name, subdomain, tagline, accent, theme, template, layout, features, free_bots, deriv_app_id, markup::float as markup, status,
-  custom_domain, domain_status, (logo is not null) as has_logo, client_logins, sub_login_at, domain_login_at, created_at, updated_at`;
+  custom_domain, domain_status, (logo is not null) as has_logo, client_logins, sub_login_at, domain_login_at, created_at, updated_at,
+  to_jsonb(sites)->'palette' as palette`;
 
 interface SiteFull {
   id: string; operator_id: string; name: string; subdomain: string; tagline: string | null; accent: string; theme: string; template: string; layout: string;
   features: string[]; free_bots: string[]; deriv_app_id: string | null; markup: number; status: 'draft' | 'live' | 'paused';
   custom_domain: string | null; domain_status: string; has_logo: boolean; created_at: string; updated_at: string;
   client_logins: number; sub_login_at: string | null; domain_login_at: string | null;
+  palette: Partial<Record<(typeof PALETTE_KEYS)[number], string>> | null;
 }
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/deriv/g, '').slice(0, 30) || 'site';
@@ -1215,6 +1222,14 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
     if (b.accent !== undefined) { if (/^#[0-9A-Fa-f]{6}$/.test(String(b.accent))) set('accent', b.accent); else errors.accent = 'Pick a colour'; }
     if (b.theme !== undefined) set('theme', b.theme === 'dark' ? 'dark' : 'light');
     if (b.template !== undefined) { if ((TEMPLATES as readonly string[]).includes(String(b.template))) set('template', b.template); else errors.template = 'Pick a design'; }
+    if (b.palette !== undefined) {
+      // Only known keys, only #RRGGBB colours; an empty value means "use the design's own colour".
+      const p = (b.palette ?? {}) as Record<string, unknown>;
+      const clean: Record<string, string> = {};
+      for (const k of PALETTE_KEYS) { const v = String(p[k] ?? ''); if (/^#[0-9A-Fa-f]{6}$/.test(v)) clean[k] = v.toUpperCase(); }
+      await ensurePalette();
+      set('palette', JSON.stringify(clean));
+    }
     if (b.layout !== undefined) { if (['classic', 'rail', 'dock'].includes(String(b.layout))) set('layout', b.layout); else errors.layout = 'Pick a layout'; }
     if (b.features !== undefined) {
       const f = Array.isArray(b.features) ? [...new Set(b.features.map(String))].filter((x) => (FEATURES as readonly string[]).includes(x)) : null;

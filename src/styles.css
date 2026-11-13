@@ -3751,3 +3751,89 @@ h1 { line-height: 1.12; }
   border: 1px solid color-mix(in srgb, var(--warning, #F59E0B) 55%, transparent); background: color-mix(in srgb, var(--warning, #F59E0B) 12%, var(--surface, #fff)); }
 .bw-clash > span:first-child { flex: 1 1 260px; font-size: 14px; }
 .bw-clash-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* =================== Client site design: Workspace (dark trading workspace: white header, dark tab bar, tiles) ===================
+   Colours: --accent = active tab / highlights; the mentor's palette (Colours step) sets --ws-bg (page), --ws-bar (tab bar)
+   and --ws-cta (Deposit button). Each falls back to the values below. */
+.rp-status { display: none; }
+.tpl-workspace { --wsb: var(--ws-bg, #0B1023); --wsr: var(--ws-bar, #11163A); --wsc: var(--ws-cta, #E5484D); }
+.tpl-workspace .tp-head { background: #FFFFFF; color: #0B1F3A; border-bottom: 1px solid #E6E9F2; box-shadow: none; }
+.tpl-workspace.tp-dark .tp-head { background: color-mix(in srgb, var(--wsb) 82%, #000); color: #E6ECF5; border-bottom-color: rgba(255, 255, 255, .06); }
+.tpl-workspace .tp-head .brand-mark { border-radius: 10px; }
+.tpl-workspace .tp-head .hint { display: none; }
+.tpl-workspace .tp-cashier, .tpl-workspace .tp-deposit { background: var(--wsc) !important; color: var(--on-cta, #fff) !important; border-radius: 8px !important; box-shadow: none !important; font-weight: 800; letter-spacing: .01em; }
+/* The tab bar: always visible, scrolls sideways, active tab filled with the accent colour. */
+.tpl-workspace > .tp-nav { display: flex !important; flex-direction: row; overflow-x: auto; overflow-y: hidden; gap: 4px; padding: 6px 8px; background: var(--wsr) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, .06); scrollbar-width: none; -webkit-mask-image: none; mask-image: none; }
+.tpl-workspace > .tp-nav::-webkit-scrollbar { display: none; }
+.tpl-workspace > .tp-nav .tp-tab { flex: none !important; min-width: auto; justify-content: flex-start; padding: 9px 13px; border-radius: 6px !important; border: 0; color: #E6ECF5; font-weight: 700; font-size: 13.5px; animation: none; }
+.tpl-workspace > .tp-nav .tp-tab::after { display: none; }
+.tpl-workspace > .tp-nav .tp-tab svg { display: block; width: 16px; height: 16px; }
+.tpl-workspace > .tp-nav .tp-tab.active { background: var(--accent) !important; color: var(--on-accent) !important; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent); }
+.tpl-workspace > .tp-nav .tp-tab:not(.active):hover { background: rgba(255, 255, 255, .07); }
+.tpl-workspace .ticker { background: #04060D !important; border-bottom-color: rgba(255, 255, 255, .06) !important; }
+/* Page: deep background with a faint chart grid (dark), soft grey (light). */
+.tpl-workspace.tp-dark .tp-main { background:
+  radial-gradient(80% 50% at 85% 10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+  radial-gradient(70% 45% at 10% 90%, rgba(56, 97, 251, .14), transparent 70%),
+  repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 48px),
+  repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 48px), var(--wsb); }
+.tpl-workspace:not(.tp-dark) .tp-main { background: #F3F5FA; }
+
+/* Workspace home: the greeting and the tool tiles. */
+.ws-home { text-align: center; padding: 22px 4px 30px; max-width: 760px; margin: 0 auto; }
+.ws-hello { font-size: clamp(24px, 6vw, 34px); font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, #fff), color-mix(in srgb, var(--accent) 80%, #fff)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tpl-workspace:not(.tp-dark) .ws-hello { background: none; color: var(--accent-ink, var(--accent)); }
+.ws-sub { margin: 8px auto 22px; max-width: 520px; color: #C3CBDB; font-size: 14.5px; line-height: 1.5; }
+.tpl-workspace:not(.tp-dark) .ws-sub { color: #5B6475; }
+.ws-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 900px) { .ws-home { max-width: 680px; } .ws-tile { min-height: 132px; } }
+.ws-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 118px; padding: 16px 8px; border-radius: 12px;
+  background: rgba(17, 23, 46, .78); border: 1px solid rgba(255, 255, 255, .08); color: #E6ECF5; text-decoration: none; font: inherit; cursor: pointer;
+  backdrop-filter: blur(6px); transition: transform .2s ease, border-color .2s, box-shadow .2s; }
+.ws-tile b { font-size: 13px; font-weight: 600; line-height: 1.25; }
+.ws-tile:hover, .ws-tile:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--h) 60%, transparent); box-shadow: 0 14px 30px -16px var(--h); }
+.tpl-workspace:not(.tp-dark) .ws-tile { background: #fff; border-color: #E3E7EF; color: #0B1F3A; }
+.ws-ico { width: 54px; height: 54px; border-radius: 13px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--h) 70%, #fff), var(--h) 60%, color-mix(in srgb, var(--h) 70%, #000));
+  box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--h) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.ws-ico svg { width: 26px; height: 26px; }
+
+/* Free Bots: search + count (every design); Workspace cards: two per row on phones, a coloured Load bot button. */
+.fb-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.fb-search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg, #fff); color: var(--muted); }
+.fb-search input { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: var(--text); outline: none; }
+.tp-dark .fb-search { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .1); }
+.fb-chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; border: 1px solid var(--border); font-weight: 700; font-size: 13px; }
+.fb-chip b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 11.5px; }
+.fb-chip.on { border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
+@media (max-width: 700px) {
+  .tpl-workspace .fb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .tpl-workspace .fb-card { padding: 0 10px 12px; gap: 8px; border-radius: 16px; }
+  .tpl-workspace .fb-stage { margin: 0 -10px; height: 108px; }
+  .tpl-workspace .fb-card h2 { font-size: 13.5px; text-transform: uppercase; letter-spacing: .01em; }
+}
+.tpl-workspace .fb-actions .btn { background: hsl(var(--h) 70% 44%); border-color: transparent; color: #fff; border-radius: 99px; font-weight: 800; }
+.tpl-workspace .fb-actions .btn:hover { filter: brightness(1.08); }
+
+/* Workspace bottom bar (phones): Run, then the bot's state in a pill. */
+@media (max-width: 1000px) {
+  .tpl-workspace .rp-mini { display: flex; gap: 10px; align-items: center; justify-content: stretch; padding: 8px 10px; background: #fff; border-top: 1px solid #E6E9F2; }
+  .tpl-workspace.tp-dark .rp-mini { background: color-mix(in srgb, var(--wsb) 82%, #000); border-top-color: rgba(255, 255, 255, .06); }
+  .tpl-workspace .rp-mini .rp-go { flex: none; width: auto; min-width: 116px; max-width: 42%; }
+  .tpl-workspace .rp-status { display: grid; place-items: center; flex: 1; min-width: 0; height: 44px; padding: 0 10px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    background: #E9F8F1; color: #4E8A72; border: 1px solid #CDEFE0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tpl-workspace .rp-status.on { background: #FDECEC; color: #C0392B; border-color: #F7CACA; }
+  .tpl-workspace.tp-dark .rp-status { background: rgba(22, 163, 74, .12); color: #86D9AE; border-color: rgba(22, 163, 74, .3); }
+  .tpl-workspace.tp-dark .rp-status.on { background: rgba(229, 72, 77, .14); color: #F5A3A5; border-color: rgba(229, 72, 77, .35); }
+  .tpl-workspace .rp-mini .rp-up { flex: none; }
+}
+
+/* Colours step: extra colour pickers. */
+.wiz-palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; width: 100%; }
+.wiz-pal { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg); cursor: pointer; text-align: left; }
+.wiz-pal.on { border-color: var(--primary); }
+.wiz-pal input[type=color] { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; flex: none; }
+.wiz-pal small { color: var(--muted); font-family: var(--mono, monospace); font-size: 11.5px; }
+.wiz-pal-x { margin-left: auto; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: none; color: inherit; cursor: pointer; }

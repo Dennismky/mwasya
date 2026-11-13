@@ -383,3 +383,6 @@ create table if not exists operator_markup_sync (
   today_usd    numeric,
   ok_at        timestamptz
 );
+
+-- Mentor colours for the client site (background, bars, buttons). Also added on first save.
+alter table sites add column if not exists palette jsonb;

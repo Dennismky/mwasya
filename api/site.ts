@@ -54,6 +54,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const videos = await query<{ id: string; title: string; youtube_id: string }>(
       `select id, title, youtube_id from site_videos where site_id = $1 order by created_at desc limit 50`, [t.site.id],
     ).catch(() => []);
+    // The mentor's extra colours (background, bars, buttons). Never allowed to break the site.
+    const paletteRows = await query<{ palette: Record<string, string> | null }>(`select to_jsonb(s)->'palette' as palette from sites s where id = $1`, [t.site.id]).catch(() => []);
     // Socials. Never allowed to break the site: none are shown if the lookup fails.
     const socialRows = await query<{ socials: unknown }>(`select socials from sites where id = $1`, [t.site.id]).catch(() => []);
     res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
@@ -62,6 +64,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       site: {
         name: t.site.name, subdomain: t.site.subdomain, accent: t.site.accent, theme: t.site.theme, appId: t.site.deriv_app_id,
         template: cfg?.template ?? 'bothub', layout: cfg?.layout ?? 'classic', features: cfg?.features ?? [], tagline: cfg?.tagline ?? null,
+        palette: paletteRows[0]?.palette ?? null,
         logoUrl: cfg?.has_logo ? `/api/sites/logo?id=${t.site.id}&v=${Date.parse(cfg.updated_at)}` : null,
       },
       bots,

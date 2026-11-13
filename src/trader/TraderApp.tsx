@@ -208,7 +208,9 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const has = (f?: string) => !f || !site.features?.length || site.features.includes(f);
   const tabs = TABS.filter((t) => has(t.feature));
   // Phones: the mentor's choice (Design step on Mwasya) of a scrolling top bar of pages instead of the ☰ menu.
-  const tabsBar = Boolean(site.features?.includes('navtabs'));
+  // The Workspace design always uses the top bar of pages.
+  const workspace = site.template === 'workspace';
+  const tabsBar = workspace || Boolean(site.features?.includes('navtabs'));
 
   // Preview: the mentor sees their own announcements under the bell.
   useEffect(() => {
@@ -237,7 +239,10 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const live = Object.values(runner.runs).filter((r) => r.status !== 'stopped');
   const livePnl = live.reduce((s, r) => s + runPnL(r), 0);
   // Text stays visible whatever colour the mentor picks: see lib/brandText.ts.
-  const style = { '--primary': site.accent, '--primary-hover': site.accent, '--accent': site.accent, '--on-accent': onBrand(site.accent), '--accent-ink': brandInk(site.accent, dark), '--accent-neon': brandNeon(site.accent) } as CSSProperties;
+  const style = { '--primary': site.accent, '--primary-hover': site.accent, '--accent': site.accent, '--on-accent': onBrand(site.accent), '--accent-ink': brandInk(site.accent, dark), '--accent-neon': brandNeon(site.accent),
+    // The mentor's extra colours (Colours step); each falls back to the design's own when not picked.
+    ...(site.palette?.bg ? { '--ws-bg': site.palette.bg } : {}), ...(site.palette?.bar ? { '--ws-bar': site.palette.bar } : {}),
+    ...(site.palette?.cta ? { '--ws-cta': site.palette.cta, '--on-cta': onBrand(site.palette.cta) } : {}) } as CSSProperties;
 
   return (
     <div className={`tp tpl-${site.template ?? 'bothub'} tp-l-${site.layout ?? 'classic'} ${tabsBar ? 'tp-m-tabs' : ''} ${dark ? 'tp-dark' : ''}`} style={style} data-theme={dark ? 'dark' : undefined}>
@@ -249,7 +254,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
           <span className="hint" style={{ fontSize: 10, letterSpacing: '.08em' }}>{site.subdomain.toUpperCase()}</span>
         </div>
         <span style={{ flex: 1 }} />
-        {has("deposit") && <button className="btn tp-deposit tp-cashier" onClick={() => setCashier(true)}>Cashier</button>}
+        {has("deposit") && <button className="btn tp-deposit tp-cashier" onClick={() => setCashier(true)}>{workspace ? 'Deposit' : 'Cashier'}</button>}
         <button className={`tp-switch ${dark ? 'on' : ''}`} role="switch" aria-checked={dark} onClick={toggleMode} aria-label="Dark mode" title={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
           <span className="tp-switch-sky" aria-hidden="true"><i /><i /><i /></span>
           <span className="tp-switch-knob" aria-hidden="true"><i /><i /></span>
@@ -310,6 +315,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
                   : <button className="rp-go running" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">
                       <span className="rp-go-dot" aria-hidden="true" />{bot.state === 'stopping' ? 'Stopping…' : '■ Stop'}
                     </button>)}
+                {/* Workspace design: the bot's state beside Run, in the bottom bar. */}
+                <span className={`rp-status ${bot.state !== 'idle' ? 'on' : ''}`} aria-live="polite">{bot.state === 'idle' ? 'Bot is not running' : bot.state === 'stopping' ? 'Bot is stopping…' : 'Bot is running'}</span>
                 <button className="rp-up" aria-label="Open Summary, Transactions and Journal" title="Results" onClick={() => togglePanel(true)}>▴</button>
                 {/* Desktop: while a bot runs, a small Stop sits next to the Results tab (any page, e.g. D-Circles). */}
                 {bot.state !== 'idle' && !location.pathname.endsWith('/bot-builder') && (
