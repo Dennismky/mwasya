@@ -4051,3 +4051,23 @@ h1 { line-height: 1.12; }
 
 /* Phones: the bottom bar already has Run (and the open card has its own), so the status-bar Run is desktop-only. */
 @media (max-width: 1000px) { .tp-foot-run { display: none !important; } }
+
+/* =================== Client sites: flat buttons (no 3D), the same as the results card's Run / Reset ===================
+   Run = flat teal, Stop = flat red, 6px corners, no shadows, no raised edges, no press-down. */
+.tp .rp-go, .tp .rp-mini .rp-go, .tp .bw-run, .tp .qb-create-foot .bw-run, .tp .tp-foot-run {
+  background: var(--ws-run, #2A9D8F) !important; color: #fff !important; border: 0 !important; border-radius: 6px !important;
+  box-shadow: none !important; text-shadow: none !important; transform: none !important; animation: none !important; filter: none;
+  font-weight: 800; letter-spacing: .01em; background-image: none !important; }
+.tp .rp-go::before, .tp .rp-go::after, .tp .bw-run::before, .tp .bw-run::after, .tp .rp-up::before, .tp .rp-up::after { display: none !important; }
+.tp .rp-go.running, .tp .bw-run.stop, .tp .tp-foot-run.stop { background: #E5484D !important; }
+.tp .rp-go:hover:not(:disabled), .tp .bw-run:hover:not(:disabled), .tp .tp-foot-run:hover:not(:disabled) { filter: brightness(1.08); }
+.tp .rp-go:active:not(:disabled), .tp .bw-run:active:not(:disabled) { filter: brightness(.94); transform: none !important; }
+.tp .rp-go:disabled, .tp .bw-run:disabled { opacity: .55; }
+.tp .rp-go .rp-play { filter: none; }
+.tp .rp-go-dot { display: none; }
+/* The ▴ results button: flat outline, like Reset. */
+.tp .rp-up { background: none !important; border: 1px solid color-mix(in srgb, currentColor 20%, transparent) !important; border-radius: 6px !important; box-shadow: none !important; transform: none !important; }
+.tp .rp-up:hover { background: color-mix(in srgb, currentColor 8%, transparent) !important; }
+.tp .tp-cashier { background: var(--accent) !important; box-shadow: none !important; border-radius: 6px !important; }
+.rp .bw-stat small { font-size: 11.5px; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+.rp .bw-stats { column-gap: 8px; }
