@@ -18,13 +18,16 @@ async function siteAppIds(operatorId: string): Promise<string[]> {
 /**
  * Deriv's markup figures cover EVERY app on the mentor's Deriv account, including apps that have nothing to do with
  * Mwasya (their own older bot sites). Count only the rows of the apps their Mwasya sites trade through.
- * If none of Deriv's rows matches those apps (no app set yet, or Deriv labels them differently), the totals are kept as
- * Deriv gave them, so nobody's earnings are wrongly zeroed.
+ * No site app yet, or none of Deriv's rows is one of their site apps: 0 (only markup earned through Mwasya counts).
  */
 export function onlySiteApps(d: MarkupStats, appIds: string[]): MarkupStats {
   const rows = (Array.isArray(d.breakdown) ? d.breakdown : []) as { app_id?: unknown; app_markup_usd?: unknown; volume_usd?: unknown; payout_usd?: unknown; contract_count?: unknown; client_count?: unknown }[];
   const mine = rows.filter((b) => appIds.includes(String(b.app_id ?? '').trim()));
-  if (!appIds.length || !mine.length) return d;
+  // No Mwasya site with a Deriv app yet: nothing this mentor earns comes through Mwasya, so it counts as 0
+  // (their other Deriv apps are none of our business).
+  const none = { ...d, total_app_markup_usd: 0, total_volume_usd: 0, total_payout_usd: 0, total_contract_count: 0, total_client_count: 0, breakdown: [] };
+  // Their site's app isn't among this Deriv account's apps (signed in with another account: Network warns): still 0.
+  if (!appIds.length || !mine.length) return none;
   const sum = (k: keyof (typeof rows)[number]) => mine.reduce((t, b) => t + (Number(b[k]) || 0), 0);
   return { ...d, total_app_markup_usd: sum('app_markup_usd'), total_volume_usd: sum('volume_usd'), total_payout_usd: sum('payout_usd'),
     total_contract_count: sum('contract_count'), total_client_count: sum('client_count'), breakdown: mine };
