@@ -57,6 +57,8 @@ function syncNote(p: Person): { tone: 'ok' | 'warn' | 'bad'; text: string; tip: 
  */
 // EDIT HERE: how many days back count as new the very first time.
 const NEW_FIRST_DAYS = 3;
+// EDIT HERE: someone counts as NEW for this many hours after they register (until you click them).
+const NEW_HOURS = 24;
 const NEW_KEY = 'mw_nw_new';
 function useNewPeople() {
   const [state, setState] = useState<{ since: number; seen: string[] }>(() => {
@@ -65,7 +67,8 @@ function useNewPeople() {
     try { localStorage.setItem(NEW_KEY, JSON.stringify(first)); } catch { /* private mode */ }
     return first;
   });
-  const isNew = (p: { id: string; created_at: string }) => Date.parse(p.created_at) > state.since && !state.seen.includes(p.id);
+  // NEW = joined less than NEW_HOURS ago and not clicked yet.
+  const isNew = (p: { id: string; created_at: string }) => Date.now() - Date.parse(p.created_at) < NEW_HOURS * 3600e3 && !state.seen.includes(p.id);
   const markSeen = (id: string) => setState((s) => {
     if (s.seen.includes(id)) return s;
     const next = { since: s.since, seen: [...s.seen, id].slice(-500) };
