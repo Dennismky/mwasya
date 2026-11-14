@@ -232,7 +232,7 @@ Their client site will only show a loading screen and they can't make changes un
         {error && <p className="error" role="alert">{error}</p>}
 
         <div style={{ overflowX: 'auto', opacity: loading ? 0.6 : 1, transition: 'opacity .15s' }} aria-busy={loading}>
-          <table className="table">
+          <table className="table nw-table">
             <thead>
               <tr><th>Site</th>{isOwner && <th>Setup</th>}<th>Deriv accounts</th><th>Invited by</th><th>
                 {/* EDIT HERE: the markup period, chosen right on the column header. */}
@@ -436,6 +436,19 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
   };
 
   const p = d?.person;
+  const terminateFromPanel = async () => {
+    if (!p) return;
+    const name = p.site_name ?? p.subdomain ?? (p.accounts ? p.accounts.split(',')[0] : 'this person');
+    const ok = await confirm3d(`${name}'s account is deleted${p.site_id ? ' with their site (its domain stops loading)' : ''}, plus their bots, invite links and records. People they invited move up under you. If they sign in again they start as a new mentor. This can't be undone.`,
+      { title: `Terminate ${name}?`, ok: 'Terminate', cancel: 'Keep', danger: true, icon: '⛔' });
+    if (!ok) return;
+    setBusy(true);
+    const r = await fetch(`/api/network/${id}`, { method: 'DELETE', credentials: 'same-origin' });
+    setBusy(false);
+    if (!r.ok) return setError('Could not terminate this account.');
+    toast(`${name} terminated`);
+    onChanged(); onClose();
+  };
   return (
     <section className="card stack" style={{ gap: 16 }} aria-label="Person details">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -501,6 +514,8 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
                   ? <button className="btn btn-secondary" style={{ color: 'var(--danger)' }} disabled={busy} onClick={() => act('suspend')}>Suspend</button>
                   : <button className="btn btn-primary" disabled={busy} onClick={() => act('activate')}>Reactivate</button>}
                 <button className="btn btn-secondary" disabled={busy} onClick={() => act('grant_days', 30)}>Grant 30 days access</button>
+                {/* EDIT HERE: owner: terminate (delete) this account; it disconnects them from Mwasya. */}
+                {isOwner && p!.role !== 'owner' && <button className="btn btn-secondary nw-term-btn" disabled={busy} onClick={() => void terminateFromPanel()}>Terminate account</button>}
                 {p!.subdomain && <a className="btn btn-secondary" href={`https://${p!.subdomain}.mwasya.site`} target="_blank" rel="noreferrer">Open site ↗</a>}
                 {isOwner && p!.site_id && <a className="btn btn-primary" href={`/preview/${p!.site_id}`} target="_blank" rel="noreferrer">View as client ↗</a>}
               </div>
