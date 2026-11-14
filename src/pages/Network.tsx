@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { confirm3d, toast } from '../components/motion';
+import { toast } from '../components/motion';
+import { deleteSite } from '../lib/deleteSite';
 import { useAuth } from '../lib/auth';
 import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 import { SearchBox } from '../components/SearchBox';
@@ -152,7 +153,7 @@ Their client site will only show a loading screen and they can't make changes un
           </button>
         )}
       </div>
-      {overview && data && <OverviewPicker people={data.people} onClose={() => setOverview(false)} />}
+      {overview && data && <OverviewPicker people={data.people} onClose={() => setOverview(false)} onDeleted={() => void load()} />}
 
       {/* EDIT HERE: each stat card's glow colour (same floating glow cards as the setup steps). */}
       <div className="grid glow-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))' }}>
@@ -470,17 +471,6 @@ function Fact({ k, v }: { k: string; v: string }) {
 }
 
 /** A mentor's sites with their client numbers. "Show more" opens the full list. */
-/** Owner only: delete a mentor's site (the mentor's account stays). Asks first; it can't be undone. */
-async function deleteSite(s: { id: string; name: string; custom_domain: string | null; subdomain: string }, done: () => void) {
-  const ok = await confirm3d(`${s.name} (${s.custom_domain ?? `${s.subdomain}.mwasya.site`}) goes offline at once, with its settings, logo, announcements and videos. Its clients' Deriv accounts and money are not affected. This can't be undone.`,
-    { title: `Delete ${s.name}?`, ok: 'Delete site', cancel: 'Keep it', danger: true, icon: '🗑' });
-  if (!ok) return;
-  const r = await fetch(`/api/sites/${s.id}`, { method: 'DELETE', credentials: 'same-origin' });
-  if (!r.ok) { toast('Could not delete that site.'); return; }
-  toast(`${s.name} deleted`);
-  done();
-}
-
 function SitesClients({ sites, isOwner, onDeleted }: { sites: Detail['sites']; isOwner?: boolean; onDeleted?: () => void }) {
   const [all, setAll] = useState(false);
   const shown = all ? sites : sites.slice(0, 3);
@@ -507,7 +497,7 @@ function SitesClients({ sites, isOwner, onDeleted }: { sites: Detail['sites']; i
               </div>
               <span className="hint sc-last">{s.last_login ? `Last client login ${fmtDate(s.last_login)}` : 'No client logins yet'}</span>
               {/* EDIT HERE: owner only: delete this site. */}
-              {isOwner && <button className="btn btn-secondary sc-del" onClick={() => void deleteSite(s, () => onDeleted?.())}>Delete site</button>}
+              {isOwner && <button className="btn btn-secondary sc-del" onClick={() => void deleteSite(s).then((ok) => { if (ok) onDeleted?.(); })}>Delete site</button>}
             </div>
           ))}
         </div>
@@ -543,7 +533,7 @@ function SetupLights({ p }: { p: Person }) {
 }
 
 /** Owner's Overview: pick a mentor and open their setup cards (first step that needs work), exactly as they see them. */
-function OverviewPicker({ people, onClose }: { people: Person[]; onClose: () => void }) {
+function OverviewPicker({ people, onClose, onDeleted }: { people: Person[]; onClose: () => void; onDeleted?: () => void }) {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const withSite = people.filter((p) => p.site_id && (!q || `${p.site_name} ${p.subdomain} ${p.custom_domain ?? ''}`.toLowerCase().includes(q.toLowerCase())));
@@ -573,6 +563,9 @@ function OverviewPicker({ people, onClose }: { people: Person[]; onClose: () => 
                   <span className="wl3 wl3-mini">{STEPS.map((s) => <span key={s} className={`wl3-bulb ${c[s].ok ? 'ok' : 'bad'}`} title={`${STEP_LABEL[s]}${c[s].ok ? ' ✓' : ` · ${c[s].why}`}`}><i aria-hidden="true" /></span>)}</span>
                   <span className="ovp-go">{first < 0 ? 'All done' : `${done}/${STEPS.length} · ${STEP_LABEL[STEPS[first]]}`} ›</span>
                 </button>
+                {/* EDIT HERE: owner: delete this mentor's site (its domain stops loading; the mentor's account stays). */}
+                <button className="ovp-del" aria-label={`Delete ${p.site_name ?? 'site'}`} title="Delete this site"
+                  onClick={() => void deleteSite({ id: p.site_id!, name: p.site_name ?? 'this site', custom_domain: p.custom_domain, subdomain: p.subdomain }).then((ok) => { if (ok) onDeleted?.(); })}>🗑</button>
               </li>
             );
           })}

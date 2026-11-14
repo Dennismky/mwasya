@@ -4078,3 +4078,11 @@ h1 { line-height: 1.12; }
   .tp .rp-mini { padding-right: 10px; }
 }
 .sc-del { justify-self: start; color: var(--danger) !important; border-color: color-mix(in srgb, var(--danger) 35%, transparent) !important; padding: 6px 12px; font-size: 13px; }
+
+/* Owner: delete a mentor's site from the Overview list and from the read-only setup cards. */
+.ovp-list li { display: flex; align-items: stretch; gap: 8px; }
+.ovp-list li > .ovp-item { flex: 1; min-width: 0; }
+.ovp-del { flex: none; width: 44px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--danger, #E5484D) 35%, transparent); background: none; cursor: pointer; font-size: 16px; }
+.ovp-del:hover { background: color-mix(in srgb, var(--danger, #E5484D) 10%, transparent); }
+.wiz-ov-del { margin-left: auto; flex: none; padding: 6px 12px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--danger, #E5484D) 40%, transparent); background: none; color: var(--danger, #E5484D); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.wiz-ov-del:hover { background: color-mix(in srgb, var(--danger, #E5484D) 10%, transparent); }

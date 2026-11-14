@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
+import { deleteSite } from '../../lib/deleteSite';
 import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../../shared/templates';
 import DomainStep from './DomainStep';
 import FloatingCards from '../../components/FloatingCards';
@@ -441,7 +442,9 @@ export default function SiteWizard() {
             <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹</button>
             <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) void next(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
             <div key={step} ref={cardRef} className={`wiz-card glow cyl`} style={{ '--glow': GLOW[step], '--from': `${(stepIdx - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}>
-            {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span></div>}
+            {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span>
+              {/* EDIT HERE: owner: delete this mentor's site from here (its domain stops loading). */}
+              <button className="wiz-ov-del" onClick={() => void deleteSite({ id: view.id, name: view.name, custom_domain: view.custom_domain, subdomain: view.subdomain }).then((ok) => { if (ok) navigate('/network'); })}>Delete site</button></div>}
             <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>
             {stepBody(step)}
             {error && <p className="error wiz-err" role="alert">{error}</p>}
