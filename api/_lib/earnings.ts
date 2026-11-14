@@ -88,6 +88,8 @@ const appIdsOf = (d: MarkupStats): string => (Array.isArray(d.breakdown) ? d.bre
 const KEEP_DAYS = 90, DAYS_PER_VISIT = 14, AT_ONCE = 4;
 // A day's figures can still change a little after midnight UTC; it is fetched again if it was saved within this time.
 const SETTLE_MS = 3 * 3600e3;
+// When daily figures were briefly saved as "Mwasya app only" instead of the whole Deriv figure (re-read once, then harmless).
+const FILTERED_FROM = Date.parse('2026-11-13T14:30:00Z'), FILTERED_TO = Date.parse('2026-11-14T08:50:00Z');
 
 /**
  * Save markup day by day (newest first) with the mentor's own token: today and any day missing, or saved before it
@@ -105,7 +107,9 @@ export async function snapshotDays(operatorId: string, token: string, limit = DA
     const saved = new Map(have.map((r) => [r.day, new Date(r.fetched_at).getTime()]));
     const need = days.filter((d) => {
       const at = saved.get(d);
-      return at === undefined || at < Date.parse(`${d}T00:00:00Z`) + 864e5 + SETTLE_MS;
+      // Days saved while the short-lived per-app filter was live (13-14 Nov 2026) held a wrong figure: read them again.
+      const wrong = at !== undefined && at >= FILTERED_FROM && at <= FILTERED_TO;
+      return at === undefined || wrong || at < Date.parse(`${d}T00:00:00Z`) + 864e5 + SETTLE_MS;
     }).slice(0, limit);
     let done = 0;
     for (let i = 0; i < need.length; i += AT_ONCE) {
