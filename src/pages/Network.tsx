@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { toast } from '../components/motion';
+import { confirm3d, toast } from '../components/motion';
 import { useAuth } from '../lib/auth';
 import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 import { SearchBox } from '../components/SearchBox';
@@ -425,7 +425,7 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
               </div>
             </div>
           )}
-          <SitesClients sites={d.sites} />
+          <SitesClients sites={d.sites} isOwner={isOwner} onDeleted={() => { load(); onChanged(); }} />
           <div className="stack" style={{ gap: 6 }}>
             <b>Deriv accounts</b>
             <span className="mono hint">{d.accounts.map((a) => `${a.account_id} (${a.account_type}${a.currency ? ' ' + a.currency : ''})`).join(' · ') || '—'}</span>
@@ -470,7 +470,18 @@ function Fact({ k, v }: { k: string; v: string }) {
 }
 
 /** A mentor's sites with their client numbers. "Show more" opens the full list. */
-function SitesClients({ sites }: { sites: Detail['sites'] }) {
+/** Owner only: delete a mentor's site (the mentor's account stays). Asks first; it can't be undone. */
+async function deleteSite(s: { id: string; name: string; custom_domain: string | null; subdomain: string }, done: () => void) {
+  const ok = await confirm3d(`${s.name} (${s.custom_domain ?? `${s.subdomain}.mwasya.site`}) goes offline at once, with its settings, logo, announcements and videos. Its clients' Deriv accounts and money are not affected. This can't be undone.`,
+    { title: `Delete ${s.name}?`, ok: 'Delete site', cancel: 'Keep it', danger: true, icon: '🗑' });
+  if (!ok) return;
+  const r = await fetch(`/api/sites/${s.id}`, { method: 'DELETE', credentials: 'same-origin' });
+  if (!r.ok) { toast('Could not delete that site.'); return; }
+  toast(`${s.name} deleted`);
+  done();
+}
+
+function SitesClients({ sites, isOwner, onDeleted }: { sites: Detail['sites']; isOwner?: boolean; onDeleted?: () => void }) {
   const [all, setAll] = useState(false);
   const shown = all ? sites : sites.slice(0, 3);
   const total = sites.reduce((s, x) => s + x.clients, 0);
@@ -495,6 +506,8 @@ function SitesClients({ sites }: { sites: Detail['sites'] }) {
                 <span><b className="mono">{s.client_logins}</b><small>logins</small></span>
               </div>
               <span className="hint sc-last">{s.last_login ? `Last client login ${fmtDate(s.last_login)}` : 'No client logins yet'}</span>
+              {/* EDIT HERE: owner only: delete this site. */}
+              {isOwner && <button className="btn btn-secondary sc-del" onClick={() => void deleteSite(s, () => onDeleted?.())}>Delete site</button>}
             </div>
           ))}
         </div>

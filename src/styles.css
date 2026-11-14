@@ -4077,3 +4077,4 @@ h1 { line-height: 1.12; }
   .tp .rp-mini .rp-up { justify-self: end !important; margin-left: auto; width: 48px; height: 46px; font-size: 18px; }
   .tp .rp-mini { padding-right: 10px; }
 }
+.sc-del { justify-self: start; color: var(--danger) !important; border-color: color-mix(in srgb, var(--danger) 35%, transparent) !important; padding: 6px 12px; font-size: 13px; }

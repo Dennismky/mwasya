@@ -1087,8 +1087,10 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
   if (!isUuid(id)) return res.status(404).json({ error: 'not_found' });
   // The owner may READ any mentor's site (to view it as a client sees it). Every change still requires being its mentor.
   const ownerRead = op.role === 'owner' && req.method === 'GET' && (!action || action === 'socials') && isUuid(id);
+  // The owner may also DELETE any mentor's site (e.g. someone who isn't a client). Only the site goes: the mentor's account stays.
+  const ownerDelete = op.role === 'owner' && req.method === 'DELETE' && !action;
   if (req.method === 'GET' && !action) await recheckDomains('id = $1 and ($3::boolean or operator_id = $2)', [id, op.id, ownerRead]);
-  const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead]);
+  const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead || ownerDelete]);
   if (!site) return res.status(404).json({ error: 'not_found' });
   if (ownerRead && !action && site.operator_id !== op.id) {
     await audit(op.id, 'site.view_as_client', site.operator_id, { siteId: id });
@@ -1186,8 +1188,8 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
 
   if (req.method === 'DELETE') {
     if (site.custom_domain) await removeDomain(site.custom_domain).catch(() => undefined);
-    await query(`delete from sites where id = $1 and operator_id = $2`, [id, op.id]);
-    await audit(op.id, 'site.delete', op.id, { siteId: id, name: site.name });
+    await query(`delete from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerDelete]);
+    await audit(op.id, 'site.delete', site.operator_id, { siteId: id, name: site.name, byOwner: ownerDelete && site.operator_id !== op.id });
     return res.status(204).end();
   }
 
