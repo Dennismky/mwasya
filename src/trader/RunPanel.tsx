@@ -12,7 +12,8 @@ export function RunPanel({ bot, currency, onCollapse, onRun, botName }: {
   /** Runs the saved Bot Builder bot from here (any page). Missing in the preview. */
   onRun?: () => void; botName?: string | null;
 }) {
-  const [tab, setTab] = useState<Tab>('summary');
+  // EDIT HERE: the tab the card opens on (clients switch from there).
+  const [tab, setTab] = useState<Tab>('transactions');
   const [detail, setDetail] = useState(false);
   const [why, setWhy] = useState(false);
   // Amounts follow the USD / KSh switch in the account menu, like the balance does (journal lines included).

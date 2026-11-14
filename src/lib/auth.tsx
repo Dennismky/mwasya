@@ -37,6 +37,15 @@ interface AuthState {
 
 const Ctx = createContext<AuthState | null>(null);
 const KEY_ACCOUNT = 'mw_account';
+// Safety: after this long away (tab closed, or left in the background), the site opens on the Demo account, so nobody
+// runs a bot on Real thinking it is Demo. They switch to Real themselves at the top.
+// EDIT HERE: how long away (ms) before the site starts on Demo again.
+const AWAY_MS = 2 * 3600e3;
+const KEY_SEEN = 'mw_seen';
+const markSeen = () => { try { localStorage.setItem(KEY_SEEN, String(Date.now())); } catch { /* private mode */ } };
+const wasAway = () => { try { const t = Number(localStorage.getItem(KEY_SEEN) ?? 0); return !t || Date.now() - t > AWAY_MS; } catch { return false; } };
+/** Fired when the site moved someone to Demo after being away (TraderApp shows a short notice). */
+export const DEMO_AFTER_AWAY = 'mw:demo-after-away';
 
 /** `live` = open a trading connection for the live balance. Off on the studio (mwasya.site has no trading). */
 export function AuthProvider({ children, live = true }: { children: ReactNode; live?: boolean }) {
@@ -72,8 +81,16 @@ export function AuthProvider({ children, live = true }: { children: ReactNode; l
       const list = await fetchAccounts();
       if (list === 'expired') return expire();
       setAccounts(list);
-      const saved = localStorage.getItem(KEY_ACCOUNT);
-      setAccountIdState((list.find((a) => a.id === saved) ?? list.find((a) => a.isVirtual) ?? list[0])?.id ?? '');
+      // Away for 2 hours or more: start on Demo whatever was picked before.
+      const away = wasAway();
+      const saved = away ? null : localStorage.getItem(KEY_ACCOUNT);
+      const pick = (list.find((a) => a.id === saved) ?? list.find((a) => a.isVirtual) ?? list[0])?.id ?? '';
+      if (away && localStorage.getItem(KEY_ACCOUNT) && localStorage.getItem(KEY_ACCOUNT) !== pick && list.find((a) => a.id === pick)?.isVirtual) {
+        localStorage.setItem(KEY_ACCOUNT, pick);
+        setTimeout(() => window.dispatchEvent(new Event(DEMO_AFTER_AWAY)), 600);
+      }
+      markSeen();
+      setAccountIdState(pick);
       setStatus('ready');
     })().catch((e: Error) => { setError(e.message || 'Something went wrong.'); setStatus('error'); });
   }, [expire, reloadMe]);
@@ -138,6 +155,24 @@ export function AuthProvider({ children, live = true }: { children: ReactNode; l
     localStorage.setItem(KEY_ACCOUNT, id);
     setAccountIdState(id);
   }, []);
+
+  useEffect(() => {
+    if (!accounts.length) return;
+    const tick = () => { if (document.visibilityState === 'visible') markSeen(); };
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') { markSeen(); return; }
+      const demo = accounts.find((a) => a.isVirtual);
+      if (wasAway() && demo && accounts.find((a) => a.id === accountId)?.isVirtual === false) {
+        localStorage.setItem(KEY_ACCOUNT, demo.id);
+        setAccountIdState(demo.id);
+        window.dispatchEvent(new Event(DEMO_AFTER_AWAY));
+      }
+      markSeen();
+    };
+    const t = setInterval(tick, 60_000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVisible); };
+  }, [accounts, accountId]);
 
   const signOut = useCallback(async () => {
     await logout();

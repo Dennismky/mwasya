@@ -13,7 +13,7 @@ import { RunPanel } from './RunPanel';
 import { RealCelebration } from './RealCelebration';
 import { PageBoundary } from '../components/PageBoundary';
 import { useBotEngine } from './botEngine';
-import { AuthProvider, PreviewAuthProvider, useAuth } from '../lib/auth';
+import { AuthProvider, DEMO_AFTER_AWAY, PreviewAuthProvider, useAuth } from '../lib/auth';
 import { reloadTenant, type Announcement, type PublishedBot, type SiteBranding, type SiteVideo } from '../lib/tenant';
 import { useBotRunner } from '../lib/useBotRunner';
 import { runPnL } from '../lib/autoTrade';
@@ -108,6 +108,13 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   const [cashier, setCashier] = useState(() => new URLSearchParams(window.location.search).get('cashier') === '1');
   useEffect(() => { if (cashier && window.location.search.includes('cashier=1')) window.history.replaceState(null, '', window.location.pathname); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [notice, setNotice] = useState('');
+  // After 2 hours away the site starts on Demo (lib/auth.tsx): say so, so the client knows before pressing Run.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const on = () => { setNotice('Welcome back. For your safety you are on your Demo account. Switch to Real with the flag at the top when you are ready.'); clearTimeout(t); t = setTimeout(() => setNotice(''), 10_000); };
+    window.addEventListener(DEMO_AFTER_AWAY, on);
+    return () => { window.removeEventListener(DEMO_AFTER_AWAY, on); clearTimeout(t); };
+  }, []);
   const location = useLocation();
   useEffect(() => {
     const nav = navRef.current, on = nav?.querySelector<HTMLElement>('.tp-tab.active');
