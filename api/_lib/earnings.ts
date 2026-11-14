@@ -9,30 +9,6 @@ export interface MarkupStats {
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-/** The Deriv app IDs of this mentor's Mwasya sites. */
-async function siteAppIds(operatorId: string): Promise<string[]> {
-  const rows = await query<{ id: string }>(`select distinct deriv_app_id as id from sites where operator_id = $1 and deriv_app_id is not null`, [operatorId]).catch(() => []);
-  return rows.map((x) => String(x.id).trim()).filter(Boolean);
-}
-
-/**
- * Deriv's markup figures cover EVERY app on the mentor's Deriv account, including apps that have nothing to do with
- * Mwasya (their own older bot sites). Count only the rows of the apps their Mwasya sites trade through.
- * No site app yet, or none of Deriv's rows is one of their site apps: 0 (only markup earned through Mwasya counts).
- */
-export function onlySiteApps(d: MarkupStats, appIds: string[]): MarkupStats {
-  const rows = (Array.isArray(d.breakdown) ? d.breakdown : []) as { app_id?: unknown; app_markup_usd?: unknown; volume_usd?: unknown; payout_usd?: unknown; contract_count?: unknown; client_count?: unknown }[];
-  const mine = rows.filter((b) => appIds.includes(String(b.app_id ?? '').trim()));
-  // No Mwasya site with a Deriv app yet: nothing this mentor earns comes through Mwasya, so it counts as 0
-  // (their other Deriv apps are none of our business).
-  const none = { ...d, total_app_markup_usd: 0, total_volume_usd: 0, total_payout_usd: 0, total_contract_count: 0, total_client_count: 0, breakdown: [] };
-  // Their site's app isn't among this Deriv account's apps (signed in with another account: Network warns): still 0.
-  if (!appIds.length || !mine.length) return none;
-  const sum = (k: keyof (typeof rows)[number]) => mine.reduce((t, b) => t + (Number(b[k]) || 0), 0);
-  return { ...d, total_app_markup_usd: sum('app_markup_usd'), total_volume_usd: sum('volume_usd'), total_payout_usd: sum('payout_usd'),
-    total_contract_count: sum('contract_count'), total_client_count: sum('client_count'), breakdown: mine };
-}
-
 /** Save a mentor's last-30-day markup so the owner/uplines can see it. */
 /** The mentor's whole Deriv markup over 30 days (every app): their record, used to decide how to charge them. */
 export async function saveEarnings(operatorId: string, d: MarkupStats): Promise<void> {
@@ -132,7 +108,6 @@ export async function snapshotDays(operatorId: string, token: string, limit = DA
       return at === undefined || at < Date.parse(`${d}T00:00:00Z`) + 864e5 + SETTLE_MS;
     }).slice(0, limit);
     let done = 0;
-    const apps = await siteAppIds(operatorId);
     for (let i = 0; i < need.length; i += AT_ONCE) {
       const batch = need.slice(i, i + AT_ONCE);
       const got = await Promise.all(batch.map(async (day) => {
@@ -153,8 +128,8 @@ export async function snapshotDays(operatorId: string, token: string, limit = DA
           return null;
         }
         const raw = ((await r.json().catch(() => ({}))) as { data?: MarkupStats }).data;
-        // appIds: every app Deriv listed (shows the owner which apps the account has); the money: Mwasya sites' apps only.
-        const d = raw ? onlySiteApps(raw, apps) : raw;
+        // The mentor's whole Deriv markup (every app on their account), as Deriv reports it.
+        const d = raw;
         if (isToday) await recordSync(operatorId, d && raw
           ? { ok: true, status: r.status, appIds: appIdsOf(raw), todayUsd: Number(d.total_app_markup_usd ?? 0) }
           : { ok: false, status: r.status, reason: 'Deriv answered without data' }).catch(() => undefined);
