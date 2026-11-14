@@ -136,7 +136,8 @@ export function Toaster() {
 }
 
 /* ---------- 3D confirm box: `if (await confirm3d('Clear everything?', {...})) …` from anywhere ---------- */
-interface AskOpts { title?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string }
+/** plain: a simple card (no 3D). Client sites always get the plain card. */
+interface AskOpts { title?: string; ok?: string; cancel?: string; danger?: boolean; icon?: string; plain?: boolean }
 interface Ask extends AskOpts { text: string; done: (yes: boolean) => void }
 let ask: ((a: Ask) => void) | null = null;
 /** Our own confirm box (3D, branded), instead of the browser's plain one. Resolves true on the main button. */
@@ -163,6 +164,23 @@ function Confirmer() {
     return () => window.removeEventListener('keydown', onKey);
   }); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cur) return null;
+  // EDIT HERE: client sites (and anything asking for it) get a plain card instead of the 3D one.
+  const site = document.querySelector('.tp');
+  if (cur.plain ?? Boolean(site)) {
+    const dark = Boolean(site?.classList.contains('tp-dark'));
+    return (
+      <div className={`cp-wrap ${out ? 'out' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="c3-title" aria-describedby="c3-text" onClick={() => close(false)}>
+        <div className={`cp-card ${dark ? 'dark' : ''}`} onClick={(e) => e.stopPropagation()}>
+          <h2 id="c3-title">{cur.title ?? 'Are you sure?'}</h2>
+          <p id="c3-text">{cur.text}</p>
+          <div className="cp-actions">
+            <button className="cp-cancel" onClick={() => close(false)}>{cur.cancel ?? 'Cancel'}</button>
+            <button ref={okRef} className={`cp-ok ${cur.danger ? 'danger' : ''}`} onClick={() => close(true)}>{cur.ok ?? 'Yes'}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     // EDIT HERE: the 3D confirm box (styles: .c3-*). Flips up from the back, the icon floats, the main button glows.
     <div className={`c3-wrap ${out ? 'out' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="c3-title" aria-describedby="c3-text" onClick={() => close(false)}>
