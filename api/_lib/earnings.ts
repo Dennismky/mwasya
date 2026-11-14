@@ -34,8 +34,8 @@ export function onlySiteApps(d: MarkupStats, appIds: string[]): MarkupStats {
 }
 
 /** Save a mentor's last-30-day markup so the owner/uplines can see it. */
-export async function saveEarnings(operatorId: string, all: MarkupStats): Promise<void> {
-  const d = onlySiteApps(all, await siteAppIds(operatorId));
+/** The mentor's whole Deriv markup over 30 days (every app): their record, used to decide how to charge them. */
+export async function saveEarnings(operatorId: string, d: MarkupStats): Promise<void> {
   await query(
     `insert into operator_earnings (operator_id, markup_30d, volume_30d, contracts_30d, clients_30d, breakdown, fetched_at)
      values ($1, $2, $3, $4, $5, $6, now())
@@ -64,7 +64,11 @@ export function ensureDailyTable(): Promise<unknown> {
       operator_id uuid not null references operators(id) on delete cascade, day date not null,
       markup_usd numeric not null default 0, volume_usd numeric not null default 0,
       contracts integer not null default 0, clients integer not null default 0,
-      fetched_at timestamptz not null default now(), primary key (operator_id, day))`).catch((e) => { dailyReady = null; throw e; });
+      fetched_at timestamptz not null default now(), primary key (operator_id, day))`)
+    // all_markup_usd: the mentor's markup across EVERY app on their Deriv account (their record, to set charges);
+    // markup_usd stays the part earned through their Mwasya sites' apps only.
+    .then(() => query(`alter table operator_daily_earnings add column if not exists all_markup_usd numeric`))
+    .catch((e) => { dailyReady = null; throw e; });
   return dailyReady;
 }
 
@@ -154,18 +158,18 @@ export async function snapshotDays(operatorId: string, token: string, limit = DA
         if (isToday) await recordSync(operatorId, d && raw
           ? { ok: true, status: r.status, appIds: appIdsOf(raw), todayUsd: Number(d.total_app_markup_usd ?? 0) }
           : { ok: false, status: r.status, reason: 'Deriv answered without data' }).catch(() => undefined);
-        return d ? { day, d } : null;
+        return d && raw ? { day, d, all: Number(raw.total_app_markup_usd ?? 0) } : null;
       }));
       if (got.every((x) => x === null)) break; // no earnings access with this login: stop asking
       for (const g of got) {
         if (!g) continue;
         await query(
-          `insert into operator_daily_earnings (operator_id, day, markup_usd, volume_usd, contracts, clients, fetched_at)
-           values ($1, $2::date, $3, $4, $5, $6, now())
+          `insert into operator_daily_earnings (operator_id, day, markup_usd, volume_usd, contracts, clients, all_markup_usd, fetched_at)
+           values ($1, $2::date, $3, $4, $5, $6, $7, now())
            on conflict (operator_id, day) do update set markup_usd = excluded.markup_usd, volume_usd = excluded.volume_usd,
-             contracts = excluded.contracts, clients = excluded.clients, fetched_at = now()`,
+             contracts = excluded.contracts, clients = excluded.clients, all_markup_usd = excluded.all_markup_usd, fetched_at = now()`,
           [operatorId, g.day, Number(g.d.total_app_markup_usd ?? 0), Number(g.d.total_volume_usd ?? 0),
-            Math.round(Number(g.d.total_contract_count ?? 0)), Math.round(Number(g.d.total_client_count ?? 0))]);
+            Math.round(Number(g.d.total_contract_count ?? 0)), Math.round(Number(g.d.total_client_count ?? 0)), g.all]);
         done++;
       }
     }
@@ -187,14 +191,13 @@ function monthRange(offset: number): { month: string; from: string; to: string }
 
 /** Store this and last calendar month's markup (used for % fees and for the owner to verify payments). */
 export async function snapshotMonths(operatorId: string, token: string): Promise<void> {
-  const apps = await siteAppIds(operatorId);
+  // Whole Deriv markup (every app): the record used for % fees and to decide how to charge a mentor.
   for (const off of [0, -1]) {
     const { month, from, to } = monthRange(off);
     const r = await derivFetch(`/applications/v1/markup-statistics?date_from=${from}&date_to=${to}`, token);
     if (!r.ok) return;
-    const raw = ((await r.json()) as { data?: MarkupStats }).data;
-    if (!raw) return;
-    const d = onlySiteApps(raw, apps);
+    const d = ((await r.json()) as { data?: MarkupStats }).data;
+    if (!d) return;
     await query(
       `insert into operator_monthly_earnings (operator_id, month, markup_usd, volume_usd, contracts, clients, fetched_at)
        values ($1, $2, $3, $4, $5, $6, now())

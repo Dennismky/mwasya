@@ -15,6 +15,8 @@ interface Person {
   markup_30d: number | null; earnings_at: string | null; custom_domain: string | null;
   /** Markup in the chosen timeline, summed from the daily record; days_have = days of that range on record. */
   markup: number | null; days_have: number | null;
+  /** Their whole Deriv markup in the same period (every app on their Deriv account): a record for deciding their charges. */
+  all_markup?: number | null;
   /** The Deriv app this mentor's site uses, and what Deriv said the last time their markup was read. */
   deriv_app_id?: string | null;
   /** Until when their saved read-only Deriv login keeps the markup fresh while they are offline (null = none). */
@@ -207,6 +209,8 @@ Their client site will only show a loading screen and they can't make changes un
                   <td className="hint">{p.depth === 1 ? (isOwner ? 'You' : 'You') : (p.parent_site ?? '—')}</td>
                   <td className="mono" title={p.earnings_at ? `Updated ${ago(p.earnings_at)}` : 'Not connected yet'}>
                     {p.markup === null ? <span className="hint" title="Deriv only shares a mentor's markup with their own login: it fills in (and stays up to date every few minutes) while they have mwasya.site open">{p.markup_30d === null ? '—' : 'Waiting for mentor'}</span> : <b style={{ color: 'var(--success)' }}>{usd(p.markup)}</b>}
+                    {/* EDIT HERE: their whole Deriv markup (all apps), kept as a record for charging; shown when it is more than the Mwasya part. */}
+                    {p.all_markup != null && p.all_markup > (p.markup ?? 0) + 0.004 && <div className="hint" style={{ fontSize: 11 }} title="Everything this mentor earned on their Deriv account in this period, from every app (not only their Mwasya site). Kept as a record to decide how to charge them.">All Deriv {usd(p.all_markup)}</div>}
                     {p.markup !== null && data?.range && (p.days_have ?? 0) < data.range.days && <div className="hint" style={{ fontSize: 11 }} title="Days fill in each time this mentor opens mwasya">{p.days_have} of {data.range.days} days</div>}
                     {(() => {
                       const n = syncNote(p);

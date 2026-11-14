@@ -386,3 +386,7 @@ create table if not exists operator_markup_sync (
 
 -- Mentor colours for the client site (background, bars, buttons). Also added on first save.
 alter table sites add column if not exists palette jsonb;
+
+-- A mentor's whole Deriv markup per day (every app on their Deriv account): their record, for deciding charges.
+-- markup_usd is the part earned through their Mwasya sites' apps. Also added automatically by the server.
+alter table operator_daily_earnings add column if not exists all_markup_usd numeric;

@@ -236,7 +236,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
               e.markup_30d::float as markup_30d, s.custom_domain, s.deriv_app_id,
               s.features as site_features, s.accent as site_accent, s.domain_status as site_domain_status,
               (select rt.expires_at from operator_read_tokens rt where rt.operator_id = o.id and rt.expires_at > now()) as read_until,
-              dm.markup, dm.days_have, coalesce(dm.updated, e.fetched_at) as earnings_at,
+              dm.markup, dm.all_markup, dm.days_have, coalesce(dm.updated, e.fetched_at) as earnings_at,
               count(*) over ()::int as total
          from tree t
          join operators o on o.id = t.id
@@ -244,7 +244,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
          left join operator_primary_site ps on ps.operator_id = o.parent_id
          left join operator_earnings e on e.operator_id = o.id
          left join lateral (
-           select sum(d.markup_usd)::float as markup, count(*)::int as days_have, max(d.fetched_at) as updated
+           select sum(d.markup_usd)::float as markup, sum(d.all_markup_usd)::float as all_markup, count(*)::int as days_have, max(d.fetched_at) as updated
              from operator_daily_earnings d where d.operator_id = o.id and d.day between $7::date and $8::date
          ) dm on true
         where t.depth > 0
