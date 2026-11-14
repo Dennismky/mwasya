@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { toast } from '../components/motion';
 import { deleteSite } from '../lib/deleteSite';
+import { confirm3d } from '../components/motion';
 import { useAuth } from '../lib/auth';
 import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 import { SearchBox } from '../components/SearchBox';
@@ -50,6 +51,30 @@ function syncNote(p: Person): { tone: 'ok' | 'warn' | 'bad'; text: string; tip: 
   }
   return { tone: 'ok', text: `Deriv today ${usd(Number(s.today_usd ?? 0))} · checked ${ago(s.at)}`, tip: `Read from Deriv with the mentor's own login${apps.length ? ` (apps ${apps.join(', ')})` : ''}.` };
 }
+/**
+ * "NEW" on people who registered since you last looked: a glowing border and a NEW tag until you click their row.
+ * Remembered in this browser. The first time, anyone who joined in the last NEW_FIRST_DAYS days counts as new.
+ */
+// EDIT HERE: how many days back count as new the very first time.
+const NEW_FIRST_DAYS = 3;
+const NEW_KEY = 'mw_nw_new';
+function useNewPeople() {
+  const [state, setState] = useState<{ since: number; seen: string[] }>(() => {
+    try { const v = JSON.parse(localStorage.getItem(NEW_KEY) ?? 'null'); if (v && typeof v.since === 'number' && Array.isArray(v.seen)) return v; } catch { /* first time */ }
+    const first = { since: Date.now() - NEW_FIRST_DAYS * 864e5, seen: [] as string[] };
+    try { localStorage.setItem(NEW_KEY, JSON.stringify(first)); } catch { /* private mode */ }
+    return first;
+  });
+  const isNew = (p: { id: string; created_at: string }) => Date.parse(p.created_at) > state.since && !state.seen.includes(p.id);
+  const markSeen = (id: string) => setState((s) => {
+    if (s.seen.includes(id)) return s;
+    const next = { since: s.since, seen: [...s.seen, id].slice(-500) };
+    try { localStorage.setItem(NEW_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
+  return { isNew, markSeen };
+}
+
 interface Summary { people: number; sites: number; suspended: number; paying: number; markup_30d: number; markup: number }
 const usd = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(n) < 1 ? 4 : 2 })}`;
 const ago = (s: string) => {
@@ -88,6 +113,7 @@ export default function Network() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const fresh = useNewPeople();
 
   // Debounced search: one request per pause in typing, not per keystroke.
   useEffect(() => {
@@ -116,6 +142,23 @@ export default function Network() {
   }, [page, scope, query, status, range, auth]);
 
   useEffect(() => { if (auth.operator) void load(); }, [load, auth.operator]);
+
+  // Owner: terminate (delete) an account. Asks first; it can't be undone.
+  const terminate = async (p: Person) => {
+    const name = p.site_name ?? p.subdomain ?? (p.accounts ? p.accounts.split(',')[0] : 'this person');
+    const ok = await confirm3d(`${name}'s account is deleted${p.site_id ? ' with their site (its domain stops loading)' : ''}, plus their bots, invite links and records. People they invited move up under you. If they sign in again they start as a new mentor. This can't be undone.`,
+      { title: `Terminate ${name}?`, ok: 'Terminate', cancel: 'Keep', danger: true, icon: '⛔' });
+    if (!ok) return;
+    setSwitching(p.id); setError('');
+    try {
+      const r = await fetch(`/api/network/${p.id}`, { method: 'DELETE', credentials: 'same-origin' });
+      if (r.status === 401) return auth.expire();
+      if (!r.ok) throw new Error(`Could not terminate ${name}.`);
+      toast(`${name} terminated`);
+      if (selected === p.id) setSelected(null);
+      void load();
+    } catch (e) { setError((e as Error).message); } finally { setSwitching(null); }
+  };
 
   // Owner's Active / Suspended switch on each row. Suspended: that mentor's client site only shows its loading screen.
   const [switching, setSwitching] = useState<string | null>(null);
@@ -200,8 +243,9 @@ Their client site will only show a loading screen and they can't make changes un
             </thead>
             <tbody>
               {data?.people.map((p) => (
-                <tr key={p.id} onClick={() => setSelected(p.id)} style={{ cursor: 'pointer', background: selected === p.id ? 'var(--primary-tint)' : undefined }}>
+                <tr key={p.id} className={fresh.isNew(p) ? 'nw-new' : undefined} onClick={() => { fresh.markSeen(p.id); setSelected(p.id); }} style={{ cursor: 'pointer', background: selected === p.id ? 'var(--primary-tint)' : undefined }}>
                   <td>
+                    {fresh.isNew(p) && <span className="nw-new-tag">NEW</span>}
                     <b>{p.site_name ?? <span className="muted">No site yet</span>}</b>
                     {p.subdomain && <div className="hint mono">{p.custom_domain ?? `${p.subdomain}.mwasya.site`}</div>}
                   </td>
@@ -231,7 +275,11 @@ Their client site will only show a loading screen and they can't make changes un
                         title={p.status === 'active' ? 'Active: click to suspend' : 'Suspended: click to reactivate'} onClick={() => void setActive(p, p.status !== 'active')}>
                         <span className="nw-knob" aria-hidden="true" /><b>{switching === p.id ? '…' : p.status === 'active' ? 'Active' : 'Suspended'}</b>
                       </button>
-                    ) : <span className={`badge ${p.status === 'active' ? 'badge-green' : ''}`} style={p.status === 'suspended' ? { background: 'var(--danger-tint)', color: 'var(--danger)' } : undefined}>{p.status}</span>}
+                    ) : null}
+                    {/* EDIT HERE: owner: terminate (delete) this mentor's account, e.g. someone who signed in and did nothing. */}
+                    {isOwner && p.role !== 'owner'
+                      ? <button className="nw-term" disabled={switching === p.id} title="Terminate: delete this account" onClick={() => void terminate(p)}>Terminate</button>
+                      : <span className={`badge ${p.status === 'active' ? 'badge-green' : ''}`} style={p.status === 'suspended' ? { background: 'var(--danger-tint)', color: 'var(--danger)' } : undefined}>{p.status}</span>}
                   </td>
                 </tr>
               ))}

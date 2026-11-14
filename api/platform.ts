@@ -344,6 +344,20 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     }
     return res.status(422).json({ error: 'invalid_action' });
   }
+  // Owner: terminate a mentor's account (e.g. someone who signed in and did nothing). Their sites, bots, invites and
+  // records go with it (cascades); custom domains are released; people they invited move up under you.
+  // If they sign in again later they start as a brand-new mentor.
+  if (req.method === 'DELETE') {
+    if (op.role !== 'owner') return res.status(403).json({ error: 'owner_only' });
+    const [target] = await query<{ id: string; role: string }>(`select id, role from operators where id = $1`, [id]);
+    if (!target || target.role === 'owner' || target.id === op.id) return res.status(404).json({ error: 'not_found' });
+    const sites = await query<{ id: string; name: string; custom_domain: string | null }>(`select id, name, custom_domain from sites where operator_id = $1`, [id]);
+    for (const s of sites) if (s.custom_domain) await removeDomain(s.custom_domain).catch(() => undefined);
+    const [acct] = await query<{ account_id: string }>(`select account_id from operator_accounts where operator_id = $1 limit 1`, [id]).catch(() => []);
+    await query(`delete from operators where id = $1`, [id]);
+    await audit(op.id, 'operator.terminate', null, { operatorId: id, account: acct?.account_id ?? null, sites: sites.map((s) => s.name) });
+    return res.status(204).end();
+  }
   return res.status(405).json({ error: 'method_not_allowed' });
 }
 
