@@ -42,6 +42,11 @@ export default function App() {
   const onPlatform = /^(www\.)?mwasya\.site$/.test(window.location.hostname);
   if (!tenant || tenant.kind === 'held') return <Loader label="Loading" mark={onPlatform ? undefined : ''} />;
 
+  // Own-domain-only client reached on its old .mwasya.site address: go to its own domain (same page).
+  if (tenant.kind === 'unknown' && tenant.redirect) {
+    window.location.replace(tenant.redirect + window.location.pathname + window.location.search);
+    return <Loader label="Loading" mark="" />;
+  }
   if (tenant.kind === 'unknown') {
     return (
       <main className="login-bg">

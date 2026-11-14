@@ -4107,3 +4107,11 @@ h1 { line-height: 1.12; }
 .nw-table td:last-child { min-width: 132px; }
 .nw-table td:last-child .nw-term { display: block; margin: 6px 0 0; }
 .nw-term-btn { color: var(--danger) !important; border-color: color-mix(in srgb, var(--danger) 40%, transparent) !important; }
+
+/* Own-domain-only clients: a tag on their Network row and the owner switch in their details. */
+.nw-own { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: #EEF2FF; color: #4338CA; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; vertical-align: middle; }
+[data-theme="dark"] .nw-own { background: rgba(99, 102, 241, .18); color: #A5B4FC; }
+.sc-own { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sc-own input { position: absolute; opacity: 0; pointer-events: none; }
+.sc-own input:checked + .bw-switch { background: var(--primary); }
+.sc-own input:checked + .bw-switch::after { transform: translateX(16px); }

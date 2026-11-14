@@ -12,6 +12,8 @@ interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
   paid_until: string | null; created_at: string; last_login_at: string | null;
   site_id: string | null; site_name: string | null; subdomain: string | null; site_status: string | null;
+  /** Own-domain-only client: no .mwasya.site address (owner switch in their details). */
+  domain_only?: boolean;
   parent_site: string | null; parent_subdomain: string | null; accounts: string | null;
   bots_published: number; direct_children: number; clients: number;
   markup_30d: number | null; earnings_at: string | null; custom_domain: string | null;
@@ -89,7 +91,7 @@ interface Detail {
   person: Person & { phone: string | null; deriv_app_id: string | null; markup: string | null };
   accounts: { account_id: string; account_type: string; currency: string | null }[];
   bots: { id: string; name: string; risk: string; status: string; updated_at: string }[];
-  sites: { id: string; name: string; subdomain: string; custom_domain: string | null; status: string; client_logins: number; last_login: string | null; clients: number; active_7d: number; new_30d: number }[];
+  sites: { id: string; name: string; subdomain: string; custom_domain: string | null; status: string; client_logins: number; last_login: string | null; clients: number; active_7d: number; new_30d: number; domain_only?: boolean; domain_status?: string }[];
   payments: { id: string; amount: number; status: string; mpesa_receipt: string | null; phone: string; created_at: string }[];
   history: { action: string; meta: Record<string, unknown>; created_at: string }[];
   earnings: { markup_30d: number; volume_30d: number; contracts_30d: number; clients_30d: number; fetched_at: string } | null;
@@ -250,7 +252,8 @@ Their client site will only show a loading screen and they can't make changes un
                   <td>
                     {fresh.isNew(p) && <span className="nw-new-tag">NEW</span>}
                     <b>{p.site_name ?? <span className="muted">No site yet</span>}</b>
-                    {p.subdomain && <div className="hint mono">{p.custom_domain ?? `${p.subdomain}.mwasya.site`}</div>}
+                    {p.domain_only && <span className="nw-own" title="Own-domain-only client: no .mwasya.site address">Own domain</span>}
+                    {p.subdomain && <div className="hint mono">{p.custom_domain ?? (p.domain_only ? 'Own domain not connected yet' : `${p.subdomain}.mwasya.site`)}</div>}
                   </td>
                   {isOwner && <td onClick={(e) => e.stopPropagation()}><SetupLights p={p} /></td>}
                   <td className="mono hint">{p.accounts ?? '—'}</td>
@@ -537,6 +540,16 @@ function Fact({ k, v }: { k: string; v: string }) {
 }
 
 /** A mentor's sites with their client numbers. "Show more" opens the full list. */
+/** Owner: switch a site to own-domain-only (or back). Returns true when it changed. */
+async function setDomainOnly(s: { id: string; name: string; custom_domain: string | null }, on: boolean): Promise<boolean> {
+  if (on && !(await confirm3d(`${s.name} will no longer open on its .mwasya.site address. Visitors there are sent to ${s.custom_domain ?? 'its own domain (once it is connected)'}; until a domain is connected and live, the site is not reachable at all.`,
+    { title: `Own domain only for ${s.name}?`, ok: 'Turn on', cancel: 'Cancel', icon: '🌐' }))) return false;
+  const r = await fetch(`/api/sites/${s.id}/domain-only`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ on }) });
+  if (!r.ok) { toast('Could not change that site.'); return false; }
+  toast(on ? `${s.name}: own domain only` : `${s.name}: .mwasya.site address back on`);
+  return true;
+}
+
 function SitesClients({ sites, isOwner, onDeleted }: { sites: Detail['sites']; isOwner?: boolean; onDeleted?: () => void }) {
   const [all, setAll] = useState(false);
   const shown = all ? sites : sites.slice(0, 3);
@@ -563,6 +576,13 @@ function SitesClients({ sites, isOwner, onDeleted }: { sites: Detail['sites']; i
               </div>
               <span className="hint sc-last">{s.last_login ? `Last client login ${fmtDate(s.last_login)}` : 'No client logins yet'}</span>
               {/* EDIT HERE: owner only: delete this site. */}
+              {/* EDIT HERE: owner: own-domain-only switch (a separate client whose site lives only on their own domain). */}
+              {isOwner && (
+                <label className="sc-own" title="On: the site is served only on its own domain, never on .mwasya.site">
+                  <input type="checkbox" checked={!!s.domain_only} onChange={(e) => void setDomainOnly(s, e.target.checked).then((ok) => { if (ok) onDeleted?.(); })} />
+                  <span className="bw-switch" aria-hidden="true" /> Own domain only{s.domain_only && !(s.custom_domain && s.domain_status === 'verified') ? ' · domain not live yet' : ''}
+                </label>
+              )}
               {isOwner && <button className="btn btn-secondary sc-del" onClick={() => void deleteSite(s).then((ok) => { if (ok) onDeleted?.(); })}>Delete site</button>}
             </div>
           ))}

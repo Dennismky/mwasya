@@ -29,7 +29,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     if (t.kind === 'unknown') {
       res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=30');
-      return res.status(200).json({ kind: 'unknown', host: t.host });
+      return res.status(200).json({ kind: 'unknown', host: t.host, ...(t.redirect ? { redirect: t.redirect } : {}) });
     }
     const bots = await query<{ id: string; name: string; spec: unknown; risk: string; updated_at: string }>(
       `select id, name, spec, risk, updated_at from bots where operator_id = $1 and status = 'published' order by updated_at desc limit 50`,

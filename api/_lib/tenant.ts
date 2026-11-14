@@ -30,7 +30,8 @@ export function requestHost(req: VercelRequest): string {
 }
 
 /** `held`: the site exists but its owner is suspended or unpaid. It is never served; the address just keeps loading. */
-export type Tenant = { kind: 'platform'; host: string } | { kind: 'site'; host: string; site: SiteRow } | { kind: 'held'; host: string } | { kind: 'unknown'; host: string };
+/** `redirect` (on unknown): this address belongs to an own-domain-only site; send the visitor to its own domain. */
+export type Tenant = { kind: 'platform'; host: string } | { kind: 'site'; host: string; site: SiteRow } | { kind: 'held'; host: string } | { kind: 'unknown'; host: string; redirect?: string };
 
 /** Hosts that serve the mentor studio itself. */
 export function isPlatformHost(host: string): boolean {
@@ -61,7 +62,12 @@ export async function resolveTenant(req: VercelRequest): Promise<Tenant> {
   if (host.endsWith(`.${ROOT_DOMAIN}`) || local) {
     const sub = local ? host.slice(0, -'.localhost'.length) : host.slice(0, -(ROOT_DOMAIN.length + 1));
     if (sub.includes('.')) return { kind: 'unknown', host };
-    const [site] = await query<SiteRow>(`select ${S_COLS} ${LIVE_SITE} and s.subdomain = $1`, [sub]);
+    const [site] = await query<SiteRow & { domain_only: string | null }>(`select ${S_COLS}, to_jsonb(s)->>'domain_only' as domain_only ${LIVE_SITE} and s.subdomain = $1`, [sub]);
+    // Own-domain-only clients (set by the owner): their .mwasya.site address never serves the site. Once their own domain
+    // is verified, visitors are sent there; before that, nothing is served on the Mwasya address.
+    if (site && site.domain_only === 'true') {
+      return site.custom_domain && site.domain_status === 'verified' ? { kind: 'unknown', host, redirect: `https://${site.custom_domain}` } : { kind: 'unknown', host };
+    }
     return site ? { kind: 'site', host, site } : held('s.subdomain = $1', [sub], host);
   }
 

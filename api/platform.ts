@@ -228,6 +228,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
        )
        select o.id, o.parent_id, t.depth, o.role, o.status, o.paid_until, o.created_at, o.last_login_at,
               s.id as site_id, s.name as site_name, s.subdomain, s.status as site_status,
+              (select coalesce((to_jsonb(x)->>'domain_only')::boolean, false) from sites x where x.id = s.id) as domain_only,
               ps.name as parent_site, ps.subdomain as parent_subdomain,
               (select string_agg(a.account_id, ', ' order by a.account_type) from operator_accounts a where a.operator_id = o.id) as accounts,
               (select count(*) from bots b where b.operator_id = o.id and b.status = 'published')::int as bots_published,
@@ -309,6 +310,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     // Every site this mentor runs, with its client numbers (unique clients, active this week, logins).
     const sites = await query(
       `select s.id, s.name, s.subdomain, s.custom_domain, s.status, s.client_logins, greatest(s.sub_login_at, s.domain_login_at) as last_login,
+              coalesce((to_jsonb(s)->>'domain_only')::boolean, false) as domain_only, s.domain_status,
               (select count(*) from site_clients c where c.site_id = s.id)::int as clients,
               (select count(*) from site_clients c where c.site_id = s.id and c.last_seen > now() - interval '7 days')::int as active_7d,
               (select count(*) from site_clients c where c.site_id = s.id and c.first_seen > now() - interval '30 days')::int as new_30d
@@ -957,10 +959,13 @@ const TEMPLATES = ['workspace', 'bothub', 'signaldesk', 'chartfloor', 'primedesk
 const PALETTE_KEYS = ['bg', 'bar', 'cta'] as const;
 let paletteReady: Promise<unknown> | null = null;
 /** The palette column is added the first time a mentor saves colours (reads work before it exists: see SITE_FULL). */
+let domainOnlyReady: Promise<unknown> | null = null;
+/** The domain_only column is added the first time the owner uses the switch (reads work before: see SITE_FULL). */
+const ensureDomainOnly = () => (domainOnlyReady ??= query(`alter table sites add column if not exists domain_only boolean not null default false`).catch((e) => { domainOnlyReady = null; throw e; }));
 const ensurePalette = () => (paletteReady ??= query(`alter table sites add column if not exists palette jsonb`).catch((e) => { paletteReady = null; throw e; }));
 const SITE_FULL = `id, operator_id, name, subdomain, tagline, accent, theme, template, layout, features, free_bots, deriv_app_id, markup::float as markup, status,
   custom_domain, domain_status, (logo is not null) as has_logo, client_logins, sub_login_at, domain_login_at, created_at, updated_at,
-  to_jsonb(sites)->'palette' as palette`;
+  to_jsonb(sites)->'palette' as palette, coalesce((to_jsonb(sites)->>'domain_only')::boolean, false) as domain_only`;
 
 interface SiteFull {
   id: string; operator_id: string; name: string; subdomain: string; tagline: string | null; accent: string; theme: string; template: string; layout: string;
@@ -968,6 +973,8 @@ interface SiteFull {
   custom_domain: string | null; domain_status: string; has_logo: boolean; created_at: string; updated_at: string;
   client_logins: number; sub_login_at: string | null; domain_login_at: string | null;
   palette: Partial<Record<(typeof PALETTE_KEYS)[number], string>> | null;
+  /** Own-domain-only client (owner sets it): never served on <sub>.mwasya.site, only on their own domain. */
+  domain_only: boolean;
 }
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/deriv/g, '').slice(0, 30) || 'site';
@@ -990,7 +997,7 @@ function siteView(s: SiteFull) {
   if (s.custom_domain && s.domain_status !== 'verified') needs.push('dns');
   return {
     ...s,
-    url: s.custom_domain && s.domain_status === 'verified' ? `https://${s.custom_domain}` : `https://${s.subdomain}.${ROOT_DOMAIN}`,
+    url: s.custom_domain && (s.domain_status === 'verified' || s.domain_only) ? `https://${s.custom_domain}` : `https://${s.subdomain}.${ROOT_DOMAIN}`,
     subdomainUrl: `https://${s.subdomain}.${ROOT_DOMAIN}`,
     logoUrl: s.has_logo ? `/api/sites/logo?id=${s.id}&v=${Date.parse(s.updated_at)}` : null,
     needs,
@@ -1103,14 +1110,23 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
   const ownerRead = op.role === 'owner' && req.method === 'GET' && (!action || action === 'socials') && isUuid(id);
   // The owner may also DELETE any mentor's site (e.g. someone who isn't a client). Only the site goes: the mentor's account stays.
   const ownerDelete = op.role === 'owner' && req.method === 'DELETE' && !action;
+  const ownerSwitch = op.role === 'owner' && req.method === 'POST' && action === 'domain-only';
   if (req.method === 'GET' && !action) await recheckDomains('id = $1 and ($3::boolean or operator_id = $2)', [id, op.id, ownerRead]);
-  const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead || ownerDelete]);
+  const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead || ownerDelete || ownerSwitch]);
   if (!site) return res.status(404).json({ error: 'not_found' });
   if (ownerRead && !action && site.operator_id !== op.id) {
     await audit(op.id, 'site.view_as_client', site.operator_id, { siteId: id });
     return res.status(200).json({ site: siteView(site) });
   }
 
+  // Owner: make a site own-domain-only (a separate client: no .mwasya.site address) or normal again.
+  if (ownerSwitch) {
+    await ensureDomainOnly();
+    const on = Boolean((req.body ?? {}).on);
+    const [s] = await query<SiteFull>(`update sites set domain_only = $2, updated_at = now() where id = $1 returning ${SITE_FULL}`, [id, on]);
+    await audit(op.id, on ? 'site.domain_only.on' : 'site.domain_only.off', site.operator_id, { siteId: id, name: site.name });
+    return res.status(200).json({ site: siteView(s) });
+  }
   if (action === 'domain') return await siteDomain(req, res, op, site);
 
   if (action === 'publish' && req.method === 'POST') {

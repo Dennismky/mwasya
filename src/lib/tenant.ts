@@ -15,7 +15,7 @@ export type Tenant =
   | { kind: 'platform'; appId: string | null; earningsScope?: boolean }
   | { kind: 'site'; site: SiteBranding; bots: PublishedBot[]; xmlBots?: { id: string; name: string; description: string }[]; announcements?: Announcement[]; videos?: SiteVideo[]; socials?: Socials }
   | { kind: 'held' } // owner suspended or unpaid: the site only shows its loading screen
-  | { kind: 'unknown'; host?: string };
+  | { kind: 'unknown'; host?: string; redirect?: string }; // redirect: an own-domain-only site's real address
 
 let cached: Promise<Tenant> | undefined;
 

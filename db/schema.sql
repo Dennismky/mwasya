@@ -390,3 +390,6 @@ alter table sites add column if not exists palette jsonb;
 -- A mentor's whole Deriv markup per day (every app on their Deriv account): their record, for deciding charges.
 -- markup_usd is the part earned through their Mwasya sites' apps. Also added automatically by the server.
 alter table operator_daily_earnings add column if not exists all_markup_usd numeric;
+
+-- Own-domain-only clients (owner sets it on Network): never served on <sub>.mwasya.site, only on their own domain.
+alter table sites add column if not exists domain_only boolean not null default false;
