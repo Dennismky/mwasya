@@ -4131,3 +4131,53 @@ h1 { line-height: 1.12; }
 .cp-ok { border: 0; background: #2A9D8F; color: #fff; }
 .cp-ok.danger { background: #E5484D; }
 .cp-actions button:hover { filter: brightness(1.06); }
+
+/* Manual Trader panel (mt3): light grey sheet, white field rows, flat Buy. On phones it sits under the chart as a sheet. */
+.mt3 { gap: 8px; padding: 12px; border-radius: 14px; background: #F2F3F4; color: #333; align-self: start; }
+.tp-dark .mt3 { background: #151A2C; color: #E6ECF5; }
+.mt3 > * { order: 0 !important; }
+.mt3-handle { display: none; width: 40px; height: 4px; margin: 0 auto 2px; border-radius: 4px; background: #C9CDD3; }
+.mt3-learn { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 11.5px; color: #555; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.tp-dark .mt3-learn { color: #AEB7C7; }
+.mt3-about { margin: 0; padding: 10px 12px; border-radius: 8px; background: #fff; font-size: 13px; line-height: 1.5; }
+.tp-dark .mt3-about { background: #1E2438; }
+.mt3-field { background: #fff; border: 0; border-radius: 6px; padding: 10px 12px; color: inherit; }
+.tp-dark .mt3-field { background: #1E2438; }
+.mt3-col { display: flex; flex-direction: column; gap: 8px; }
+.mt3-lbl { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: #666; }
+.tp-dark .mt3-lbl { color: #AEB7C7; }
+.mt3-row { display: flex; gap: 8px; }
+.mt3-row > .mt2-type { flex: 1; min-width: 0; }
+.mt3 .mt2-type-btn.mt3-field { height: 46px; padding: 0 12px; gap: 10px; box-shadow: none; }
+.mt3 .mt2-type-btn.mt3-field:hover, .mt3 .mt2-type-btn.mt3-field[aria-expanded="true"] { box-shadow: 0 0 0 1px #C9CDD3; }
+.mt3 .mt2-type-btn b { font-size: 14.5px; font-weight: 700; }
+.mt3-type-ic { display: grid; place-items: center; width: 26px; height: 26px; }
+.mt3-mini { display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 10px; flex: none; }
+.mt3-mini select { border: 0; background: none; font: inherit; font-weight: 700; font-size: 14px; color: inherit; cursor: pointer; outline: 0; }
+.tp-dark .mt3-mini select option { background: #1E2438; }
+.mt3-stake.mt2-stake { border: 0; padding: 0 12px 0 4px; height: 50px; overflow: visible; }
+.mt3-stake button { width: 40px; height: 40px; font-size: 24px; font-weight: 500; color: inherit; border-radius: 6px; }
+.mt3-stake input { height: 40px; font-size: 16px; font-family: inherit; }
+.mt3-stake > span { color: #666; font-weight: 500; padding-right: 2px; }
+.mt3-stake em { margin-left: 10px; font-style: normal; color: #9AA0A8; font-size: 14px; }
+.tp-dark .mt3-stake > span { color: #AEB7C7; }
+.mt3-tp { display: flex; align-items: center; justify-content: space-between; min-height: 26px; }
+.mt3 .mt2-check { font-weight: 600; font-size: 14px; }
+.mt3 .mt2-check input { width: 16px; height: 16px; accent-color: #333; }
+.mt3-facts { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; padding: 12px 14px 6px; font-size: 13px; }
+.mt3-facts span { color: inherit; font-weight: 600; }
+.mt3-facts b { font-weight: 500; border-bottom: 1px dotted currentColor; justify-self: end; }
+.mt3-buys { flex-direction: row !important; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.mt3-buys > p { flex-basis: 100%; margin: 0; }
+.mt3-buy { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 6px; color: #fff; font: inherit; cursor: pointer; transition: filter .15s; }
+.mt3-buy.up { background: var(--ws-cta, #4BB4B3); color: var(--on-cta, #fff); box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .08); }
+.mt3-buy.down { background: #EC3F3F; box-shadow: inset 0 -6px 0 rgba(0, 0, 0, .1); }
+.mt3-buy:hover:not(:disabled) { filter: brightness(1.05); }
+.mt3-buy:disabled { opacity: .6; cursor: not-allowed; }
+.mt3-buy-main { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.mt3-buy-sub { font-size: 12px; opacity: .9; }
+@media (max-width: 1000px) {
+  .mt3 { border-radius: 16px 16px 0 0; margin: -10px -2px 0; position: relative; z-index: 3; box-shadow: 0 -6px 18px rgba(0, 0, 0, .06); }
+  .mt3-handle { display: block; }
+  .mt3-buys .mt3-buy { padding: 10px 12px; }
+}

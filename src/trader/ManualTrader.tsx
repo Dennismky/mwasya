@@ -31,6 +31,17 @@ const SIDES: Record<Kind, { type: string; label: string; tone: 'up' | 'down' }[]
   accu: [{ type: 'ACCU', label: 'Buy', tone: 'up' }],
   multipliers: [{ type: 'MULTUP', label: 'Up', tone: 'up' }, { type: 'MULTDOWN', label: 'Down', tone: 'down' }],
 };
+/** "Learn about this trade type" (panel top). */
+const ABOUT: Record<Kind, string> = {
+  risefall: 'Rise wins if the exit price is higher than the entry price; Fall wins if it is lower.',
+  higherlower: 'Higher wins if the exit price is above the barrier; Lower wins if it is below it.',
+  touch: 'Touch wins if the price touches the barrier before the trade ends; No Touch wins if it never does.',
+  overunder: 'Over wins if the last digit of the exit price is above your digit; Under wins if it is below it.',
+  evenodd: 'Even wins if the last digit of the exit price is even; Odd wins if it is odd.',
+  matchdiff: 'Matches wins if the last digit of the exit price is your digit; Differs wins if it is any other digit.',
+  accu: 'Your stake grows by the growth rate every tick the price stays inside the range. If the price leaves the range, you lose your stake. Sell any time to keep what it has grown to.',
+  multipliers: 'Your profit or loss is the price move multiplied. Up gains when the price rises, Down when it falls. You can never lose more than your stake.',
+};
 const SELLABLE = new Set(['ACCU', 'MULTUP', 'MULTDOWN']);
 const usesTicks = (k: Kind) => !['accu', 'multipliers'].includes(k);
 const usesBarrier = (k: Kind) => k === 'higherlower' || k === 'touch';
@@ -60,6 +71,7 @@ export default function ManualTrader() {
   const [sl, setSl] = useState('');
   const [useTp, setUseTp] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [learn, setLearn] = useState(false);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
   const [buying, setBuying] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -206,70 +218,84 @@ export default function ManualTrader() {
         )}
       </section>
 
-      <aside className="mt2-panel">
-        <div className="mt2-type">
-          <button className="mt2-type-btn" aria-expanded={picker} onClick={() => setPicker((p) => !p)}>
-            <span className="mt2-type-ic" aria-hidden="true">↗</span>
-            <b>{kindInfo?.label}</b>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-          </button>
-          {picker && (
-            <div className="mt2-type-list" role="listbox">
-              {kinds.map((k) => (
-                <button key={k.id} role="option" aria-selected={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={() => { setKind(k.id); setPicker(false); }}>{k.label}</button>
-              ))}
-            </div>
+      {/* EDIT HERE: the trade panel. On phones it sits under the chart as a sheet (handle, learn link, fields, Buy at the bottom). */}
+      <aside className="mt2-panel mt3">
+        <span className="mt3-handle" aria-hidden="true" />
+        <button type="button" className="mt3-learn" aria-expanded={learn} onClick={() => setLearn((v) => !v)}>Learn about this trade type</button>
+        {learn && <p className="mt3-about">{ABOUT[kind]}</p>}
+
+        <div className="mt3-row">
+          <div className="mt2-type">
+            <button className="mt2-type-btn mt3-field" aria-expanded={picker} onClick={() => setPicker((p) => !p)}>
+              <span className="mt3-type-ic" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2.5" y="3.5" width="19" height="17" rx="2.5" stroke="#E5484D" /><path d="M6 15l3.5-4 3 3L18 8" stroke="#E5484D" /><path d="M2.5 8h19" stroke="#E5484D" opacity=".35" /></svg>
+              </span>
+              <b>{kindInfo?.label}</b>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            </button>
+            {picker && (
+              <div className="mt2-type-list" role="listbox">
+                {kinds.map((k) => (
+                  <button key={k.id} role="option" aria-selected={kind === k.id} className={kind === k.id ? 'on' : ''} onClick={() => { setKind(k.id); setPicker(false); }}>{k.label}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          {kind === 'accu' && (
+            <label className="mt3-field mt3-mini">
+              <select value={growth} onChange={(e) => setGrowth(Number(e.target.value))} aria-label="Growth rate">
+                {[0.01, 0.02, 0.03, 0.04, 0.05].map((g) => <option key={g} value={g}>{Math.round(g * 100)}%</option>)}
+              </select>
+              <InfoTip label="Growth rate">{TIPS.growth}</InfoTip>
+            </label>
+          )}
+          {kind === 'multipliers' && (
+            <label className="mt3-field mt3-mini">
+              <select value={mult} onChange={(e) => setMult(Number(e.target.value))} aria-label="Multiplier">
+                {mults.map((x) => <option key={x} value={x}>×{x}</option>)}
+              </select>
+              <InfoTip label="Multiplier">{TIPS.multiplier}</InfoTip>
+            </label>
           )}
         </div>
 
-        {kind === 'accu' && (
-          <div className="mt2-box">
-            <span className="mt2-lbl">Growth rate <InfoTip>{TIPS.growth}</InfoTip></span>
-            <div className="mt2-chips">{[0.01, 0.02, 0.03, 0.04, 0.05].map((g) => <button key={g} aria-pressed={growth === g} className={growth === g ? 'on' : ''} onClick={() => setGrowth(g)}>{g * 100}%</button>)}</div>
-          </div>
-        )}
-        {kind === 'multipliers' && (
-          <div className="mt2-box">
-            <span className="mt2-lbl">Multiplier <InfoTip>{TIPS.multiplier}</InfoTip></span>
-            <div className="mt2-chips">{mults.map((m) => <button key={m} aria-pressed={mult === m} className={mult === m ? 'on' : ''} onClick={() => setMult(m)}>×{m}</button>)}</div>
-          </div>
-        )}
         {usesTicks(kind) && (
-          <div className="mt2-box">
-            <span className="mt2-lbl">Duration · {ticks} tick{ticks === 1 ? '' : 's'} <InfoTip>{TIPS.duration}</InfoTip></span>
+          <div className="mt3-field mt3-col">
+            <span className="mt3-lbl">Duration · {ticks} tick{ticks === 1 ? '' : 's'} <InfoTip>{TIPS.duration}</InfoTip></span>
             <input type="range" min={range.min} max={range.max} value={ticks} onChange={(e) => setTicks(Number(e.target.value))} aria-label="Ticks" />
           </div>
         )}
         {usesBarrier(kind) && (
-          <div className="mt2-box">
-            <span className="mt2-lbl">Barrier <InfoTip>{TIPS.barrier}</InfoTip></span>
+          <div className="mt3-field mt3-col">
+            <span className="mt3-lbl">Barrier <InfoTip>{TIPS.barrier}</InfoTip></span>
             <input className="input mono" value={barrier} onChange={(e) => setBarrier(e.target.value.replace(/[^\d.+-]/g, ''))} placeholder="+0.30" aria-label="Barrier" />
           </div>
         )}
         {(kind === 'overunder' || kind === 'matchdiff') && (
-          <div className="mt2-box">
-            <span className="mt2-lbl">Last digit prediction <InfoTip>{TIPS.digit}</InfoTip></span>
+          <div className="mt3-field mt3-col">
+            <span className="mt3-lbl">Last digit prediction <InfoTip>{TIPS.digit}</InfoTip></span>
             <div className="digits">{Array.from({ length: 10 }, (_, d) => <button key={d} className={digit === d ? 'on' : ''} aria-pressed={digit === d} onClick={() => setDigit(d)}>{d}</button>)}</div>
           </div>
         )}
 
-        <div className="mt2-box">
-          <span className="mt2-lbl">Stake <InfoTip>{TIPS.stake}</InfoTip></span>
-          <div className="mt2-stake">
-            <button aria-label="Decrease stake" onClick={() => bump(-1)}>−</button>
-            <input className="mono" inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Stake" />
-            <span>{currency}</span>
-            <button aria-label="Increase stake" onClick={() => bump(1)}>+</button>
-          </div>
+        <div className="mt3-field mt2-stake mt3-stake">
+          <button aria-label="Decrease stake" onClick={() => bump(-1)}>−</button>
+          <input className="mono" inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Stake" />
+          <span>{currency}</span>
+          <button aria-label="Increase stake" onClick={() => bump(1)}>+</button>
+          <em>Stake</em>
         </div>
 
         {(kind === 'accu' || kind === 'multipliers') && (
-          <div className="mt2-box">
-            <label className="mt2-check"><input type="checkbox" checked={useTp} onChange={(e) => setUseTp(e.target.checked)} /> Take profit <InfoTip>{TIPS.takeProfit}</InfoTip></label>
+          <div className="mt3-field mt3-col">
+            <div className="mt3-tp">
+              <label className="mt2-check"><input type="checkbox" checked={useTp} onChange={(e) => setUseTp(e.target.checked)} /> Take profit</label>
+              <InfoTip label="Take profit">{TIPS.takeProfit}</InfoTip>
+            </div>
             {useTp && <input className="input mono" inputMode="decimal" placeholder="e.g. 5.00" value={tp} onChange={(e) => setTp(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Take profit" />}
             {kind === 'multipliers' && (
               <>
-                <span className="mt2-lbl" style={{ marginTop: 6 }}>Stop loss (optional)</span>
+                <span className="mt3-lbl">Stop loss (optional) <InfoTip>{TIPS.stopLoss}</InfoTip></span>
                 <input className="input mono" inputMode="decimal" placeholder="e.g. 5.00" value={sl} onChange={(e) => setSl(e.target.value.replace(/[^\d.]/g, ''))} aria-label="Stop loss" />
               </>
             )}
@@ -277,25 +303,28 @@ export default function ManualTrader() {
         )}
 
         {kind === 'accu' && accuQuote?.maxPayout !== undefined && (
-          <div className="mt2-box mt2-facts">
+          <div className="mt3-facts">
             <span>Max. payout</span><b className="mono">{m.money(accuQuote.maxPayout)}</b>
             <span>Max. ticks</span><b className="mono">{accuQuote.maxTicks} ticks</b>
           </div>
         )}
 
-        <div className="mt2-buys">
+        <div className="mt2-buys mt3-buys">
           {SIDES[kind].map((side) => {
             const q = quotes[side.type];
             const showPayout = !['accu', 'multipliers'].includes(kind);
             const pred = (kind === 'overunder' || kind === 'matchdiff') ? ` ${side.type === 'DIGITUNDER' ? Math.max(1, digit) : side.type === 'DIGITOVER' ? Math.min(8, digit) : digit}` : '';
             return (
-              <button key={side.type} className={`mt2-buy ${side.tone}`} disabled={isPreview || !q?.id || buying !== null || oneSideBusy} onClick={() => buy(side.type)}>
-                <span className="mt2-buy-main">{buying === side.type ? 'Buying…' : `${side.label}${pred}`}</span>
-                <span className="mt2-buy-sub mono">{q?.error ? '—' : q ? (showPayout ? `Payout ${m.money(q.payout)}` : m.money(q.ask)) : '…'}</span>
+              <button key={side.type} className={`mt3-buy ${side.tone}`} disabled={isPreview || !q?.id || buying !== null || oneSideBusy} onClick={() => buy(side.type)}>
+                <span className="mt3-buy-main">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h7" /><path d="M17 14l3 3-3 3" /></svg>
+                  {buying === side.type ? 'Buying…' : `${side.label}${pred}`}
+                </span>
+                {kind !== 'accu' && <span className="mt3-buy-sub mono">{q?.error ? '—' : q ? (showPayout ? `Payout ${m.money(q.payout)}` : m.money(q.ask)) : '…'}</span>}
               </button>
             );
           })}
-          {[...new Set(SIDES[kind].map((s) => quotes[s.type]?.error).filter(Boolean))].map((m) => <p key={m} className="error">{m}</p>)}
+          {[...new Set(SIDES[kind].map((s) => quotes[s.type]?.error).filter(Boolean))].map((x) => <p key={x} className="error">{x}</p>)}
           {error && <p className="error" role="alert">{error}</p>}
           {isPreview && <p className="hint">Prices are live. Buying works once a client logs in.</p>}
           {!account?.isVirtual && account && <p className="hint" style={{ color: 'var(--danger)' }}>Real account</p>}
