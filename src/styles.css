@@ -4207,3 +4207,17 @@ h1 { line-height: 1.12; }
 }
 /* Phones, Manual Trader: the floating bell / risk buttons sit above the pinned Buy bar instead of on top of it. */
 @media (max-width: 1000px) { body:has(.mt2.dtm) .fl:not(.moved) { translate: 0 -40px; } }
+/* Bot Builder: the list that opens from a block's dropdown (Over / Under, markets, ...) is always white with dark text.
+   Blockly paints it in the block's own colour and picks white text, which was invisible on the light blocks. */
+.blocklyDropDownDiv { background-color: #FFFFFF !important; border-color: #D6DADB !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .18) !important; }
+.blocklyDropDownDiv .blocklyDropDownArrow { background-color: #FFFFFF !important; border-color: #D6DADB !important; }
+.blocklyDropDownDiv .blocklyMenuItem, .blocklyDropDownDiv .blocklyMenuItemContent { color: #0B1F3A !important; }
+.blocklyDropDownDiv .blocklyMenuItemHighlight { background-color: #EEF1F5 !important; }
+.blocklyDropDownDiv .blocklyMenuItemSelected .blocklyMenuItemContent { font-weight: 700; }
+.blocklyDropDownDiv .blocklyMenuItemDisabled .blocklyMenuItemContent { color: #9AA3AF !important; }
+/* Dark mode: text that used the fixed navy (wizard question, the name you type, address box, section titles, and a few
+   dashboard headings) was navy on a dark card, so it looked empty. It follows the theme's text colour instead. */
+[data-theme="dark"] .wiz-q h1, [data-theme="dark"] .wiz-big, [data-theme="dark"] .wiz-addr input, [data-theme="dark"] .wiz-sub,
+[data-theme="dark"] .bell-amount b, [data-theme="dark"] .auth-card h2, [data-theme="dark"] .cx-head h2, [data-theme="dark"] .cx-allow h3,
+[data-theme="dark"] .as-tabs button.on { color: var(--text); }
+[data-theme="dark"] .wiz-big::placeholder { color: #4A5B78; }

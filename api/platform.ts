@@ -962,6 +962,19 @@ let paletteReady: Promise<unknown> | null = null;
 let domainOnlyReady: Promise<unknown> | null = null;
 /** The domain_only column is added the first time the owner uses the switch (reads work before: see SITE_FULL). */
 const ensureDomainOnly = () => (domainOnlyReady ??= query(`alter table sites add column if not exists domain_only boolean not null default false`).catch((e) => { domainOnlyReady = null; throw e; }));
+let templatesReady: Promise<unknown> | null = null;
+/**
+ * The database once only allowed the first five designs (a check on sites.template), so saving a newer one such as
+ * 'workspace' failed. The first time a design is saved, that old check is replaced by one listing every design in TEMPLATES.
+ */
+const ensureTemplates = () => (templatesReady ??= (async () => {
+  await query(`do $$ declare c text; begin
+    for c in select conname from pg_constraint where conrelid = 'sites'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%template%' loop
+      execute format('alter table sites drop constraint %I', c);
+    end loop;
+  end $$`);
+  await query(`alter table sites add constraint sites_template_check check (template in (${TEMPLATES.map((t) => `'${t}'`).join(', ')}))`);
+})().catch((e) => { templatesReady = null; throw e; }));
 const ensurePalette = () => (paletteReady ??= query(`alter table sites add column if not exists palette jsonb`).catch((e) => { paletteReady = null; throw e; }));
 const SITE_FULL = `id, operator_id, name, subdomain, tagline, accent, theme, template, layout, features, free_bots, deriv_app_id, markup::float as markup, status,
   custom_domain, domain_status, (logo is not null) as has_logo, client_logins, sub_login_at, domain_login_at, created_at, updated_at,
@@ -1253,7 +1266,7 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
     }
     if (b.accent !== undefined) { if (/^#[0-9A-Fa-f]{6}$/.test(String(b.accent))) set('accent', b.accent); else errors.accent = 'Pick a colour'; }
     if (b.theme !== undefined) set('theme', b.theme === 'dark' ? 'dark' : 'light');
-    if (b.template !== undefined) { if ((TEMPLATES as readonly string[]).includes(String(b.template))) set('template', b.template); else errors.template = 'Pick a design'; }
+    if (b.template !== undefined) { if ((TEMPLATES as readonly string[]).includes(String(b.template))) { await ensureTemplates(); set('template', b.template); } else errors.template = 'Pick a design'; }
     if (b.palette !== undefined) {
       // Only known keys, only #RRGGBB colours; an empty value means "use the design's own colour".
       const p = (b.palette ?? {}) as Record<string, unknown>;
