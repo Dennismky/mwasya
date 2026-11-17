@@ -7,6 +7,7 @@ import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 import { SearchBox } from '../components/SearchBox';
 import { STEPS, STEP_LABEL, checkSteps } from '../shared/siteSteps';
 import { useNavigate } from 'react-router-dom';
+import { CopyButton } from '../components/CopyButton';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -325,7 +326,6 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
   const [list, setList] = useState<Invite[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState('');
 
   const load = () => fetch('/api/invites', { credentials: 'same-origin' }).then(json).then((j) => setList(j.invites ?? [])).catch(() => undefined);
   useEffect(() => { void load(); }, []);
@@ -347,9 +347,6 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
     if (r.ok) setList((l) => l.map((i) => (i.code === code ? { ...i, revoked: true } : i)));
   };
   const url = (code: string) => `${window.location.origin}/?invite=${code}`;
-  const copy = async (code: string) => {
-    try { await navigator.clipboard.writeText(url(code)); setCopied(code); toast('Invite link copied'); setTimeout(() => setCopied(''), 1500); } catch { /* clipboard blocked */ }
-  };
   const live = list.filter((i) => !i.revoked && new Date(i.expires_at) > new Date() && i.uses < i.max_uses);
 
   return (
@@ -366,7 +363,7 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
             <li key={i.code} className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'nowrap' }}>
               <code className="mono" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}>{url(i.code)}</code>
               <span className="hint" title="Sign-ups">{i.uses}/{i.max_uses}</span>
-              <button className="btn btn-secondary" style={{ padding: '6px 12px' }} onClick={() => copy(i.code)}>{copied === i.code ? 'Copied' : 'Copy'}</button>
+              <CopyButton text={url(i.code)} label="Copy link" />
               <button className="btn btn-secondary" style={{ padding: '6px 12px' }} onClick={() => revoke(i.code)}>Revoke</button>
             </li>
           ))}

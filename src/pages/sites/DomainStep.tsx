@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import BuyDomain from './BuyDomain';
+import { CopyButton } from '../../components/CopyButton';
 
 interface DnsRecord { type: string; name: string; value: string }
 interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; registeredUntil?: string | null; verified?: boolean; configured?: boolean; secure?: boolean }
@@ -93,7 +94,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
                   <thead><tr><th>Type</th><th>Name / Host</th><th>Value / Points to</th></tr></thead>
                   <tbody>
                     {(info?.records ?? []).map((r) => (
-                      <tr key={r.type + r.name + r.value}><td className="mono">{r.type}</td><td className="mono">{r.name}</td><td className="mono" style={{ overflowWrap: 'anywhere' }}>{r.value}</td></tr>
+                      <tr key={r.type + r.name + r.value}><td className="mono">{r.type}</td><td className="mono"><span className="cpy-cell">{r.name}<CopyButton text={r.name} label="Copy host" className="cpy-sm" /></span></td><td className="mono"><span className="cpy-cell" style={{ overflowWrap: 'anywhere' }}>{r.value}<CopyButton text={r.value} label="Copy value" className="cpy-sm" /></span></td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -101,7 +102,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
             </>
           )}
           <div className="notice" style={{ padding: '12px 14px' }}>
-            <span>Add <code className="mono">https://{d}/callback</code> to your <b>Deriv app</b>.</span>
+            <span>Add <code className="mono">https://{d}/callback</code> <CopyButton text={`https://${d}/callback`} label="Copy URI" className="cpy-sm" /> to your <b>Deriv app</b>.</span>
           </div>
         </>
       )}

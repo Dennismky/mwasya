@@ -4272,3 +4272,23 @@ h1 { line-height: 1.12; }
   .dg-row { grid-template-columns: 1fr; }
   .dg-note { grid-column: 1; }
 }
+
+/* =================== Copy buttons: icon + word on computers, small icon on phones =================== */
+/* EDIT HERE: the copy button look (src/components/CopyButton.tsx). */
+.cpy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; line-height: 1; vertical-align: middle; }
+.cpy:hover { border-color: #1F4FD1; color: #1F4FD1; }
+.cpy.done { color: #0E7C66; border-color: #0E7C66; }
+.cpy svg { flex: none; }
+.cpy-sm { padding: 4px 6px; border-radius: 7px; margin-left: 6px; }
+.cpy-sm .cpy-t { display: none; }
+.cpy-cell { display: inline-flex; align-items: center; gap: 2px; }
+@media (max-width: 560px) {
+  .cpy { width: 34px; height: 34px; padding: 0; }
+  .cpy .cpy-t { display: none; }
+  .cpy-sm { width: 28px; height: 28px; }
+  /* Deriv card: the icon sits inside the box, at its right end. */
+  .dg-copy { position: relative; }
+  .dg-copy .input { padding-right: 46px; }
+  .dg-copy .cpy-in { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; background: transparent; }
+}

@@ -5,6 +5,7 @@ import { deleteSite } from '../../lib/deleteSite';
 import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../../shared/templates';
 import DomainStep from './DomainStep';
 import { SocialFields, useSocials } from '../../components/Socials';
+import { CopyButton } from '../../components/CopyButton';
 import { squareImage } from '../../lib/imageFile';
 import { onBrand } from '../../lib/brandText';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
@@ -469,19 +470,12 @@ export default function SiteWizard() {
 
 /** One box of Deriv's app form: what to paste, with a Copy button (falls back to selecting the text). */
 function CopyRow({ label, value, note }: { label: string; value: string; note?: string }) {
-  const [done, setDone] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(value); }
-    catch { ref.current?.select(); try { document.execCommand('copy'); } catch { /* the text stays selected for a manual copy */ } }
-    setDone(true); setTimeout(() => setDone(false), 1600);
-  };
   return (
     <div className="dg-row">
       <span className="dg-label">{label}</span>
       <span className="dg-copy">
-        <input ref={ref} className="input mono" readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
-        <button type="button" className={`btn ${done ? 'btn-secondary' : 'btn-primary'}`} onClick={() => void copy()}>{done ? 'Copied ✓' : 'Copy'}</button>
+        <input className="input mono" readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
+        <CopyButton text={value} label={`Copy ${label}`} className="cpy-in" />
       </span>
       {note && <small className="dg-note">{note}</small>}
     </div>

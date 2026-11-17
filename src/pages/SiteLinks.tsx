@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CopyButton } from '../components/CopyButton';
 
 /** One site as /api/network/sites returns it. `url` is set only once the site is finished and open to visitors. */
 export interface LinkSite { id: string; name: string; accent: string; own: boolean; mentor: string | null; logoUrl: string | null; address: string | null; url: string | null; why: string }
@@ -33,10 +34,8 @@ export function SiteLinks() {
 
 function LinkList({ title, sites }: { title: string; sites: LinkSite[] }) {
   const [all, setAll] = useState(false);
-  const [copied, setCopied] = useState('');
   const live = sites.filter((s) => s.url).length;
   const shown = all ? sites : sites.slice(0, FIRST_ROWS);
-  const copy = (s: LinkSite) => { if (!s.url) return; void navigator.clipboard?.writeText(s.url).then(() => { setCopied(s.id); setTimeout(() => setCopied(''), 1500); }); };
   return (
     <div className="sl2-group">
       <div className="sl2-head"><h2>{title}</h2><span className="hint">{live} of {sites.length} live</span></div>
@@ -54,7 +53,7 @@ function LinkList({ title, sites }: { title: string; sites: LinkSite[] }) {
               {s.url ? (
                 <>
                   <a className="btn btn-primary" href={s.url} target="_blank" rel="noreferrer">Open ↗</a>
-                  <button className="btn btn-ghost" onClick={() => copy(s)}>{copied === s.id ? 'Copied' : 'Copy link'}</button>
+                  <CopyButton text={s.url} label="Copy link" />
                 </>
               ) : s.own ? (
                 <Link className="btn btn-secondary" to={`/sites/${s.id}`}>Finish setup</Link>
