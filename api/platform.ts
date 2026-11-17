@@ -14,6 +14,7 @@ import { verifyRegistered } from './_lib/domainCheck.js';
 import { burst } from './_lib/burst.js';
 import { youtubeId } from '../src/shared/youtube.js';
 import { cleanSocials } from '../src/shared/socials.js';
+import { checkSteps } from '../src/shared/siteSteps.js';
 import { checkVideo } from './_lib/youtube.js';
 
 /**
@@ -198,6 +199,55 @@ async function invites(req: VercelRequest, res: VercelResponse, rest: string) {
 
 const PAGE_SIZE = 25;
 
+// EDIT HERE: most sites listed on the dashboard (own + network).
+const NETWORK_SITES_MAX = 300;
+
+/**
+ * Dashboard links. A site gets a link (`url`) only when it is finished: every setup step done (the same rules as the
+ * wizard's lights, incl. a connected domain being verified), deployed, AND actually served to visitors (its mentor is
+ * active and has access). Until then `url` is null and `why` says what is missing, so nobody is sent to a dead page.
+ */
+async function networkSites(res: VercelResponse, op: Operator) {
+  const tree = op.role === 'owner'
+    ? `tree as (select id, case when id = $1 then 0 else 1 end as depth from operators)`
+    : `recursive tree as (
+         select id, 0 as depth from operators where id = $1
+         union all select o.id, t.depth + 1 from operators o join tree t on o.parent_id = t.id where t.depth < 25
+       )`;
+  const ids = (await query<{ id: string }>(`with ${tree} select id from tree`, [op.id])).map((r) => r.id);
+  // Domains waiting for DNS are re-checked first (bounded), so a domain that just went live gets its link now.
+  await recheckDomains('operator_id = any($1::uuid[])', [ids]);
+  const rows = await query<{
+    id: string; name: string; subdomain: string; custom_domain: string | null; domain_status: string | null; status: string; accent: string;
+    features: string[] | null; has_app: boolean; has_logo: boolean; updated_at: string; domain_only: boolean;
+    depth: number; mentor: string | null; operator_status: string; has_access: boolean;
+  }>(
+    `with ${tree}
+     select s.id, s.name, s.subdomain, s.custom_domain, s.domain_status, s.status, s.accent, s.features,
+            coalesce(s.deriv_app_id, '') <> '' as has_app, (s.logo is not null) as has_logo, s.updated_at,
+            coalesce((to_jsonb(s)->>'domain_only')::boolean, false) as domain_only,
+            t.depth, o.display_name as mentor, o.status as operator_status,
+            (o.role = 'owner' or o.paid_until > now()
+             or coalesce((select (value->>'price_kes')::numeric from settings where key = 'billing'), 0) <= 0) as has_access
+       from tree t join operators o on o.id = t.id join sites s on s.operator_id = o.id
+      order by t.depth > 0, s.created_at
+      limit ${NETWORK_SITES_MAX}`, [op.id]);
+  const view = rows.map((s) => {
+    const steps = checkSteps({ ...s, deriv_app_id: s.has_app ? 'set' : null });
+    const address = s.custom_domain && (s.domain_status === 'verified' || s.domain_only) ? s.custom_domain : s.domain_only ? null : `${s.subdomain}.${ROOT_DOMAIN}`;
+    const why = !steps.review.ok ? steps.review.why
+      : s.operator_status !== 'active' ? 'Suspended'
+      : !s.has_access ? 'Access expired (not paid)'
+      : !address ? 'Own domain not connected yet' : '';
+    return {
+      id: s.id, name: s.name, accent: s.accent, own: s.depth === 0, mentor: s.mentor,
+      logoUrl: s.has_logo ? `/api/sites/logo?id=${s.id}&v=${Date.parse(s.updated_at)}` : null,
+      address, url: why ? null : `https://${address}`, why,
+    };
+  });
+  return res.status(200).json({ own: view.filter((s) => s.own), network: view.filter((s) => !s.own), capped: rows.length >= NETWORK_SITES_MAX });
+}
+
 async function network(req: VercelRequest, res: VercelResponse, rest: string) {
   const op = await requireOperator(req, res);
   if (!op) return;
@@ -280,6 +330,12 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     for (const r of rows as { id: string; sync?: unknown }[]) r.sync = sync.get(r.id) ?? null;
     const rangeDays = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1;
     return res.status(200).json({ people: rows, page, pageSize: PAGE_SIZE, total, summary, range: { id: rangeId, ...range, days: rangeDays } });
+  }
+
+  // GET /api/network/sites — links to my sites and to every site of the mentors under me (owner: every site), for the dashboard.
+  if (rest === 'sites') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
+    return await networkSites(res, op);
   }
 
   const id = rest;

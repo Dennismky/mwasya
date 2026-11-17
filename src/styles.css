@@ -4221,3 +4221,24 @@ h1 { line-height: 1.12; }
 [data-theme="dark"] .bell-amount b, [data-theme="dark"] .auth-card h2, [data-theme="dark"] .cx-head h2, [data-theme="dark"] .cx-allow h3,
 [data-theme="dark"] .as-tabs button.on { color: var(--text); }
 [data-theme="dark"] .wiz-big::placeholder { color: #4A5B78; }
+/* Dashboard: links to my sites and the sites of mentors under me (under the greeting). */
+.sl2 { display: flex; flex-direction: column; gap: 18px; }
+.sl2-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.sl2-head h2 { font-size: 17px; font-weight: 700; }
+.sl2-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sl2-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.sl2-row:first-child { border-top: 0; }
+.sl2-logo { flex: none; width: 36px; height: 36px; border-radius: 9px; object-fit: cover; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; }
+.sl2-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sl2-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl2-addr { font-size: 12.5px; color: var(--primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl2-why { font-size: 12.5px; color: var(--muted); }
+.sl2-row.wait .sl2-logo { opacity: .55; }
+.sl2-actions { flex: none; display: flex; gap: 6px; align-items: center; }
+.sl2-actions .btn { padding: 7px 12px; font-size: 13px; }
+.sl2-more { align-self: flex-start; margin-top: 4px; }
+@media (max-width: 560px) {
+  .sl2-row { flex-wrap: wrap; }
+  .sl2-actions { width: 100%; padding-left: 48px; }
+}
+.sl2-actions .badge { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
