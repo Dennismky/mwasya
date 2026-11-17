@@ -106,13 +106,13 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
             <b>Add this callback to your Deriv app</b>
             <span className="dom-cb-uri"><code className="mono">https://{d}/callback</code><CopyButton text={`https://${d}/callback`} label="Copy URI" /></span>
             <ol>
-              <li>Click the copy icon above.</li>
+              <li>Click the copy icon next to the link above.</li>
               <li>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and log in.</li>
-              <li>Open <b>Registered apps</b> and click your app (the one whose App ID you pasted on Card 8).</li>
-              <li>Find <b>Redirect URIs</b>, add a new one and paste. <b>Keep the existing one</b> ending in <span className="mono">.mwasya.site/callback</span>.</li>
+              <li>Open <b>Registered apps</b> and click your app.</li>
+              <li>Under <b>Redirect URIs</b>, click <b>Add</b> and paste the link. Keep the old one.</li>
               <li>Click <b>Save</b>.</li>
+              <li>Come back to Mwasya and click <b>Check again</b>.</li>
             </ol>
-            <small>Why: Deriv only sends clients back to addresses on this list. Without it, clients who open {d} can't log in.</small>
           </div>
         </>
       )}

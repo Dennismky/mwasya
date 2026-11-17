@@ -206,9 +206,9 @@ export default function SiteWizard() {
                   onKeyDown={(e) => { if (e.key === 'Enter' && canNext) void next(); }} aria-label="Site name" />
                 {errors.name && <p className="error">{errors.name}</p>}
                 <Help>
-                  <li>This is your <b>brand name</b>. Clients see it at the top of your site, and on Deriv's login page once you use it as your Deriv app name (Card 8).</li>
-                  <li>It is not your web address. You pick the address on the next card.</li>
-                  <li><b>Adding another site?</b> Every site is separate: its own name, address, design and Deriv app. Make one per brand (up to 25). You can change the name later.</li>
+                  <li>Type your site name, for example <b>Top Trades</b>.</li>
+                  <li>Click <b>Create my site ›</b>.</li>
+                  <li>Adding another site later? Go to <b>Sites</b>, click <b>+ New site</b> and start here again.</li>
                 </Help>
                 {!id && <button className="btn wiz-next wiz-deploy" disabled={!canNext || busy} onClick={() => void next()}>{busy ? 'Creating…' : 'Create my site ›'}</button>}
               </section>
@@ -225,9 +225,9 @@ export default function SiteWizard() {
                 </div>
                 {errors.subdomain && <p className="error">{errors.subdomain}</p>}
                 <Help>
-                  <li>This becomes your free link: <span className="mono">https://{draft.subdomain ?? view.subdomain}.mwasya.site</span>. Small letters, numbers and dashes only.</li>
-                  <li>This exact address, with <span className="mono">/callback</span> on the end, goes into your Deriv app on Card 8. That is how Deriv knows to send your clients back to your site after they log in.</li>
-                  <li>If you change it after Card 8, add the new <span className="mono">/callback</span> address to your Deriv app too, or clients can't log in.</li>
+                  <li>Type one word in small letters, no spaces, for example <b>toptrades</b>.</li>
+                  <li>Your link becomes <span className="mono">https://{draft.subdomain ?? view.subdomain}.mwasya.site</span>.</li>
+                  <li>Click <b>›</b>.</li>
                 </Help>
                 <button className="wiz-own" onClick={async () => { if (draft.subdomain && draft.subdomain !== site?.subdomain && !(await save({ subdomain: draft.subdomain }))) return; setOwnDomain(true); go(STEPS.indexOf('domain')); }}>
                   Already own a domain (Namecheap, GoDaddy, Truehost…)? <b>Connect it</b>
@@ -238,7 +238,7 @@ export default function SiteWizard() {
             {st === 'features' && view && (
               <section className="wiz-q">
                 <h1>What should visitors be able to do?</h1>
-                <p>Choose as many as you like. Login and the dashboard are always on. Each one you tick becomes a tab on your site; you can change them any time.</p>
+                <p>Choose as many as you like. Login and the dashboard are always on. Click each one you want, then click ›.</p>
                 <div className="wiz-options">
                   {SITE_FEATURES.map((f) => {
                     const on = (draft.features ?? view.features).includes(f.id);
@@ -349,7 +349,7 @@ export default function SiteWizard() {
             {st === 'deriv' && view && (
               <section className="wiz-q">
                 <h1>Connect your Deriv app</h1>
-                <p>Your clients log in through <b>your</b> Deriv app, so Deriv pays the markup straight to you. Do the 3 parts in order. Keep this tab open.</p>
+                <p>Do the 3 parts in order. Keep this Mwasya tab open.</p>
                 {/* EDIT HERE: the Deriv app steps (plain, in order: go to Deriv, copy/paste each box, come back with the App ID). */}
                 <ol className="dg">
                   <li className="dg-part">
@@ -375,7 +375,7 @@ export default function SiteWizard() {
                         <span className="dg-plain dg-markup">
                           <input type="range" min={0} max={3} step={0.5} value={draft.markup ?? view.markup} onChange={(e) => setDraft({ ...draft, markup: Number(e.target.value) })} aria-label="Markup" />
                           <b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b>
-                          <small>What you earn on each trade. If Deriv's form has a markup box, type the same number there.</small>
+                          <small>If Deriv's form has a markup box, type the same number there.</small>
                         </span>
                       </label>
                     </div>
@@ -388,11 +388,6 @@ export default function SiteWizard() {
                   </li>
                 </ol>
                 {errors.derivAppId && <p className="error">{errors.derivAppId}</p>}
-                <Help title="Good to know">
-                  <li><b>Why the Redirect URI?</b> After a client logs in, Deriv only sends them back to addresses on your app's Redirect URI list. If this site's address is missing there, clients get an error and can't log in.</li>
-                  <li><b>A second site?</b> Best: register a new Deriv app for it, so clients see that site's name on Deriv's login. Or reuse an App ID you already have, but then open that app on Deriv and add this site's Redirect URI to it.</li>
-                  <li><b>Own domain?</b> On the next card you will add one more Redirect URI for it. Keep this one as well.</li>
-                </Help>
               </section>
             )}
 
@@ -401,10 +396,12 @@ export default function SiteWizard() {
                 <h1>Your address</h1>
                 <p>Optional. Your free address <span className="mono">{view.subdomain}.mwasya.site</span> keeps working either way. Buy a domain or connect one you own.</p>
                 <Help>
-                  <li><b>1. Connect:</b> type your domain and click Connect. A table of DNS records appears.</li>
-                  <li><b>2. DNS:</b> at your domain company (Namecheap, GoDaddy, Truehost…), open DNS settings and add each row exactly as shown. Use the copy icons.</li>
-                  <li><b>3. Deriv:</b> add your domain's <span className="mono">/callback</span> address to your Deriv app. The steps are under the table.</li>
-                  <li><b>4. Wait:</b> click Check again every few minutes until it says <b>Live</b>. Only then share the domain.</li>
+                  <li>No domain of your own? Click <b>›</b> and skip this card.</li>
+                  <li>Click <b>I already own one</b>, type your domain and click <b>Connect</b>.</li>
+                  <li>Open your domain company (Namecheap, GoDaddy, Truehost…) and go to <b>DNS settings</b>.</li>
+                  <li>Copy each row from the table below and add it there. Click <b>Save</b>.</li>
+                  <li>Add the callback on Deriv: follow the steps under the table.</li>
+                  <li>Come back to Mwasya and click <b>Check again</b> until it says <b>Live</b>.</li>
                 </Help>
                 <div className="wiz-panel"><DomainStep siteId={view.id} initialMode={ownDomain ? 'own' : 'buy'} onChange={() => fetch(`/api/sites/${view.id}`, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setSite(j.site))} /></div>
               </section>
@@ -430,9 +427,10 @@ export default function SiteWizard() {
                   <li><span>Deriv app</span><b className="mono">{view.deriv_app_id ?? <span className="error">Missing</span>}</b></li>
                 </ul>
                 <Help title="Before you deploy">
-                  <li>Click <b>Preview as a client</b> to check your site the way clients will see it.</li>
-                  <li>If a checklist shows rows, fix each one with its button. A <b>Copy URI</b> row means that address is missing from your Deriv app's Redirect URIs.</li>
-                  <li><b>Deploy site</b> makes your site open to clients. After any later change, come back here and click <b>Save &amp; redeploy</b>.</li>
+                  <li>Click <b>Preview as a client</b> and check your site.</li>
+                  <li>See a <b>Copy URI</b> row? Click it, open developers.deriv.com, open your app, paste it under <b>Redirect URIs</b> and click <b>Save</b>. Come back to Mwasya.</li>
+                  <li>Click <b>Deploy site</b>.</li>
+                  <li>Click <b>Open</b> to see your live site.</li>
                 </Help>
                 <a className="btn btn-secondary" style={{ alignSelf: 'center' }} href={`/preview/${view.id}`} target="_blank" rel="noreferrer">Preview as a client ↗</a>
                 {view.ready && <div className="wiz-panel"><ReadyChecklist siteId={view.id} ready={view.ready} /></div>}
@@ -495,8 +493,8 @@ export default function SiteWizard() {
 }
 
 /** A short "How this works" box on a card. */
-function Help({ title = 'How this works', children }: { title?: string; children: ReactNode }) {
-  return <div className="wiz-help"><b>{title}</b><ul>{children}</ul></div>;
+function Help({ title = 'Steps', children }: { title?: string; children: ReactNode }) {
+  return <div className="wiz-help"><b>{title}</b><ol>{children}</ol></div>;
 }
 
 /** One box of Deriv's app form: what to paste, with a Copy button (falls back to selecting the text). */

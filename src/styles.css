@@ -4316,7 +4316,7 @@ h1 { line-height: 1.12; }
 .wiz-help { text-align: left; margin: 14px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: color-mix(in srgb, #1F4FD1 5%, transparent); color: var(--text); font-size: 14px; line-height: 1.5; }
 .wiz-help > b { display: block; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #1F4FD1; }
 [data-theme="dark"] .wiz-help > b { color: #8DB0FF; }
-.wiz-help ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.wiz-help ul, .wiz-help ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
 .dom-cb { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; text-align: left; }
 .dom-cb-uri { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dom-cb-uri code { overflow-wrap: anywhere; }
