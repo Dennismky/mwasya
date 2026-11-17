@@ -12,6 +12,8 @@ The operator platform for Deriv trading brands. Operators build bots with **Bot 
 > **Branches:** work on `dev`, release by merging into `master` (production). See [docs/BRANCHES.md](docs/BRANCHES.md).
 >
 > **Changing something?** See [docs/CODE-MAP.md](docs/CODE-MAP.md) for which file to edit for each feature, step-by-step recipes (e.g. notifications), and debugging tips. Search the code for `EDIT HERE` to jump to common settings.
+>
+> **Setting up a site (mentors)?** Follow [docs/MENTOR-GUIDE.md](docs/MENTOR-GUIDE.md): Card 1 to Card 11, step by step.
 
 ## Quick start: copy, paste, run
 
