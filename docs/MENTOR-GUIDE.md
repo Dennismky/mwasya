@@ -94,25 +94,26 @@
 
 ### Card 8 · Deriv app ⚠️ the important one
 
-On Mwasya:
-- On the purple card, copy the address that ends in **/callback**.
+The page has 3 parts. Do them in order and keep the Mwasya tab open.
 
-On Deriv, in a new tab:
-- Go to **developers.deriv.com**.
+**Part 1: Go to Deriv**
+- Click **Open developers.deriv.com ↗**.
 - Log in with your Deriv email and password.
-- Open **Manage applications**.
+- Open **Registered apps** (or **Manage applications**).
 - Click **Register a new application**.
-- **App name:** type your site name.
-- **Logo:** upload your logo.
-- **Website URL:** type your address without /callback, for example `https://toptrades.mwasya.site`.
-- **Scopes:** tick **trade** only.
-- **Redirect URI:** paste the /callback address from Mwasya. Don't type it by hand.
-- Click **Register**.
-- Copy your **App ID**.
 
-Back on Mwasya:
-- On the orange card, drag the markup slider (0% to 3%). That is what you earn on each trade.
-- On the green card, paste your **App ID**.
+**Part 2: Copy from Mwasya, paste on Deriv**
+- **App name:** click **Copy** on Mwasya, then paste it on Deriv.
+- **Website URL:** click **Copy**, then paste it.
+- **Redirect URI:** click **Copy**, then paste it. Don't type it by hand.
+- **Scopes:** tick **trade** only.
+- **Logo:** upload your logo (optional).
+- **Markup:** set your % on the Mwasya slider. If Deriv has a markup box, type the same number there.
+- Click **Register** on Deriv.
+- Copy the **App ID** Deriv shows you.
+
+**Part 3: Come back to Mwasya**
+- Paste your App ID in the box.
 - Click **›**.
 - Check that the **Deriv app** light is 🟢.
 
@@ -172,7 +173,7 @@ Back on Mwasya:
 
 ## If something goes wrong
 
-- **Clients can't log in:** the Redirect URI on Deriv is wrong. Copy it again from the purple card on Card 8 and paste it on Deriv.
+- **Clients can't log in:** the Redirect URI on Deriv is wrong. Click **Copy** next to Redirect URI on Card 8 again and paste it on Deriv.
 - **A light stays 🔴:** tap it to see what's missing.
 - **Your domain isn't live:** check the DNS rows match exactly, wait, then click **Check again**.
 - **Your site has no link on Overview:** it isn't finished. The row says what's missing, and **Finish setup** takes you there.

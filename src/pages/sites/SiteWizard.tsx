@@ -4,7 +4,6 @@ import { useAuth } from '../../lib/auth';
 import { deleteSite } from '../../lib/deleteSite';
 import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../../shared/templates';
 import DomainStep from './DomainStep';
-import FloatingCards from '../../components/FloatingCards';
 import { SocialFields, useSocials } from '../../components/Socials';
 import { squareImage } from '../../lib/imageFile';
 import { onBrand } from '../../lib/brandText';
@@ -166,9 +165,9 @@ export default function SiteWizard() {
   // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
   const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; t: number; px: number; pt: number; vx: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const tilt = (dx: number) => { if (cardRef.current) cardRef.current.style.transform = dx ? `rotateY(${Math.max(-40, Math.min(40, dx / 10))}deg)` : ''; };
+  const tilt = (_dx: number) => undefined; // cards stay still while you swipe
   const swDown = (e: ReactPointerEvent) => {
-    if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
+    if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .dg, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
     swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, t: performance.now(), px: e.clientX, pt: performance.now(), vx: 0 };
   };
   const swMove = (e: ReactPointerEvent) => {
@@ -339,17 +338,44 @@ export default function SiteWizard() {
             {st === 'deriv' && view && (
               <section className="wiz-q">
                 <h1>Connect your Deriv app</h1>
-                <p>Your clients log in through <b>your</b> Deriv app, so Deriv pays the markup straight to you.</p>
-                {/* EDIT HERE: the Deriv app steps, and each card's glow colour. */}
-                <FloatingCards wide label="Connect your Deriv app" paused={draft.derivAppId !== undefined || draft.markup !== undefined} show={errors.derivAppId ? 3 : null} cards={[
-                  { title: 'Register your app', colour: '#2563EB', body: <>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and register an app with the <b>trade</b> scope. Name it <b>{view.name || 'your site name'}</b> and add your logo: clients see these when they allow access.</> },
-                  { title: 'Add these redirect URIs', colour: '#7C3AED', body: <><code className="mono fc3-code">{view.subdomainUrl}/callback</code>{view.custom_domain && <code className="mono fc3-code">https://{view.custom_domain}/callback</code>}</> },
-                  { title: 'Set your markup', colour: '#F59E0B', body: <label className="stack" style={{ gap: 6, marginTop: 6 }}>
-                    <span className="row" style={{ justifyContent: 'space-between' }}><span>Same as on Deriv</span><b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b></span>
-                    <input type="range" min={0} max={3} step={0.5} value={draft.markup ?? view.markup} onChange={(e) => setDraft({ ...draft, markup: Number(e.target.value) })} aria-label="Markup" />
-                  </label> },
-                  { title: 'Paste your App ID', colour: '#16A34A', body: <input className="input mono fc3-input" placeholder="App ID" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" /> },
-                ]} />
+                <p>Your clients log in through <b>your</b> Deriv app, so Deriv pays the markup straight to you. Do the 3 parts in order. Keep this tab open.</p>
+                {/* EDIT HERE: the Deriv app steps (plain, in order: go to Deriv, copy/paste each box, come back with the App ID). */}
+                <ol className="dg">
+                  <li className="dg-part">
+                    <h2><b className="dg-n">1</b>Go to Deriv</h2>
+                    <a className="btn btn-primary dg-go" href="https://developers.deriv.com" target="_blank" rel="noreferrer">Open developers.deriv.com ↗</a>
+                    <ul className="dg-do">
+                      <li>Log in with your <b>Deriv</b> email and password.</li>
+                      <li>Open <b>Registered apps</b> (it may say <b>Manage applications</b>).</li>
+                      <li>Click <b>Register a new application</b>. A form opens.</li>
+                    </ul>
+                  </li>
+                  <li className="dg-part">
+                    <h2><b className="dg-n">2</b>Fill in Deriv's form: copy from here, paste there</h2>
+                    <div className="dg-rows">
+                      <CopyRow label="App name" value={view.name} />
+                      <CopyRow label="Website URL" value={view.subdomainUrl} />
+                      <CopyRow label="Redirect URI" value={`${view.subdomainUrl}/callback`} note="Paste it, don't type it." />
+                      {view.custom_domain && <CopyRow label="Redirect URI (add a 2nd one)" value={`https://${view.custom_domain}/callback`} note="Add this one too and keep the first one." />}
+                      <div className="dg-row"><span className="dg-label">Scopes</span><span className="dg-plain">Tick <b>trade</b> only. Leave the rest unticked.</span></div>
+                      <div className="dg-row"><span className="dg-label">Logo</span><span className="dg-plain">Upload your logo (optional). Clients see it when they log in.</span></div>
+                      <label className="dg-row">
+                        <span className="dg-label">Markup</span>
+                        <span className="dg-plain dg-markup">
+                          <input type="range" min={0} max={3} step={0.5} value={draft.markup ?? view.markup} onChange={(e) => setDraft({ ...draft, markup: Number(e.target.value) })} aria-label="Markup" />
+                          <b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b>
+                          <small>What you earn on each trade. If Deriv's form has a markup box, type the same number there.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <p className="dg-then">Then click <b>Register</b> on Deriv. Deriv shows your <b>App ID</b>. Copy it.</p>
+                  </li>
+                  <li className="dg-part">
+                    <h2><b className="dg-n">3</b>Come back here and paste your App ID</h2>
+                    <input className="input mono dg-id" inputMode="text" placeholder="Paste your App ID here" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" />
+                    <p className="dg-then">Then click <b>›</b> to save. The <b>Deriv app</b> light at the top turns green.</p>
+                  </li>
+                </ol>
                 {errors.derivAppId && <p className="error">{errors.derivAppId}</p>}
               </section>
             )}
@@ -422,23 +448,7 @@ export default function SiteWizard() {
       <main className="wiz-body" onPointerDown={swDown} onPointerMove={swMove} onPointerUp={swUp} onPointerCancel={() => { swipe.current = null; tilt(0); }}>
         {id && !view ? <p className="muted"><span className="spinner" />Loading…</p> : (
           <div className="wiz-stage cyl-stage" style={{ '--cyl-dur': `${(0.8 + 0.12 * Math.min(10, Math.abs(stepIdx - fromIdx))).toFixed(2)}s` } as CSSProperties}>
-            {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
-            {/* The steps either side, with their real content, tilted back in 3D: one continuous deck. */}
-            {([-1, 1] as const).map((d) => {
-              const j = stepIdx + d;
-              if (j < 0 || j >= STEPS.length || (!id && d < 0)) return null;
-              const st = STEPS[j];
-              return (
-                <div key={`${st}-${d}`} className={`wiz-ghost cyl ${d < 0 ? 'prev' : 'next'} ${checks[st].ok ? 'ok' : 'bad'}`} style={{ '--glow': GLOW[st], '--from': `${(j - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}
-                  role="button" tabIndex={-1} aria-label={`${d < 0 ? 'Back to' : 'Go to'} ${LABEL[st]}`}
-                  onClick={() => { if (busy) return; if (id) void next(j); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>
-                  <div className="wiz-ghost-in" {...({ inert: '' } as object)} aria-hidden="true">
-                    <span className={`wiz-card-tag ${checks[st].ok ? 'ok' : 'bad'}`}><b className="wiz-num">{j + 1}</b>{LABEL[st]} · {j + 1} of {STEPS.length}<i /></span>
-                    {view || st === 'name' ? stepBody(st) : <section className="wiz-q"><h1>{LABEL[st]}</h1><p>Name your site first.</p></section>}
-                  </div>
-                </div>
-              );
-            })}
+            {/* EDIT HERE: one plain card at a time (no 3D side cards, no turning or floating). */}
             <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹</button>
             <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) void next(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
             <div key={step} ref={cardRef} className={`wiz-card glow cyl`} style={{ '--glow': GLOW[step], '--from': `${(stepIdx - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}>
@@ -453,6 +463,27 @@ export default function SiteWizard() {
         )}
       </main>
 
+    </div>
+  );
+}
+
+/** One box of Deriv's app form: what to paste, with a Copy button (falls back to selecting the text). */
+function CopyRow({ label, value, note }: { label: string; value: string; note?: string }) {
+  const [done, setDone] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); }
+    catch { ref.current?.select(); try { document.execCommand('copy'); } catch { /* the text stays selected for a manual copy */ } }
+    setDone(true); setTimeout(() => setDone(false), 1600);
+  };
+  return (
+    <div className="dg-row">
+      <span className="dg-label">{label}</span>
+      <span className="dg-copy">
+        <input ref={ref} className="input mono" readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
+        <button type="button" className={`btn ${done ? 'btn-secondary' : 'btn-primary'}`} onClick={() => void copy()}>{done ? 'Copied ✓' : 'Copy'}</button>
+      </span>
+      {note && <small className="dg-note">{note}</small>}
     </div>
   );
 }

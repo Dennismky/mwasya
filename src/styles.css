@@ -4242,3 +4242,33 @@ h1 { line-height: 1.12; }
   .sl2-actions { width: 100%; padding-left: 48px; }
 }
 .sl2-actions .badge { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+
+/* =================== Clean setup cards (no motion) + plain Deriv app steps =================== */
+/* EDIT HERE: the builder cards stay still: no turning, floating, tilting or swipe-in. */
+.wiz-card, .wiz-card.glow, .wiz-card.glow.cyl, .wiz-card.in-r, .wiz-card.in-l { animation: none !important; transform: none !important; translate: none !important; transition: none; }
+.wiz-body { perspective: none; }
+.wiz-ghost { display: none !important; }
+
+.dg { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.dg-part { border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--surface, var(--bg)); }
+.dg-part h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 17px; color: var(--text); }
+.dg-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #1F4FD1; color: #fff; font-size: 14px; }
+.dg-go { display: inline-flex; margin: 0 0 10px; }
+.dg-do { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
+.dg-rows { display: flex; flex-direction: column; gap: 12px; }
+.dg-row { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; align-items: center; }
+.dg-label { font-weight: 700; color: var(--text); }
+.dg-copy { display: flex; gap: 8px; min-width: 0; }
+.dg-copy .input { flex: 1; min-width: 0; font-size: 13px; }
+.dg-copy .btn { flex: none; min-width: 84px; }
+.dg-plain { color: var(--text); }
+.dg-note { grid-column: 2; color: var(--muted); }
+.dg-markup { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.dg-markup small { grid-column: 1 / -1; color: var(--muted); }
+.dg-then { margin: 12px 0 0; color: var(--text); }
+.dg-id { width: 100%; font-size: 16px; padding: 12px; }
+@media (max-width: 560px) {
+  .dg-part { padding: 14px 12px; }
+  .dg-row { grid-template-columns: 1fr; }
+  .dg-note { grid-column: 1; }
+}
