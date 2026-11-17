@@ -17,7 +17,7 @@ export function SetupGuide() {
 
         <article className="sg-body">
           <p className="sg-abstract"><b>Abstract.</b> This guide sets out the procedure by which a mentor establishes a branded trading site on Mwasya.
-            The procedure comprises three stages: the creation of a Mwasya account, the configuration of the site across eleven sequential cards,
+            The procedure comprises three stages: the creation of a Mwasya account, the configuration of the site across four sequential cards,
             and the registration of a Deriv application through which clients authenticate. Successful completion yields a publicly accessible site
             on which clients trade through the mentor's own Deriv application, with the markup on each trade accruing to the mentor.</p>
 
@@ -47,31 +47,26 @@ export function SetupGuide() {
 
           <h4>3.2 Configuration of the site</h4>
           <p>From the menu, select <b>Sites</b>, then <b>Start building</b> (or <b>+ New site</b> where a site already exists). Configuration proceeds
-            through eleven cards, presented one at a time. The arrow <b>›</b> advances to the next card and <b>‹</b> returns to the previous one; work
-            is saved on each move. The row of indicators at the top shows green for a completed card and red for an incomplete one.</p>
+            through four cards, presented one at a time. The arrow <b>›</b> advances to the next card and <b>‹</b> returns to the previous one; work
+            is saved on each move. The row of four indicators at the top shows green for a completed card and red for an incomplete one.</p>
           <div className="sg-table">
             <table className="table">
               <thead><tr><th>Card</th><th>Title</th><th>Action required</th></tr></thead>
               <tbody>
-                <tr><td>1</td><td>Name</td><td>Enter the site name and select <b>Create my site</b>.</td></tr>
-                <tr><td>2</td><td>Address</td><td>Enter the address word.</td></tr>
-                <tr><td>3</td><td>Tabs</td><td>Select the features available to clients; at least one is required.</td></tr>
-                <tr><td>4</td><td>Logo</td><td>Upload the logo and, optionally, a tagline.</td></tr>
-                <tr><td>5</td><td>Design</td><td>Select a design, a layout and the phone menu style.</td></tr>
-                <tr><td>6</td><td>Colours</td><td>Select the brand colour and a dark or light appearance.</td></tr>
-                <tr><td>7</td><td>Free bots</td><td>Select the bots offered to clients free of charge.</td></tr>
-                <tr><td>8</td><td>Deriv app</td><td>Register the Deriv application and enter its App ID (Section 3.3).</td></tr>
-                <tr><td>9</td><td>Domain</td><td>Optionally connect an owned domain (Section 3.4).</td></tr>
-                <tr><td>10</td><td>Socials</td><td>Enter social media links; any may be left blank.</td></tr>
-                <tr><td>11</td><td>Deploy</td><td>Resolve any outstanding items, then select <b>Deploy site</b>.</td></tr>
+                <tr><td>1</td><td>Name &amp; address</td><td>Enter the site name and select <b>Create my site</b>; confirm or change the free address, then select <b>›</b>.</td></tr>
+                <tr><td>2</td><td>Look</td><td>Upload the logo, select a design and a colour, and choose dark or light.</td></tr>
+                <tr><td>3</td><td>Deriv app</td><td>Register the Deriv application and enter its App ID (Section 3.3).</td></tr>
+                <tr><td>4</td><td>Go live</td><td>Resolve any outstanding items, then select <b>Go live</b>.</td></tr>
               </tbody>
             </table>
           </div>
+          <p>Further settings are optional and are found under <b>More settings</b> on the fourth card: the features shown to clients (all enabled by
+            default), the free bots (all published bots by default), an owned domain (Section 3.4) and social media links.</p>
 
-          <h4>3.3 Registration of the Deriv application (Card 8)</h4>
-          <p>Card 8 is the most consequential step, since clients cannot log in until it is complete. It is performed in two browser tabs,
+          <h4>3.3 Registration of the Deriv application (Card 3)</h4>
+          <p>Card 3 is the most consequential step, since clients cannot log in until it is complete. It is performed in two browser tabs,
             with the Mwasya tab kept open throughout, and consists of three parts.</p>
-          <p><b>Part 1: Access to Deriv.</b> On Card 8, select <b>Open developers.deriv.com</b>. Log in with the Deriv account, open
+          <p><b>Part 1: Access to Deriv.</b> On Card 3, select <b>Open developers.deriv.com</b>. Log in with the Deriv account, open
             <b> Registered apps</b> (labelled <b>Manage applications</b> in some versions), and select <b>Register a new application</b>.</p>
           <p><b>Part 2: Transfer of values.</b> Each value is copied from Mwasya with its copy button (a small copy icon on phones) and pasted into
             the corresponding field on Deriv. Values must be pasted rather than typed, since the redirect URI must match exactly.</p>
@@ -84,7 +79,7 @@ export function SetupGuide() {
                 <tr><td>Redirect URI</td><td>Redirect URI (copy)</td><td className="mono">https://toptrades.mwasya.site/callback</td></tr>
                 <tr><td>Scopes</td><td>None; select <b>trade</b> only</td><td>trade</td></tr>
                 <tr><td>Logo</td><td>None; upload the logo (optional)</td><td>—</td></tr>
-                <tr><td>Markup</td><td>The markup slider; enter the same figure if Deriv requests one</td><td>1%</td></tr>
+                <tr><td>Markup</td><td>The Markup (your earnings) slider; enter the same figure if Deriv requests one</td><td>1%</td></tr>
               </tbody>
             </table>
           </div>
@@ -94,7 +89,7 @@ export function SetupGuide() {
 
           <h4>3.4 Connection of an owned domain (optional)</h4>
           <ol className="sg-list">
-            <li>On Card 9, select <b>I already own one</b>, enter the domain and select <b>Connect</b>.</li>
+            <li>On the fourth card, under <b>More settings</b>, select <b>Own domain</b>, then <b>I already own one</b>, enter the domain and select <b>Connect</b>.</li>
             <li>At the domain registrar (for example Namecheap, GoDaddy or Truehost), open the DNS settings and add each record shown, copying its type, host and value exactly.</li>
             <li>On Deriv, add <span className="mono">https://&lt;domain&gt;/callback</span> as a second redirect URI, retaining the first.</li>
             <li>Select <b>Check again</b> at intervals of a few minutes until Mwasya reports that the site is live at the domain. The domain should not be shared before this confirmation.</li>
@@ -118,7 +113,7 @@ export function SetupGuide() {
             <table className="table">
               <thead><tr><th>Observation</th><th>Probable cause and remedy</th></tr></thead>
               <tbody>
-                <tr><td>Clients cannot log in, or Deriv reports an error after login</td><td>The redirect URI on Deriv does not match. Copy it again from Card 8 and paste it on Deriv.</td></tr>
+                <tr><td>Clients cannot log in, or Deriv reports an error after login</td><td>The redirect URI on Deriv does not match. Copy it again from Card 3 and paste it on Deriv.</td></tr>
                 <tr><td>An indicator remains red</td><td>A required item is missing; select the indicator to see which.</td></tr>
                 <tr><td>The site has no link on Overview</td><td>The site is incomplete; select <b>Finish setup</b>.</td></tr>
                 <tr><td>The owned domain is not live</td><td>The DNS records do not yet match or have not propagated; check them and select <b>Check again</b> later.</td></tr>

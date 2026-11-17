@@ -99,6 +99,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
                   </tbody>
                 </table>
               </div>
+              <DnsHelp records={info?.records ?? []} />
             </>
           )}
           {/* EDIT HERE: the steps for adding the domain's callback to the mentor's Deriv app. */}
@@ -117,6 +118,77 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
         </>
       )}
       {(msg || info?.error) && <p className="error" role="alert">{msg || info?.error}</p>}
+    </div>
+  );
+}
+
+// EDIT HERE: step-by-step DNS instructions for each domain company. {rows} = how many records to add.
+const PROVIDERS: { id: string; name: string; steps: string[] }[] = [
+  { id: 'namecheap', name: 'Namecheap', steps: [
+    'Go to namecheap.com and sign in.',
+    'Click Domain List on the left.',
+    'Next to your domain, click Manage.',
+    'On the Domain tab, find NAMESERVERS. It must say Namecheap BasicDNS. If it says Custom DNS, change it to Namecheap BasicDNS and click the green tick. (Records in Advanced DNS do nothing while Custom DNS is on.)',
+    'Click the Advanced DNS tab.',
+    'Under Host Records, delete any old record whose Host is the same as in the table (often a "URL Redirect" or "CNAME" for @ or www). Click the bin icon.',
+    'Click Add New Record and choose the Type from the table (A Record or CNAME Record).',
+    'Host: paste the Name / Host from the table (only @ or www, never your full domain). Value: paste the Value. TTL: Automatic.',
+    'Click the green tick to save. Repeat for each row in the table.',
+  ] },
+  { id: 'godaddy', name: 'GoDaddy', steps: [
+    'Go to godaddy.com and sign in.',
+    'Click your name at the top right, then My Products.',
+    'Next to your domain, click DNS (or Manage DNS).',
+    'If there is already a record with the same Type and Name as in the table (for example an A record for @ that says "Parked"), click the pencil icon on it and change its value instead of adding a new one.',
+    'Otherwise click Add New Record. Choose the Type from the table.',
+    'Name: paste the Name / Host. Value: paste the Value. Leave TTL as it is.',
+    'Click Save. Repeat for each row in the table.',
+  ] },
+  { id: 'truehost', name: 'Truehost', steps: [
+    'Go to truehost.co.ke (or your Truehost site) and log in to the client area.',
+    'Click Domains, then My Domains.',
+    'Next to your domain, click Manage (or the spanner icon).',
+    'Open DNS Management (it may say Manage DNS).',
+    'Delete any old record with the same Host as in the table.',
+    'Add a record: Host Name = the Name / Host from the table, Record Type = the Type, Address = the Value.',
+    'Click Save Changes. Repeat for each row in the table.',
+    'If your domain uses Truehost hosting (cPanel), do it there instead: cPanel, then Zone Editor, then Manage next to the domain, then + Add Record.',
+  ] },
+  { id: 'cloudflare', name: 'Cloudflare', steps: [
+    'Go to dash.cloudflare.com and log in.',
+    'Click your domain.',
+    'Click DNS, then Records.',
+    'Delete any old record with the same Name as in the table.',
+    'Click Add record. Choose the Type from the table.',
+    'Name: paste the Name / Host. IPv4 address (or Target): paste the Value.',
+    'Proxy status: click the orange cloud so it turns grey (DNS only). This is required.',
+    'Click Save. Repeat for each row in the table.',
+  ] },
+  { id: 'other', name: 'Other', steps: [
+    'Log in where you bought your domain.',
+    'Open your domain, then look for DNS, DNS Management, DNS Zone or Manage DNS.',
+    'Delete any old record with the same Host / Name as in the table.',
+    'Add a new record for each row: Type, Host / Name and Value exactly as in the table.',
+    'Save.',
+  ] },
+];
+
+/** Under the DNS table: pick your domain company, get its exact steps. */
+function DnsHelp({ records }: { records: DnsRecord[] }) {
+  const [p, setP] = useState('namecheap');
+  const prov = PROVIDERS.find((x) => x.id === p) ?? PROVIDERS[0];
+  return (
+    <div className="dns-help">
+      <b>How to add {records.length > 1 ? `these ${records.length} records` : 'this record'}</b>
+      <span className="hint">Where did you buy your domain?</span>
+      <div className="dns-prov" role="tablist" aria-label="Domain company">
+        {PROVIDERS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === p} className={x.id === p ? 'on' : ''} onClick={() => setP(x.id)}>{x.name}</button>)}
+      </div>
+      <ol>
+        {prov.steps.map((s) => <li key={s}>{s}</li>)}
+        <li>If the Host box does not accept <span className="mono">@</span>, leave it empty. It means your main domain.</li>
+        <li>Come back to Mwasya and click <b>Check again</b>. It can take from a few minutes up to a few hours.</li>
+      </ol>
     </div>
   );
 }

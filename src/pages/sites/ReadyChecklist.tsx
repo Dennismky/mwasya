@@ -8,8 +8,6 @@ export interface Readiness {
   clientLogins: number;
 }
 
-const STEP_INDEX: Record<string, number> = { deriv: 7, domain: 8, review: 10 };
-
 /** What still stops clients from opening the site, logging in and trading — with a one-tap fix for each. */
 export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; ready: Readiness; compact?: boolean }) {
   const navigate = useNavigate();
@@ -29,8 +27,8 @@ export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; rea
             </span>
             {i.state !== 'ok' && i.fix && (
               i.fix.copy
-                ? <CopyButton text={i.fix.copy} label="Copy URI" className="ready-fix" />
-                : <button className="btn btn-secondary ready-fix" onClick={() => navigate(`/sites/${siteId}?step=${STEP_INDEX[i.fix!.step ?? 'review'] ?? 10}`)}>{i.fix.label}</button>
+                ? <CopyButton text={i.fix.copy} label="Copy link" className="ready-fix" />
+                : <button className="btn btn-secondary ready-fix" onClick={() => navigate(`/sites/${siteId}?step=${i.fix!.step ?? 'review'}`)}>{i.fix.label}</button>
             )}
           </li>
         ))}

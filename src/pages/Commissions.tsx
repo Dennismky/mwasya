@@ -120,7 +120,7 @@ export default function Commissions() {
             {!stats?.breakdown?.length ? <p className="muted">{loading ? t('common.loading') : 'No trades in this period yet.'}</p> : (
               <div style={{ overflowX: 'auto' }}>
                 <table className="table">
-                  <thead><tr><th>App</th><th>Markup</th><th>Volume</th><th>Contracts</th><th>Traders</th></tr></thead>
+                  <thead><tr><th>App</th><th>Earnings</th><th>Volume</th><th>Contracts</th><th>Traders</th></tr></thead>
                   <tbody>
                     {stats.breakdown.map((r, i) => (
                       <tr key={String(r.app_id ?? i)}>

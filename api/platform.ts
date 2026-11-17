@@ -1083,22 +1083,22 @@ function readiness(s: SiteFull) {
   const sub = `https://${s.subdomain}.${ROOT_DOMAIN}`;
   const items: { id: string; state: CheckState; title: string; detail: string; fix?: { label: string; step?: string; copy?: string } }[] = [];
   items.push(s.status === 'live'
-    ? { id: 'deployed', state: 'ok', title: 'Site is deployed', detail: 'Visitors can open it.' }
-    : { id: 'deployed', state: 'todo', title: 'Deploy the site', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is still a draft.', fix: { label: 'Deploy', step: 'review' } });
+    ? { id: 'deployed', state: 'ok', title: 'Site is live', detail: 'Visitors can open it.' }
+    : { id: 'deployed', state: 'todo', title: 'Go live', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is not live yet.', fix: { label: 'Go live', step: 'review' } });
   items.push(s.deriv_app_id
     ? { id: 'app', state: 'ok', title: 'Deriv app connected', detail: `App ID ${s.deriv_app_id}.` }
     : { id: 'app', state: 'todo', title: 'Connect your Deriv app', detail: 'Clients log in through your app.', fix: { label: 'Add App ID', step: 'deriv' } });
   items.push(s.sub_login_at
     ? { id: 'login_sub', state: 'ok', title: `Client login works on ${s.subdomain}.${ROOT_DOMAIN}`, detail: 'A client has logged in successfully.' }
-    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Then log in once to confirm.', fix: { label: 'Copy', copy: `${sub}/callback` } });
+    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Paste it on Deriv under Redirect URIs, save, then log in once on your site.', fix: { label: 'Copy', copy: `${sub}/callback` } });
   if (s.custom_domain) {
     const dom = `https://${s.custom_domain}`;
     items.push(s.domain_status === 'verified'
       ? { id: 'domain', state: 'ok', title: `${s.custom_domain} is connected`, detail: 'Live.' }
-      : { id: 'domain', state: 'todo', title: `Finish connecting ${s.custom_domain}`, detail: s.domain_status === 'error' ? 'There is a problem with the domain.' : 'Waiting for DNS.', fix: { label: 'Check DNS', step: 'domain' } });
+      : { id: 'domain', state: 'todo', title: `Finish connecting ${s.custom_domain}`, detail: s.domain_status === 'error' ? 'There is a problem with the domain.' : 'Waiting for DNS.', fix: { label: 'Open', step: 'domain' } });
     items.push(s.domain_login_at
       ? { id: 'login_domain', state: 'ok', title: `Client login works on ${s.custom_domain}`, detail: 'A client has logged in successfully.' }
-      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Then log in once to confirm.', fix: { label: 'Copy', copy: `${dom}/callback` } });
+      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Paste it on Deriv under Redirect URIs, save, then log in once on your site.', fix: { label: 'Copy', copy: `${dom}/callback` } });
   }
   const left = items.filter((i) => i.state !== 'ok').length;
   return { items, left, done: left === 0, clientLogins: s.client_logins };

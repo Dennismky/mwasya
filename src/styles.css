@@ -4336,3 +4336,21 @@ h1 { line-height: 1.12; }
   .wiz-arrow, .wiz-arrow.prev, .wiz-arrow.next { width: 42px; height: 42px; font-size: 22px; top: calc(50vh - 21px); top: calc(50dvh - 21px); }
   .wiz-arrow.prev { left: 4px; } .wiz-arrow.next { right: 4px; }
 }
+
+/* =================== Setup in 4 cards: "More options" and "More settings" =================== */
+.wiz-more { margin: 10px 0 4px; border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; text-align: left; }
+.wiz-more > summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--text); }
+.wiz-more[open] { padding-bottom: 12px; }
+.wiz-morelist { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; text-align: left; }
+.wiz-moreitem { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.wiz-moreitem:hover { border-color: #1F4FD1; }
+.wiz-moreitem small { color: var(--muted); }
+.wiz-moreitem > span[aria-hidden] { font-size: 22px; color: var(--muted); }
+
+/* =================== Own domain: DNS steps per domain company =================== */
+.dns-help { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; text-align: left; }
+.dns-prov { display: flex; flex-wrap: wrap; gap: 6px; }
+.dns-prov button { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.dns-prov button.on { background: #1F4FD1; border-color: #1F4FD1; color: #fff; }
+.dns-help ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; line-height: 1.45; }

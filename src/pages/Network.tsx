@@ -240,8 +240,8 @@ Their client site will only show a loading screen and they can't make changes un
               <tr><th>Site</th>{isOwner && <th>Setup</th>}<th>Deriv accounts</th><th>Invited by</th><th>
                 {/* EDIT HERE: the markup period, chosen right on the column header. */}
                 <label className="th-pick" title="Choose which markup to show">
-                  <span>Markup</span>
-                  <select value={range} onChange={(e) => { setRange(e.target.value as RangeId); setPage(1); }} aria-label="Markup period">
+                  <span>Earnings</span>
+                  <select value={range} onChange={(e) => { setRange(e.target.value as RangeId); setPage(1); }} aria-label="Earnings period">
                     {RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                   </select>
                 </label>
@@ -459,8 +459,8 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
       {!d ? <p className="muted"><span className="spinner" />Loading…</p> : (
         <>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
-            <Fact k="Markup today" v={d.daily?.length ? usd(d.daily.find((x) => x.day === new Date().toISOString().slice(0, 10))?.markup ?? 0) : 'Not synced yet'} />
-            <Fact k="Markup · 30 days" v={d.earnings ? `${usd(Number(d.earnings.markup_30d))} · ${d.earnings.contracts_30d} trades · ${d.earnings.clients_30d} clients` : "Not connected yet"} />
+            <Fact k="Earnings today" v={d.daily?.length ? usd(d.daily.find((x) => x.day === new Date().toISOString().slice(0, 10))?.markup ?? 0) : 'Not synced yet'} />
+            <Fact k="Earnings · 30 days" v={d.earnings ? `${usd(Number(d.earnings.markup_30d))} · ${d.earnings.contracts_30d} trades · ${d.earnings.clients_30d} clients` : "Not connected yet"} />
             {d.earnings && <Fact k="Earnings updated" v={ago(d.earnings.fetched_at)} />}
             <Fact k="Status" v={p!.status} />
             <Fact k="Invited by" v={p!.parent_site ?? 'You'} />
@@ -470,11 +470,11 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
             <Fact k="Access until" v={p!.paid_until ? fmtDate(p!.paid_until) : '—'} />
             {p!.phone && <Fact k="M-Pesa phone" v={p!.phone} />}
             {p!.deriv_app_id && <Fact k="Deriv app ID" v={p!.deriv_app_id} />}
-            {p!.markup !== null && <Fact k="Markup" v={`${p!.markup}%`} />}
+            {p!.markup !== null && <Fact k="Earnings %" v={`${p!.markup}%`} />}
           </div>
           {!!d.daily?.length && (
             <div className="stack" style={{ gap: 6 }}>
-              <b>Markup by day (last 30 days)</b>
+              <b>Earnings by day (last 30 days)</b>
               <div className="tl-days">
                 {d.daily.map((x) => {
                   const best = Math.max(...d.daily!.map((y) => y.markup), 0);
