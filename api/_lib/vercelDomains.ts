@@ -20,7 +20,7 @@ async function call(path: string, init: RequestInit = {}) {
 }
 
 export interface DnsRecord { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string }
-export interface DomainState { verified: boolean; configured: boolean; secure?: boolean; records: DnsRecord[]; error?: string }
+export interface DomainState { verified: boolean; configured: boolean; secure?: boolean; records: DnsRecord[]; error?: string; problems?: string[] }
 
 /** True once the domain answers over https (its certificate is issued). DNS can be right minutes or hours before this. */
 async function answersHttps(domain: string): Promise<boolean> {
@@ -31,6 +31,50 @@ async function answersHttps(domain: string): Promise<boolean> {
 }
 
 /** Is the domain the apex (statefx.pro) or a subdomain (trade.brand.com)? Simple heuristic incl. two-part TLDs like co.ke. */
+// Addresses Vercel serves sites on. EDIT HERE if Vercel publishes new ones.
+const VERCEL_IP = /^(76\.76\.21\.|216\.198\.79\.|66\.33\.60\.|64\.29\.17\.)/;
+
+/**
+ * Looks at the domain's public DNS (Cloudflare / Google resolvers) and says, in plain words, what is wrong:
+ * the wrong record type (e.g. the IP saved as TXT), a parking page, an old site, a missing record.
+ * Empty = nothing wrong found (DNS may just still be spreading).
+ */
+export async function dnsProblems(domain: string): Promise<string[]> {
+  const { Resolver } = await import('node:dns/promises');
+  const dns = new Resolver({ timeout: 2500, tries: 1 });
+  dns.setServers(['1.1.1.1', '8.8.8.8']);
+  const q = async <T>(fn: () => Promise<T>): Promise<T | null> => { try { return await fn(); } catch { return null; } };
+  const out: string[] = [];
+  const checkCname = async (host: string, label: string) => {
+    const c = await q(() => dns.resolveCname(host));
+    if (c?.length) {
+      if (!/vercel-dns(-\d+)?\.com\.?$/i.test(c[0])) out.push(`${label} points to ${c[0]} (an old site or a parking page). Change its Value to cname.vercel-dns.com.`);
+      return;
+    }
+    const txt = (await q(() => dns.resolveTxt(host)))?.flat() ?? [];
+    if (txt.some((x) => /vercel-dns/i.test(x))) { out.push(`${label} is saved as a TXT record. Delete it and add it again with Type CNAME Record, Value cname.vercel-dns.com.`); return; }
+    const a = await q(() => dns.resolve4(host));
+    if (a?.length && !a.every((ip) => VERCEL_IP.test(ip))) { out.push(`${label} is an A record pointing to ${a.join(', ')}. Delete it and add a CNAME Record with Value cname.vercel-dns.com.`); return; }
+    if (!a?.length) out.push(`${label} is missing. Add a CNAME Record with Value cname.vercel-dns.com.`);
+  };
+  if (isApex(domain)) {
+    const a = await q(() => dns.resolve4(domain));
+    const txt = (await q(() => dns.resolveTxt(domain)))?.flat() ?? [];
+    if (!a?.length) {
+      if (txt.some((x) => VERCEL_IP.test(x.trim()))) out.push('The @ record is saved as a TXT record. Delete it and add it again with Type A Record, Host @, Value 76.76.21.21.');
+      else out.push('There is no A record for @. Add one: Type A Record, Host @, Value 76.76.21.21.');
+    } else {
+      const other = a.filter((ip) => !VERCEL_IP.test(ip));
+      if (other.length === a.length) out.push(`The @ record points to ${other.join(', ')} (an old site or a parking page). Change its Value to 76.76.21.21.`);
+      else if (other.length) out.push(`Delete the extra A record for @ pointing to ${other.join(', ')}. Keep only 76.76.21.21.`);
+    }
+    await checkCname(`www.${domain}`, 'The www record');
+  } else {
+    await checkCname(domain, `The ${domain.split('.')[0]} record`);
+  }
+  return out;
+}
+
 export function isApex(domain: string): boolean {
   const parts = domain.split('.');
   const twoPartTld = /^(co|or|ac|go|ne|com|net|org|gov|edu)\.[a-z]{2}$/.test(parts.slice(-2).join('.'));
@@ -106,7 +150,7 @@ export async function checkDomain(domain: string): Promise<DomainState> {
     // Check the domain directly instead; the server log says why Vercel failed, so the owner can renew the token.
     console.error('checkDomain: Vercel API failed', domain, d.status, cfg.status, (cfg.j.error as { code?: string } | undefined)?.code);
     const live = await servesOurSite(domain);
-    return { verified: live, configured: live, secure: live, records: live ? [] : recordsFor(domain) };
+    return { verified: live, configured: live, secure: live, records: live ? [] : recordsFor(domain), problems: live ? [] : await dnsProblems(domain).catch(() => []) };
   }
   const verified = d.j.verified === true;
   const verification = (d.j.verification as { type: string; domain: string; value: string }[] | undefined) ?? [];
@@ -114,7 +158,8 @@ export async function checkDomain(domain: string): Promise<DomainState> {
   let secure = verified && configured ? await answersHttps(domain) : false;
   // DNS is right but no certificate yet: ask Vercel to issue one now instead of waiting on its own retry.
   if (verified && configured && !secure && (await requestCert(domain))) secure = await answersHttps(domain);
-  return { verified, configured, secure, records: recordsFor(domain, verified ? [] : verification) };
+  const problems = configured ? [] : await dnsProblems(domain).catch(() => []);
+  return { verified, configured, secure, records: recordsFor(domain, verified ? [] : verification), problems };
 }
 
 /* ---------- Registrar (buying domains) — https://vercel.com/docs/rest-api/domains-registrar ---------- */

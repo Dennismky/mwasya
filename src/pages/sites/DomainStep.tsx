@@ -3,7 +3,7 @@ import BuyDomain from './BuyDomain';
 import { CopyButton } from '../../components/CopyButton';
 
 interface DnsRecord { type: string; name: string; value: string }
-interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; registeredUntil?: string | null; verified?: boolean; configured?: boolean; secure?: boolean }
+interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; problems?: string[]; registeredUntil?: string | null; verified?: boolean; configured?: boolean; secure?: boolean }
 
 /** Connect the mentor's own domain (e.g. statefx.pro): we attach it on Vercel and show the DNS records to set. */
 /** Connect a domain to one site: buy a new one, or connect one the mentor already owns. */
@@ -88,6 +88,14 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
             <p className="hint">DNS is set. Your secure certificate is being issued; this usually takes a few minutes. Press Check again shortly. Share the link only once this says Live.</p>
           ) : (
             <>
+              {/* EDIT HERE: what the DNS check found wrong on the mentor's domain (from api/_lib/vercelDomains.ts dnsProblems). */}
+              {!!info?.problems?.length && (
+                <div className="dns-fix" role="alert">
+                  <b>We checked {d}. Fix this at your domain company:</b>
+                  <ol>{info.problems.map((p) => <li key={p}>{p}</li>)}</ol>
+                  <small>Then click Check again. Changes can take a few minutes to show.</small>
+                </div>
+              )}
               <p className="hint">Add {info?.records && info.records.length > 1 ? 'these DNS records' : 'this DNS record'}.</p>
               <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflowX: 'auto' }}>
                 <table className="table">
@@ -131,7 +139,7 @@ const PROVIDERS: { id: string; name: string; steps: string[] }[] = [
     'On the Domain tab, find NAMESERVERS. It must say Namecheap BasicDNS. If it says Custom DNS, change it to Namecheap BasicDNS and click the green tick. (Records in Advanced DNS do nothing while Custom DNS is on.)',
     'Click the Advanced DNS tab.',
     'Under Host Records, delete any old record whose Host is the same as in the table (often a "URL Redirect" or "CNAME" for @ or www). Click the bin icon.',
-    'Click Add New Record and choose the Type from the table (A Record or CNAME Record).',
+    'Click Add New Record and choose the Type from the table: A Record for @, CNAME Record for www. Do not choose TXT Record for these.',
     'Host: paste the Name / Host from the table (only @ or www, never your full domain). Value: paste the Value. TTL: Automatic.',
     'Click the green tick to save. Repeat for each row in the table.',
   ] },
