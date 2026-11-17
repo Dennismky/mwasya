@@ -101,8 +101,18 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
               </div>
             </>
           )}
-          <div className="notice" style={{ padding: '12px 14px' }}>
-            <span>Add <code className="mono">https://{d}/callback</code> <CopyButton text={`https://${d}/callback`} label="Copy URI" className="cpy-sm" /> to your <b>Deriv app</b>.</span>
+          {/* EDIT HERE: the steps for adding the domain's callback to the mentor's Deriv app. */}
+          <div className="notice dom-cb">
+            <b>Add this callback to your Deriv app</b>
+            <span className="dom-cb-uri"><code className="mono">https://{d}/callback</code><CopyButton text={`https://${d}/callback`} label="Copy URI" /></span>
+            <ol>
+              <li>Click the copy icon above.</li>
+              <li>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and log in.</li>
+              <li>Open <b>Registered apps</b> and click your app (the one whose App ID you pasted on Card 8).</li>
+              <li>Find <b>Redirect URIs</b>, add a new one and paste. <b>Keep the existing one</b> ending in <span className="mono">.mwasya.site/callback</span>.</li>
+              <li>Click <b>Save</b>.</li>
+            </ol>
+            <small>Why: Deriv only sends clients back to addresses on this list. Without it, clients who open {d} can't log in.</small>
           </div>
         </>
       )}
