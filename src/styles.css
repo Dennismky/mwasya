@@ -4458,3 +4458,30 @@ h1 { line-height: 1.12; }
 .lb .cx-x { margin-left: auto; }
 /* Small phones: Fit (⤢) and Start (⌂) move into the ⋮ menu (View → Fit / Centre), so the bot's name has room. */
 @media (max-width: 430px) { .bm-bar .bw-tool { display: none; } }
+
+/* AI Scanner: Trade now (starts the bot on the scanned entry). */
+.ais-trade { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #13243F; }
+.ais-trade .hint { color: #A9B6CA; } .ais-trade .hint b { color: #E6ECF5; }
+.ais-wait { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; color: #E6ECF5; cursor: pointer; }
+.ais-wait input { margin-top: 3px; }
+.ais-now { height: 48px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 800; font-size: 16px; color: #fff;
+  background: linear-gradient(135deg, #16B489, #0E7C5A); box-shadow: 0 8px 18px rgba(18, 160, 122, .35); }
+.ais-now.stop { background: linear-gradient(135deg, #E5484D, #B4232A); box-shadow: 0 8px 18px rgba(229, 72, 77, .35); }
+.ais-now:disabled { opacity: .55; cursor: not-allowed; }
+
+/* =================== Bot Builder on phones: friendlier layout (desktop unchanged) =================== */
+.bm-params { display: none; }
+@media (max-width: 700px) {
+  /* One bar only: the colour icon row moves into ⋮ (undo, redo, zoom, fit, tidy, import, save, new bot). */
+  .tp-page > .bw .bb-tools { display: none; }
+  /* The bot's values as chips: tap to change the stake etc. without zooming into the blocks. */
+  .bm-params { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 2px; flex: none; }
+  .bm-params::-webkit-scrollbar { display: none; }
+  .bm-pchip { flex: none; display: inline-flex; align-items: baseline; gap: 6px; height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .bm-pchip span { color: var(--muted); }
+  .bm-pchip b { font-size: 14px; }
+  .bm-pchip.edit { color: var(--accent, var(--primary)); font-weight: 700; border-color: color-mix(in srgb, var(--accent, var(--primary)) 40%, var(--border)); }
+  .tp-dark .bm-pchip { background: #23272E; border-color: #48505C; }
+  /* Settings (⋮) opens as a sheet from the bottom, easy to reach with a thumb. */
+  .bm-bar .bm-panel { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 78dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}

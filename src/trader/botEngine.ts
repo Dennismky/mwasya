@@ -53,14 +53,24 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
 
   const log = useCallback((level: Journal['level'], text: string) => setJournal((j) => [{ t: Date.now(), level, text }, ...j].slice(0, 300)), []);
 
-  const waitForDigit = (symbol: string, digit: number) => new Promise<void>((resolve) => {
+  /**
+   * Entry digit: ONE live watch for the whole run, with the market's real decimal places read once from its history.
+   * (A fresh watch per trade re-subscribed after every trade and guessed the decimals from 1–2 ticks; Deriv drops
+   * trailing zeros, so 1234.50 read as 1234.5 gave the wrong digit and the bot missed its entry, waiting much longer.)
+   */
+  const watchDigit = async (symbol: string, digit: number) => {
+    const h = await tickHistory(symbol, 100).catch(() => null);
+    const decimals = h?.prices.length ? decimalsOf(h.prices) : null;
     const seen: number[] = [];
+    let waiter: (() => void) | null = null;
     const off = subscribeTicks(symbol, (q) => {
-      seen.push(q);
-      if (stopFlag.current) { off(); return resolve(); }
-      if (lastDigit(q, decimalsOf(seen.slice(-20))) === digit) { off(); resolve(); }
+      seen.push(q); if (seen.length > 50) seen.shift();
+      const w = waiter;
+      if (!w) return;
+      if (stopFlag.current || lastDigit(q, decimals ?? decimalsOf(seen)) === digit) { waiter = null; w(); }
     });
-  });
+    return { off, next: () => new Promise<void>((r) => { waiter = r; }) };
+  };
 
   const run = useCallback(async (cfg: BotConfig) => {
     const s = ws.current;
@@ -69,12 +79,14 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
     setState('running');
     log('info', `Bot started on ${cfg.symbol}: ${cfg.contract}${needsDigit(cfg.contract) ? ` ${cfg.prediction}` : ''}, ${cfg.ticks} tick(s), stake ${cfg.stake.toFixed(2)} ${currency}.`);
     let stake = cfg.stake, pnl = 0, runs = 0;
+    let watch: Awaited<ReturnType<typeof watchDigit>> | null = null;
     try {
+      if (cfg.entryDigit !== null) watch = await watchDigit(cfg.symbol, cfg.entryDigit);
       while (!stopFlag.current) {
         if (cfg.maxRuns && runs >= cfg.maxRuns) { log('info', `Reached ${cfg.maxRuns} runs.`); break; }
         if (cfg.entryDigit !== null) {
           log('info', `Waiting for last digit ${cfg.entryDigit}…`);
-          await waitForDigit(cfg.symbol, cfg.entryDigit);
+          await watch!.next();
           if (stopFlag.current) break;
         }
         // Speed: buy in ONE request (contract details sent with the buy) instead of asking for a price first. The digit
@@ -109,6 +121,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
     } catch (e) {
       log('error', (e as Error).message === 'SESSION_EXPIRED' ? 'Your session ended. Log in again.' : (e as Error).message);
     } finally {
+      watch?.off();
       log('info', 'Bot stopped.');
       setState('idle');
       stopFlag.current = false;

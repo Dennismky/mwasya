@@ -308,6 +308,17 @@ export default function BotBuilder() {
             </>
           )}
         </div>
+        {/* EDIT HERE (phones): the bot's start values as chips; a tap opens Bot settings (⋮). Hidden on desktop. */}
+        {meta.params.length > 0 && (
+          <div className="bm-params" role="group" aria-label="Bot values">
+            {meta.params.map((p) => (
+              <button key={p.name} className="bm-pchip" disabled={running} onClick={() => setMenu(true)}>
+                <span>{p.name}</span><b className="mono">{p.value}</b>
+              </button>
+            ))}
+            <button className="bm-pchip edit" disabled={running} onClick={() => setMenu(true)}>✎ Edit</button>
+          </div>
+        )}
         {loadError && <p className="error bw-err">{loadError}</p>}
         {/* EDIT HERE: shown when the bot's Contract type and Purchase block disagree. The client's pick is applied to both. */}
         {clash && !running && (

@@ -23,7 +23,7 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 type Phase = 'idle' | 'scanning' | 'done';
 
 export default function Scanner() {
-  const { site, base } = useTrader();
+  const { site, base, bot, preview } = useTrader();
   const navigate = useNavigate();
   const [phase, setPhase] = useState<Phase>('idle');
   const [progress, setProgress] = useState({ done: 0, current: '' });
@@ -51,14 +51,27 @@ export default function Scanner() {
   const best = ranked[pick];
   const others = ranked.filter((_, i) => i !== pick).slice(0, RUNNERS_UP);
 
-  /** Send this entry to Bot Builder (same saved settings Signals uses), waiting for the trigger digit when there is one. */
-  const useInBot = (e: Entry) => {
-    const key = `mw_bot_${site.subdomain}`;
+  const key = `mw_bot_${site.subdomain}`;
+  /** The client's own stake, take profit, stop loss and martingale (Bot Builder settings), set to this entry. */
+  const configFor = (e: Entry, waitForTrigger: boolean): BotConfig => {
     let saved: Partial<BotConfig> = {};
     try { saved = JSON.parse(localStorage.getItem(key) ?? '{}'); } catch { /* fresh */ }
     const prediction = e.setup.digit ?? saved.prediction ?? 1;
-    const entryDigit = e.trigger?.kind === 'digit' ? e.trigger.digit : null;
-    localStorage.setItem(key, JSON.stringify({ ...DEFAULT_CONFIG, ...saved, symbol: e.symbol, contract: e.contract as BotConfig['contract'], prediction, ticks: 1, entryDigit }));
+    const entryDigit = waitForTrigger && e.trigger?.kind === 'digit' ? e.trigger.digit : null;
+    return { ...DEFAULT_CONFIG, ...saved, symbol: e.symbol, contract: e.contract as BotConfig['contract'], prediction, ticks: 1, entryDigit };
+  };
+  /** Trade now: the bot takes this entry and starts at once, right here (Stop is on the card). */
+  const tradeNow = (e: Entry, waitForTrigger: boolean) => {
+    const c = configFor(e, waitForTrigger);
+    localStorage.setItem(key, JSON.stringify(c));
+    localStorage.removeItem(`${key}_xml`); localStorage.removeItem(`${key}_name`);
+    setMarket(e.symbol);
+    toast(`Bot started · ${nameOf(e.symbol)} · ${e.label}`);
+    void bot.run(c);
+  };
+  /** Send this entry to Bot Builder (same saved settings Signals uses), waiting for the trigger digit when there is one. */
+  const useInBot = (e: Entry) => {
+    localStorage.setItem(key, JSON.stringify(configFor(e, true)));
     localStorage.removeItem(`${key}_xml`); localStorage.removeItem(`${key}_name`);
     setMarket(e.symbol);
     toast(`${nameOf(e.symbol)} · ${e.label} set in Bot Builder`);
@@ -94,7 +107,8 @@ export default function Scanner() {
         </div>
       </section>
 
-      {phase === 'done' && best && <EntryCard e={best} decimals={decs[best.symbol] ?? 2} onBot={() => useInBot(best)} onManual={() => useInManual(best)} />}
+      {phase === 'done' && best && <EntryCard e={best} decimals={decs[best.symbol] ?? 2} onBot={() => useInBot(best)} onManual={() => useInManual(best)}
+        cfg={configFor(best, true)} state={bot.state} canTrade={!preview && bot.ready} onTrade={(wait) => tradeNow(best, wait)} onStop={bot.stop} />}
 
       {phase === 'done' && others.length > 0 && (
         <section className="ais-others">
@@ -114,9 +128,16 @@ export default function Scanner() {
   );
 }
 
-function EntryCard({ e, decimals, onBot, onManual }: { e: Entry; decimals: number; onBot: () => void; onManual: () => void }) {
+function EntryCard({ e, decimals, onBot, onManual, cfg, state, canTrade, onTrade, onStop }: {
+  e: Entry; decimals: number; onBot: () => void; onManual: () => void;
+  cfg: BotConfig; state: 'idle' | 'running' | 'stopping'; canTrade: boolean; onTrade: (waitForTrigger: boolean) => void; onStop: () => void;
+}) {
   const t = e.trigger;
-  const triggerText = !t ? 'Enter on any tick' : t.kind === 'digit' ? `Enter right after the last digit is ${t.digit}` : `Enter right after an ${t.up ? 'up' : 'down'} tick`;
+  // Wait for the entry digit only when that is where the edge is (the trigger scores higher than trading every tick).
+  const triggerMatters = t?.kind === 'digit' && e.z > e.zAll;
+  const [wait, setWait] = useState(triggerMatters);
+  useEffect(() => { setWait(triggerMatters); }, [e.symbol, e.label, triggerMatters]);
+  const triggerText = !t ? 'Enter on any tick' : t.kind === 'digit' ? `Enter right after the last digit is ${t.digit}` : `Enter right after ${t.up ? 'an up' : 'a down'} tick`;
   return (
     <article className={`ais-card lv-${e.strength}`}>
       <div className="ais-top">
@@ -136,8 +157,20 @@ function EntryCard({ e, decimals, onBot, onManual }: { e: Entry; decimals: numbe
         <div><span className="ais-k">All {e.windows[e.windows.length - 1].n} ticks</span><b className="mono">{pct(e.rate)}</b><small>chance {pct(e.chance)}</small></div>
         {e.windows.slice(0, -1).map((w) => <div key={w.n}><span className="ais-k">Last {w.n}</span><b className="mono">{pct(w.rate)}</b></div>)}
       </div>
+      {/* EDIT HERE: Trade now starts the bot on this entry at once, with the client's own stake and limits. */}
+      <div className="ais-trade">
+        <span className="hint">Stake <b>{cfg.stake.toFixed(2)}</b> · Take profit <b>{cfg.takeProfit || '—'}</b> · Stop loss <b>{cfg.stopLoss || '—'}</b>{cfg.recovery ? ` · Martingale ×${cfg.multiplier}` : ''} <small>(your Bot Builder settings)</small></span>
+        {t?.kind === 'digit' && (
+          <label className="ais-wait"><input type="checkbox" checked={wait} disabled={state !== 'idle'} onChange={(x) => setWait(x.target.checked)} />
+            Wait for last digit {t.digit} before each trade {wait ? '(fewer, filtered trades)' : '(off: trades every tick, fastest)'}</label>
+        )}
+        {state === 'idle'
+          ? <button className="ais-now" disabled={!canTrade} onClick={() => onTrade(wait)} title={canTrade ? '' : 'Log in to trade'}>⚡ Trade now</button>
+          : <button className="ais-now stop" disabled={state === 'stopping'} onClick={onStop}>{state === 'stopping' ? 'Stopping…' : '■ Stop bot'}</button>}
+        {state !== 'idle' && <span className="hint">Bot running · results are in the Summary / Transactions / Journal panel.</span>}
+      </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <button className="sd-run" style={{ flex: '1 1 180px' }} onClick={onBot}>▶ Run in Bot Builder</button>
+        <button className="ais-alt" style={{ flex: '1 1 160px' }} onClick={onBot}>Open in Bot Builder</button>
         <button className="ais-alt" style={{ flex: '1 1 140px' }} onClick={onManual}>Trade manually</button>
       </div>
     </article>
