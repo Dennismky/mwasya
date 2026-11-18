@@ -1081,24 +1081,57 @@ function siteView(s: SiteFull) {
 type CheckState = 'ok' | 'todo' | 'warn';
 function readiness(s: SiteFull) {
   const sub = `https://${s.subdomain}.${ROOT_DOMAIN}`;
-  const items: { id: string; state: CheckState; title: string; detail: string; fix?: { label: string; step?: string; copy?: string } }[] = [];
+  // EDIT HERE: the words on each row of "Ready for clients" — title, one-line detail, and the numbered steps shown under
+  // unfinished rows. Steps are plain text; any https:// link or developers.deriv.com in them becomes a link.
+  type Item = { id: string; state: CheckState; title: string; detail: string; steps?: string[]; example?: string; fix?: { label: string; step?: string; copy?: string } };
+  const items: Item[] = [];
+  const callbackSteps = (site: string, uri: string): string[] => [
+    `Tap "Copy link" on this row. It copies ${uri}`,
+    'Open developers.deriv.com and log in with your Deriv email and password.',
+    `Click "Registered apps" (it may say "Manage applications"), then click your app${s.deriv_app_id ? ` (App ID ${s.deriv_app_id})` : ''}.`,
+    'Find the "Redirect URIs" box. Click "Add" (or the + sign) and paste the link. Keep the links already there.',
+    'Click "Save" (or "Update application").',
+    `Open ${site} and log in once with Deriv. This row turns green by itself.`,
+  ];
   items.push(s.status === 'live'
     ? { id: 'deployed', state: 'ok', title: 'Site is live', detail: 'Visitors can open it.' }
-    : { id: 'deployed', state: 'todo', title: 'Go live', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is not live yet.', fix: { label: 'Go live', step: 'review' } });
+    : { id: 'deployed', state: 'todo', title: 'Go live', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is not live yet.',
+        steps: ['Tap "Go live" on this row.', 'On the last card, check your site with "Preview as a client".', 'Tap the big "Go live" button.'], fix: { label: 'Go live', step: 'review' } });
   items.push(s.deriv_app_id
     ? { id: 'app', state: 'ok', title: 'Deriv app connected', detail: `App ID ${s.deriv_app_id}.` }
-    : { id: 'app', state: 'todo', title: 'Connect your Deriv app', detail: 'Clients log in through your app.', fix: { label: 'Add App ID', step: 'deriv' } });
+    : { id: 'app', state: 'todo', title: 'Connect your Deriv app', detail: 'Clients log in to your site through your own Deriv app.',
+        steps: [
+          'Open developers.deriv.com and log in with your Deriv email and password.',
+          'Click "Registered apps", then "Register a new application".',
+          `Fill in the form. Redirect URI: ${sub}/callback (copy it from the Deriv app card, don't type it). Tick "trade" only.`,
+          'Click "Register". Deriv shows your App ID. Copy it.',
+          'Tap "Add App ID" on this row, paste the App ID in the box and tap › to save.',
+        ],
+        example: 'An App ID looks like 1AbC2dEf3GhI4jKl5MnO (letters and numbers).', fix: { label: 'Add App ID', step: 'deriv' } });
   items.push(s.sub_login_at
     ? { id: 'login_sub', state: 'ok', title: `Client login works on ${s.subdomain}.${ROOT_DOMAIN}`, detail: 'A client has logged in successfully.' }
-    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Paste it on Deriv under Redirect URIs, save, then log in once on your site.', fix: { label: 'Copy', copy: `${sub}/callback` } });
+    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Deriv only lets clients log in on addresses saved in your app.',
+        steps: callbackSteps(sub, `${sub}/callback`), example: `Your free address always ends in /callback, like https://yourbrand.${ROOT_DOMAIN}/callback`, fix: { label: 'Copy', copy: `${sub}/callback` } });
   if (s.custom_domain) {
     const dom = `https://${s.custom_domain}`;
     items.push(s.domain_status === 'verified'
       ? { id: 'domain', state: 'ok', title: `${s.custom_domain} is connected`, detail: 'Live.' }
-      : { id: 'domain', state: 'todo', title: `Finish connecting ${s.custom_domain}`, detail: s.domain_status === 'error' ? 'There is a problem with the domain.' : 'Waiting for DNS.', fix: { label: 'Open', step: 'domain' } });
+      : { id: 'domain', state: 'todo', title: `Finish connecting ${s.custom_domain}`,
+          detail: s.domain_status === 'error' ? 'There is a problem with the domain. Open it to see what to fix.' : 'Waiting for DNS: your domain company does not point it here yet.',
+          steps: [
+            'Tap "Open" on this row. It shows the DNS records to add, with a copy button on each.',
+            'In a new tab, log in where you bought the domain (Namecheap, GoDaddy, Truehost, Cloudflare…).',
+            'Open the domain, then "DNS", "Manage DNS" or "Advanced DNS".',
+            'Delete old records with the same Host (often a parking page on @ or www).',
+            'Add each row from Mwasya: same Type, Host and Value. Click Save.',
+            'Come back and tap "Check again". It can take a few minutes, sometimes a few hours.',
+          ],
+          example: `The records usually look like: A record, Host @, Value 76.76.21.21 and CNAME record, Host www, Value cname.vercel-dns.com`,
+          fix: { label: 'Open', step: 'domain' } });
     items.push(s.domain_login_at
       ? { id: 'login_domain', state: 'ok', title: `Client login works on ${s.custom_domain}`, detail: 'A client has logged in successfully.' }
-      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Paste it on Deriv under Redirect URIs, save, then log in once on your site.', fix: { label: 'Copy', copy: `${dom}/callback` } });
+      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Your own domain needs its own link on Deriv, next to the free one.',
+          steps: callbackSteps(dom, `${dom}/callback`), example: 'Your domain + /callback, like https://yourbrand.com/callback', fix: { label: 'Copy', copy: `${dom}/callback` } });
   }
   const left = items.filter((i) => i.state !== 'ok').length;
   return { items, left, done: left === 0, clientLogins: s.client_logins };

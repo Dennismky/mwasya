@@ -388,7 +388,7 @@ export default function SiteWizard() {
                     <div className="dg-rows">
                       <CopyRow label="App name" value={view.name} />
                       <CopyRow label="Website URL" value={view.subdomainUrl} />
-                      <CopyRow label="Redirect URI" value={`${view.subdomainUrl}/callback`} note="Paste it, don't type it." />
+                      <CopyRow label="Redirect URI" value={`${view.subdomainUrl}/callback`} note="Paste it, don't type it. It always ends in /callback." />
                       {view.custom_domain && <CopyRow label="Redirect URI (add a 2nd one)" value={`https://${view.custom_domain}/callback`} note="Add this one too and keep the first one." />}
                       <div className="dg-row"><span className="dg-label">Scopes</span><span className="dg-plain">Tick <b>trade</b> only. Leave the rest unticked.</span></div>
                       <div className="dg-row"><span className="dg-label">Logo</span><span className="dg-plain">Upload your logo (optional). Clients see it when they log in.</span></div>
@@ -401,11 +401,11 @@ export default function SiteWizard() {
                         </span>
                       </label>
                     </div>
-                    <p className="dg-then">Then click <b>Register</b> on Deriv. Deriv shows your <b>App ID</b>. Copy it.</p>
+                    <p className="dg-then">Then click <b>Register</b> on Deriv. Deriv shows your <b>App ID</b>: a mix of letters and numbers like <span className="mono">1AbC2dEf3GhI4jKl5MnO</span>. Copy it.</p>
                   </li>
                   <li className="dg-part">
                     <h2><b className="dg-n">3</b>Come back here and paste your App ID</h2>
-                    <input className="input mono dg-id" inputMode="text" placeholder="Paste your App ID here" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" />
+                    <input className="input mono dg-id" inputMode="text" placeholder="Paste your App ID here (e.g. 1AbC2dEf3GhI4jKl5MnO)" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" />
                     <p className="dg-then">Then click <b>›</b> to save. The <b>Deriv app</b> light at the top turns green.</p>
                   </li>
                 </ol>
@@ -419,10 +419,11 @@ export default function SiteWizard() {
                 <p>Optional. Your free address <span className="mono">{view.subdomain}.mwasya.site</span> keeps working either way. Buy a domain or connect one you own.</p>
                 <Help>
                   <li>No domain of your own? Click <b>›</b> and skip this card.</li>
-                  <li>Click <b>I already own one</b>, type your domain and click <b>Connect</b>.</li>
-                  <li>Open your domain company (Namecheap, GoDaddy, Truehost…) and go to <b>DNS settings</b>.</li>
-                  <li>Copy each row from the table below and add it there. Click <b>Save</b>.</li>
-                  <li>Add the callback on Deriv: follow the steps under the table.</li>
+                  <li>Click <b>I already own one</b>, type your domain without https or www (e.g. <span className="mono">yourbrand.com</span>) and click <b>Connect</b>.</li>
+                  <li><b>Copy the DNS records:</b> a table appears below. Each row has a copy button for the Host and the Value.</li>
+                  <li>In a new tab, log in where you bought the domain (Namecheap, GoDaddy, Truehost, Cloudflare…) and open its <b>DNS settings</b>.</li>
+                  <li>Add each row there with the same Type, Host and Value (e.g. <span className="mono">A · @ · 76.76.21.21</span> and <span className="mono">CNAME · www · cname.vercel-dns.com</span>). Click <b>Save</b>.</li>
+                  <li><b>On developers.deriv.com</b>, open your app and paste your domain's callback under <b>Redirect URIs</b> (e.g. <span className="mono">https://yourbrand.com/callback</span>). The steps are under the table.</li>
                   <li>Come back to Mwasya and click <b>Check again</b> until it says <b>Live</b>.</li>
                 </Help>
                 <div className="wiz-panel"><DomainStep siteId={view.id} initialMode={ownDomain ? 'own' : 'buy'} onChange={() => fetch(`/api/sites/${view.id}`, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setSite(j.site))} /></div>
@@ -450,7 +451,7 @@ export default function SiteWizard() {
                 </ul>
                 <Help title="Before you go live">
                   <li>Click <b>Preview as a client</b> and check your site.</li>
-                  <li>See a <b>Copy link</b> row? Click it, open developers.deriv.com, open your app, paste it under <b>Redirect URIs</b> and click <b>Save</b>. Come back to Mwasya.</li>
+                  <li>See a row with <b>!</b>? Open <b>How to do it</b> under it and follow the numbered steps. For a callback row: click <b>Copy link</b>, go to <b>developers.deriv.com</b> → <b>Registered apps</b> → your app → <b>Redirect URIs</b>, paste (e.g. <span className="mono">https://yourbrand.com/callback</span>) and click <b>Save</b>.</li>
                   <li>Click <b>Go live</b>.</li>
                   <li>Click <b>Open</b> to see your live site.</li>
                 </Help>

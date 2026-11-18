@@ -2,15 +2,27 @@ import { useNavigate } from 'react-router-dom';
 import { CopyButton } from '../../components/CopyButton';
 
 export interface Readiness {
-  items: { id: string; state: 'ok' | 'todo' | 'warn'; title: string; detail: string; fix?: { label: string; step?: string; copy?: string } }[];
+  items: { id: string; state: 'ok' | 'todo' | 'warn'; title: string; detail: string; steps?: string[]; example?: string; fix?: { label: string; step?: string; copy?: string } }[];
   left: number;
   done: boolean;
   clientLogins: number;
 }
 
+/** A step's text with its links clickable (https://… addresses and developers.deriv.com) and addresses in code style. */
+function StepText({ text }: { text: string }) {
+  const parts = text.split(/(https?:\/\/[^\s,]+|developers\.deriv\.com)/g);
+  return <>{parts.map((p, i) => {
+    if (p === 'developers.deriv.com') return <a key={i} href="https://developers.deriv.com" target="_blank" rel="noreferrer"><b>developers.deriv.com</b></a>;
+    if (/^https?:\/\//.test(p)) return <code key={i} className="mono" style={{ overflowWrap: 'anywhere' }}>{p}</code>;
+    return p;
+  })}</>;
+}
+
 /** What still stops clients from opening the site, logging in and trading — with a one-tap fix for each. */
 export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; ready: Readiness; compact?: boolean }) {
   const navigate = useNavigate();
+  // The first unfinished row shows its steps open; the rest fold away under "How to do it".
+  const firstOpen = ready.items.find((i) => i.state !== 'ok' && i.steps?.length)?.id;
   return (
     <div className={`ready ${compact ? 'ready-compact' : ''}`}>
       <div className="ready-head">
@@ -24,6 +36,13 @@ export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; rea
             <span className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}>
               <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{i.title}</span>
               <span className="hint">{i.detail}</span>
+              {i.state !== 'ok' && !!i.steps?.length && (
+                <details className="ready-steps" open={!compact && i.id === firstOpen}>
+                  <summary>How to do it</summary>
+                  <ol>{i.steps.map((t) => <li key={t}><StepText text={t} /></li>)}</ol>
+                  {i.example && <p className="ready-example"><b>Example:</b> <StepText text={i.example} /></p>}
+                </details>
+              )}
             </span>
             {i.state !== 'ok' && i.fix && (
               i.fix.copy
@@ -33,9 +52,6 @@ export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; rea
           </li>
         ))}
       </ul>
-      {!ready.done && ready.items.some((i) => i.id.startsWith('login') && i.state === 'warn') && (
-        <p className="hint">Deriv app redirect URIs: open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> → your app → Redirect URIs → add the copied address.</p>
-      )}
     </div>
   );
 }
