@@ -4421,3 +4421,40 @@ h1 { line-height: 1.12; }
   .ais-v { font-size: 17px; }
   .ais-row { grid-template-columns: 1fr auto auto; } .ais-row .sd-lvl { display: none; }
 }
+
+/* =================== Bot Builder: "Load bot" button and sheet =================== */
+.bw-load { flex: none; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #D1D5DB; background: #fff; color: #1F2937; font: inherit; font-weight: 700; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.bw-load:disabled { opacity: .5; cursor: default; }
+.tp-dark .bw-load { background: #23272E; border-color: #48505C; color: #EEF2F8; }
+.lb { width: min(520px, 100%); }
+.lb-body { display: flex; flex-direction: column; gap: 16px; }
+.lb-sec { display: flex; flex-direction: column; gap: 8px; }
+.lb-list { display: flex; flex-direction: column; gap: 6px; max-height: min(44dvh, 360px); overflow-y: auto; }
+.lb-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.lb-item:hover:not(:disabled) { border-color: var(--accent, var(--primary)); }
+.lb-ico { font-size: 20px; }
+.lb-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.lb-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-txt small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-go { flex: none; padding: 6px 12px; border-radius: 8px; font-weight: 800; font-size: 13px; color: #fff; background: var(--accent, var(--primary)); }
+.lb-big { height: 48px; border-radius: 12px; border: 2px dashed var(--accent, var(--primary)); background: color-mix(in srgb, var(--accent, var(--primary)) 8%, var(--bg)); color: var(--text); font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+.lb-new { height: 42px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+
+/* =================== Bot Builder on phones: one column that fits the screen =================== */
+/* Toolbar, then the workspace taking every pixel left, then the Run bar as the last row. Nothing is "fixed" to the
+   screen, so iPhone Safari (whose own toolbar covers fixed bars inside scrolling areas) always shows Run. */
+@media (max-width: 700px) {
+  .tp-page:has(> .bw) { display: flex; flex-direction: column; overflow: hidden; padding: 0 !important; }
+  .tp-main.tp-fit:has(> .tp-page > .bw) { padding-bottom: calc(6px + env(safe-area-inset-bottom)) !important; }
+  .tp-page > .bw.bw-full { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; height: auto; gap: 6px; padding: 0; }
+  .tp-page > .bw.bw-full > .bw-main { flex: 1 1 auto; min-height: 0; gap: 6px; }
+  .tp-page > .bw.bw-full .bw-canvas { flex: 1 1 auto; min-height: 220px; }
+  .tp .tp-page > .bw .bw-runbar { position: relative; left: auto; right: auto; bottom: auto; flex: none; min-height: 48px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 12px; }
+  .bm-bar { gap: 6px; flex-wrap: nowrap; }
+  .bm-bar .bm-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bm-bar .bw-quick, .bm-bar .bw-load { padding: 0 10px; font-size: 13px; }
+  .bm-bar .bw-saved { display: none; }
+}
+.lb .cx-x { margin-left: auto; }
+/* Small phones: Fit (⤢) and Start (⌂) move into the ⋮ menu (View → Fit / Centre), so the bot's name has room. */
+@media (max-width: 430px) { .bm-bar .bw-tool { display: none; } }

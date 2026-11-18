@@ -64,6 +64,7 @@ export default function BotBuilder() {
   const [loadError, setLoadError] = useState('');
   const [quick, setQuick] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [loadOpen, setLoadOpen] = useState(false);
   const [params, setParams] = useSearchParams();
 
   const remember = (xml: string, m: Meta) => {
@@ -217,6 +218,8 @@ export default function BotBuilder() {
         <div className="bw-toolbar bm-bar" role="toolbar" aria-label="Bot tools">
           <span className="bm-name" title={meta.name}><span className="bm-dot" aria-hidden="true" />{meta.name}</span>
           <button className="bw-quick" onClick={() => setQuick(true)} disabled={running}>⚡ Quick</button>
+          {/* EDIT HERE: the plain "Load bot" button: mentor's bots, upload a file, or a new bot, in one sheet. */}
+          <button className="bw-load" onClick={() => setLoadOpen(true)} disabled={running || busy}>📂 Load bot</button>
           <span className={`bw-saved ${savedAt ? 'on' : ''}`} aria-live="polite">{savedAt ? '✓ Saved' : ''}</span>
           <span style={{ flex: 1 }} />
           <button className="bw-tool" title="Fit bot to screen" onClick={fit}>⤢</button>
@@ -332,6 +335,37 @@ export default function BotBuilder() {
           : <button className="bw-run" disabled={preview} onClick={run}>▶ Run</button>}
       </div>
 
+      {loadOpen && (
+        <div className="cx-wrap" role="dialog" aria-modal="true" aria-label="Load a bot" onClick={() => setLoadOpen(false)}>
+          <div className="cx lb" onClick={(e) => e.stopPropagation()}>
+            <header className="cx-head"><h2>📂 Load a bot</h2><button className="cx-x" aria-label="Close" onClick={() => setLoadOpen(false)}>✕</button></header>
+            <div className="cx-body lb-body">
+              {xmlBots.length > 0 && (
+                <section className="lb-sec">
+                  <b>Your mentor's bots</b>
+                  <div className="lb-list">
+                    {xmlBots.map((x) => (
+                      <button key={x.id} className="lb-item" disabled={busy} onClick={() => { setLoadOpen(false); void loadFree(x.id); }}>
+                        <span className="lb-ico" aria-hidden="true">🤖</span>
+                        <span className="lb-txt"><b>{x.name}</b>{x.description && <small>{x.description}</small>}</span>
+                        <span className="lb-go">Load</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <section className="lb-sec">
+                <b>A bot file on this phone or computer</b>
+                <button className="lb-big" disabled={busy} onClick={() => { setLoadOpen(false); fileInput.current?.click(); }}>⬆ Upload a bot file (.xml)</button>
+                <small className="hint">Any Deriv Bot file (.xml) works, from Deriv Bot or any other bot maker.</small>
+              </section>
+              <section className="lb-sec">
+                <button className="lb-new" onClick={() => { setLoadOpen(false); void resetBot(); }}>＋ Start a new bot</button>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
       {quick && <QuickStrategy initial={{ ...savedCfg(), ...(isBotMarket(market) ? { symbol: market } : {}) }} currency={currency} onClose={() => setQuick(false)} onApply={applyQuick} />}
     </div>
   );
