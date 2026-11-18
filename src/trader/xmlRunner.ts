@@ -54,6 +54,24 @@ const str = (v: Val) => (v === null || v === undefined ? '' : Array.isArray(v) ?
 const truthy = (v: Val) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 
 const DIGIT_TYPES = ['DIGITOVER', 'DIGITUNDER', 'DIGITMATCH', 'DIGITDIFF'];
+// EDIT HERE: the digits Deriv accepts for each digit contract (Over 9 and Under 0 can never win, so Deriv refuses them).
+const DIGIT_RANGE: Record<string, [number, number, string]> = { DIGITOVER: [0, 8, 'Over'], DIGITUNDER: [1, 9, 'Under'], DIGITMATCH: [0, 9, 'Matches'], DIGITDIFF: [0, 9, 'Differs'] };
+/**
+ * The prediction digit for a digit contract, checked BEFORE buying. A missing or wrong prediction must never quietly become 0
+ * (that bought "Over 0" when the client meant another digit, and Deriv refused "Under 0"): it stops the bot with a clear message.
+ * The messages contain "is missing" / "not a valid", which the run loop treats as fatal (stop, no retries).
+ */
+export function digitPrediction(type: string, v: Val): number {
+  const [lo, hi, label] = DIGIT_RANGE[type] ?? [0, 9, type];
+  if (v === undefined || v === null || String(v).trim() === '' || !Number.isFinite(Number(v))) {
+    throw new Error(`The prediction is missing: put a digit (${lo} to ${hi}) in the Prediction box of the trade options block, then run again.`);
+  }
+  const d = Number(v);
+  if (!Number.isInteger(d) || d < lo || d > hi) {
+    throw new Error(`${label} ${String(v)} is not a valid prediction: ${label} needs a whole digit from ${lo} to ${hi}. Change the Prediction, then run again.`);
+  }
+  return d;
+}
 
 interface Candle { epoch: number; open: number; high: number; low: number; close: number }
 
@@ -295,7 +313,7 @@ export class XmlBot {
     }
     req.duration = Math.max(1, Math.round(num(await this.value(o, 'DURATION')) || 1));
     req.duration_unit = fieldText(o, 'DURATIONTYPE_LIST') || 't';
-    if (DIGIT_TYPES.includes(type)) req.barrier = String(Math.round(num(await this.value(o, 'PREDICTION'))));
+    if (DIGIT_TYPES.includes(type)) req.barrier = String(digitPrediction(type, await this.value(o, 'PREDICTION')));
     else if (named(o, 'value', 'BARRIEROFFSET') || named(o, 'value', 'BARRIER')) {
       const b = await this.value(o, named(o, 'value', 'BARRIER') ? 'BARRIER' : 'BARRIEROFFSET');
       const off = fieldText(o, 'BARRIEROFFSETTYPE_LIST');

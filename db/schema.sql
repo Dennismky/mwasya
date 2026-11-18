@@ -239,7 +239,7 @@ alter table sites drop constraint if exists sites_deriv_app_id_check;
 alter table sites add constraint sites_deriv_app_id_check check (deriv_app_id is null or deriv_app_id ~ '^[A-Za-z0-9_-]{2,64}$');
 -- Logo: small PNG/JPEG/WebP data URL (SVG is refused — it can carry scripts).
 alter table sites add column if not exists logo text check (logo is null or (length(logo) <= 200000 and logo ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'));
-alter table sites add column if not exists template text not null default 'bothub' check (template in ('bothub', 'signaldesk', 'chartfloor', 'primedesk', 'nightmarket'));
+alter table sites add column if not exists template text not null default 'bothub' check (template in ('workspace', 'bothub', 'signaldesk', 'chartfloor', 'primedesk', 'nightmarket'));
 alter table sites add column if not exists features jsonb not null default '["bots","manual","charts","analysis","risk","learn"]';
 alter table sites add column if not exists free_bots jsonb not null default '[]';
 alter table sites add column if not exists tagline text check (tagline is null or length(tagline) <= 120);

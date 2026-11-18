@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth';
 import { LANGUAGES, useLang, useT, type Lang } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 import { PricingSettings } from './Network';
+import { SetupGuide } from './SetupGuide';
 
 export default function Settings() {
   const t = useT();
@@ -43,6 +44,7 @@ export default function Settings() {
         <p className="muted">{t('set.sub')}</p>
       </div>
 
+      <SetupGuide />
       <SiteColours />
       <TutorialVideos />
       <SiteSocials />

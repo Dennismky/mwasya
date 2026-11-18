@@ -7,6 +7,7 @@ import { RANGES, rangeLabel, type RangeId } from '../shared/timeline';
 import { SearchBox } from '../components/SearchBox';
 import { STEPS, STEP_LABEL, checkSteps } from '../shared/siteSteps';
 import { useNavigate } from 'react-router-dom';
+import { CopyButton } from '../components/CopyButton';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -239,8 +240,8 @@ Their client site will only show a loading screen and they can't make changes un
               <tr><th>Site</th>{isOwner && <th>Setup</th>}<th>Deriv accounts</th><th>Invited by</th><th>
                 {/* EDIT HERE: the markup period, chosen right on the column header. */}
                 <label className="th-pick" title="Choose which markup to show">
-                  <span>Markup</span>
-                  <select value={range} onChange={(e) => { setRange(e.target.value as RangeId); setPage(1); }} aria-label="Markup period">
+                  <span>Earnings</span>
+                  <select value={range} onChange={(e) => { setRange(e.target.value as RangeId); setPage(1); }} aria-label="Earnings period">
                     {RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
                   </select>
                 </label>
@@ -325,7 +326,6 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
   const [list, setList] = useState<Invite[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState('');
 
   const load = () => fetch('/api/invites', { credentials: 'same-origin' }).then(json).then((j) => setList(j.invites ?? [])).catch(() => undefined);
   useEffect(() => { void load(); }, []);
@@ -347,9 +347,6 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
     if (r.ok) setList((l) => l.map((i) => (i.code === code ? { ...i, revoked: true } : i)));
   };
   const url = (code: string) => `${window.location.origin}/?invite=${code}`;
-  const copy = async (code: string) => {
-    try { await navigator.clipboard.writeText(url(code)); setCopied(code); toast('Invite link copied'); setTimeout(() => setCopied(''), 1500); } catch { /* clipboard blocked */ }
-  };
   const live = list.filter((i) => !i.revoked && new Date(i.expires_at) > new Date() && i.uses < i.max_uses);
 
   return (
@@ -366,7 +363,7 @@ function InviteLinks({ canInvite }: { canInvite: boolean }) {
             <li key={i.code} className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'nowrap' }}>
               <code className="mono" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}>{url(i.code)}</code>
               <span className="hint" title="Sign-ups">{i.uses}/{i.max_uses}</span>
-              <button className="btn btn-secondary" style={{ padding: '6px 12px' }} onClick={() => copy(i.code)}>{copied === i.code ? 'Copied' : 'Copy'}</button>
+              <CopyButton text={url(i.code)} label="Copy link" />
               <button className="btn btn-secondary" style={{ padding: '6px 12px' }} onClick={() => revoke(i.code)}>Revoke</button>
             </li>
           ))}
@@ -462,8 +459,8 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
       {!d ? <p className="muted"><span className="spinner" />Loading…</p> : (
         <>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
-            <Fact k="Markup today" v={d.daily?.length ? usd(d.daily.find((x) => x.day === new Date().toISOString().slice(0, 10))?.markup ?? 0) : 'Not synced yet'} />
-            <Fact k="Markup · 30 days" v={d.earnings ? `${usd(Number(d.earnings.markup_30d))} · ${d.earnings.contracts_30d} trades · ${d.earnings.clients_30d} clients` : "Not connected yet"} />
+            <Fact k="Earnings today" v={d.daily?.length ? usd(d.daily.find((x) => x.day === new Date().toISOString().slice(0, 10))?.markup ?? 0) : 'Not synced yet'} />
+            <Fact k="Earnings · 30 days" v={d.earnings ? `${usd(Number(d.earnings.markup_30d))} · ${d.earnings.contracts_30d} trades · ${d.earnings.clients_30d} clients` : "Not connected yet"} />
             {d.earnings && <Fact k="Earnings updated" v={ago(d.earnings.fetched_at)} />}
             <Fact k="Status" v={p!.status} />
             <Fact k="Invited by" v={p!.parent_site ?? 'You'} />
@@ -473,11 +470,11 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
             <Fact k="Access until" v={p!.paid_until ? fmtDate(p!.paid_until) : '—'} />
             {p!.phone && <Fact k="M-Pesa phone" v={p!.phone} />}
             {p!.deriv_app_id && <Fact k="Deriv app ID" v={p!.deriv_app_id} />}
-            {p!.markup !== null && <Fact k="Markup" v={`${p!.markup}%`} />}
+            {p!.markup !== null && <Fact k="Earnings %" v={`${p!.markup}%`} />}
           </div>
           {!!d.daily?.length && (
             <div className="stack" style={{ gap: 6 }}>
-              <b>Markup by day (last 30 days)</b>
+              <b>Earnings by day (last 30 days)</b>
               <div className="tl-days">
                 {d.daily.map((x) => {
                   const best = Math.max(...d.daily!.map((y) => y.markup), 0);

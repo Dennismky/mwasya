@@ -4207,3 +4207,153 @@ h1 { line-height: 1.12; }
 }
 /* Phones, Manual Trader: the floating bell / risk buttons sit above the pinned Buy bar instead of on top of it. */
 @media (max-width: 1000px) { body:has(.mt2.dtm) .fl:not(.moved) { translate: 0 -40px; } }
+/* Bot Builder: the list that opens from a block's dropdown (Over / Under, markets, ...) is always white with dark text.
+   Blockly paints it in the block's own colour and picks white text, which was invisible on the light blocks. */
+.blocklyDropDownDiv { background-color: #FFFFFF !important; border-color: #D6DADB !important; box-shadow: 0 8px 24px rgba(0, 0, 0, .18) !important; }
+.blocklyDropDownDiv .blocklyDropDownArrow { background-color: #FFFFFF !important; border-color: #D6DADB !important; }
+.blocklyDropDownDiv .blocklyMenuItem, .blocklyDropDownDiv .blocklyMenuItemContent { color: #0B1F3A !important; }
+.blocklyDropDownDiv .blocklyMenuItemHighlight { background-color: #EEF1F5 !important; }
+.blocklyDropDownDiv .blocklyMenuItemSelected .blocklyMenuItemContent { font-weight: 700; }
+.blocklyDropDownDiv .blocklyMenuItemDisabled .blocklyMenuItemContent { color: #9AA3AF !important; }
+/* Dark mode: text that used the fixed navy (wizard question, the name you type, address box, section titles, and a few
+   dashboard headings) was navy on a dark card, so it looked empty. It follows the theme's text colour instead. */
+[data-theme="dark"] .wiz-q h1, [data-theme="dark"] .wiz-big, [data-theme="dark"] .wiz-addr input, [data-theme="dark"] .wiz-sub,
+[data-theme="dark"] .bell-amount b, [data-theme="dark"] .auth-card h2, [data-theme="dark"] .cx-head h2, [data-theme="dark"] .cx-allow h3,
+[data-theme="dark"] .as-tabs button.on { color: var(--text); }
+[data-theme="dark"] .wiz-big::placeholder { color: #4A5B78; }
+/* Dashboard: links to my sites and the sites of mentors under me (under the greeting). */
+.sl2 { display: flex; flex-direction: column; gap: 18px; }
+.sl2-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.sl2-head h2 { font-size: 17px; font-weight: 700; }
+.sl2-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sl2-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.sl2-row:first-child { border-top: 0; }
+.sl2-logo { flex: none; width: 36px; height: 36px; border-radius: 9px; object-fit: cover; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 13px; }
+.sl2-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sl2-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl2-addr { font-size: 12.5px; color: var(--primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl2-why { font-size: 12.5px; color: var(--muted); }
+.sl2-row.wait .sl2-logo { opacity: .55; }
+.sl2-actions { flex: none; display: flex; gap: 6px; align-items: center; }
+.sl2-actions .btn { padding: 7px 12px; font-size: 13px; }
+.sl2-more { align-self: flex-start; margin-top: 4px; }
+@media (max-width: 560px) {
+  .sl2-row { flex-wrap: wrap; }
+  .sl2-actions { width: 100%; padding-left: 48px; }
+}
+.sl2-actions .badge { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+
+/* =================== Clean setup cards (no motion) + plain Deriv app steps =================== */
+/* EDIT HERE: the builder cards stay still: no turning, floating, tilting or swipe-in. */
+.wiz-card, .wiz-card.glow, .wiz-card.glow.cyl, .wiz-card.in-r, .wiz-card.in-l { animation: none !important; transform: none !important; translate: none !important; transition: none; }
+.wiz-body { perspective: none; }
+.wiz-ghost { display: none !important; }
+
+.dg { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; text-align: left; }
+.dg-part { border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--surface, var(--bg)); }
+.dg-part h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 17px; color: var(--text); }
+.dg-n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #1F4FD1; color: #fff; font-size: 14px; }
+.dg-go { display: inline-flex; margin: 0 0 10px; }
+.dg-do { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; color: var(--text); }
+.dg-rows { display: flex; flex-direction: column; gap: 12px; }
+.dg-row { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; align-items: center; }
+.dg-label { font-weight: 700; color: var(--text); }
+.dg-copy { display: flex; gap: 8px; min-width: 0; }
+.dg-copy .input { flex: 1; min-width: 0; font-size: 13px; }
+.dg-copy .btn { flex: none; min-width: 84px; }
+.dg-plain { color: var(--text); }
+.dg-note { grid-column: 2; color: var(--muted); }
+.dg-markup { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.dg-markup small { grid-column: 1 / -1; color: var(--muted); }
+.dg-then { margin: 12px 0 0; color: var(--text); }
+.dg-id { width: 100%; font-size: 16px; padding: 12px; }
+@media (max-width: 560px) {
+  .dg-part { padding: 14px 12px; }
+  .dg-row { grid-template-columns: 1fr; }
+  .dg-note { grid-column: 1; }
+}
+
+/* =================== Copy buttons: icon + word on computers, small icon on phones =================== */
+/* EDIT HERE: the copy button look (src/components/CopyButton.tsx). */
+.cpy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; line-height: 1; vertical-align: middle; }
+.cpy:hover { border-color: #1F4FD1; color: #1F4FD1; }
+.cpy.done { color: #0E7C66; border-color: #0E7C66; }
+.cpy svg { flex: none; }
+.cpy-sm { padding: 4px 6px; border-radius: 7px; margin-left: 6px; }
+.cpy-sm .cpy-t { display: none; }
+.cpy-cell { display: inline-flex; align-items: center; gap: 2px; }
+@media (max-width: 560px) {
+  .cpy { width: 34px; height: 34px; padding: 0; }
+  .cpy .cpy-t { display: none; }
+  .cpy-sm { width: 28px; height: 28px; }
+  /* Deriv card: the icon sits inside the box, at its right end. */
+  .dg-copy { position: relative; }
+  .dg-copy .input { padding-right: 46px; }
+  .dg-copy .cpy-in { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border: 0; background: transparent; }
+}
+
+/* =================== Settings: Setup guide (read-only, academic format) =================== */
+.sg { padding: 0; }
+.sg details > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px; }
+.sg details > summary::-webkit-details-marker { display: none; }
+.sg details > summary h2 { font-size: 18px; font-weight: 600; margin: 0; }
+.sg details > summary::after { content: '▾'; color: var(--muted); margin-left: 8px; }
+.sg details[open] > summary::after { content: '▴'; }
+.sg-body { padding: 0 20px 22px; font-family: Georgia, 'Times New Roman', serif; line-height: 1.65; color: var(--text); max-width: 72ch; }
+.sg-body p { margin: 0 0 12px; text-align: justify; hyphens: auto; }
+.sg-body h3 { font-family: inherit; font-size: 17px; font-weight: 700; margin: 22px 0 8px; }
+.sg-body h4 { font-family: inherit; font-size: 15px; font-weight: 700; font-style: italic; margin: 16px 0 6px; }
+.sg-abstract { padding: 12px 14px; border-left: 3px solid #1F4FD1; background: color-mix(in srgb, #1F4FD1 6%, transparent); font-size: 14.5px; }
+.sg-list { margin: 0 0 12px; padding-left: 22px; }
+.sg-list li { margin-bottom: 4px; }
+.sg-table { overflow-x: auto; margin: 4px 0 14px; }
+.sg-table .table { font-family: system-ui, sans-serif; font-size: 13.5px; line-height: 1.45; }
+@media (max-width: 560px) { .sg-body { padding: 0 14px 18px; } .sg-body p { text-align: left; } .sg details > summary { padding: 16px 14px; } }
+
+/* =================== Setup cards: "How this works" boxes =================== */
+/* EDIT HERE: the explanation boxes on the setup cards (Help in SiteWizard.tsx). */
+.wiz-help { text-align: left; margin: 14px 0 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: color-mix(in srgb, #1F4FD1 5%, transparent); color: var(--text); font-size: 14px; line-height: 1.5; }
+.wiz-help > b { display: block; margin-bottom: 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #1F4FD1; }
+[data-theme="dark"] .wiz-help > b { color: #8DB0FF; }
+.wiz-help ul, .wiz-help ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+.dom-cb { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; text-align: left; }
+.dom-cb-uri { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dom-cb-uri code { overflow-wrap: anywhere; }
+.dom-cb ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.dom-cb small { color: var(--muted); }
+.dom-cb-uri code { font-size: 13px; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+/* =================== Setup cards: ‹ › float in the middle of the screen =================== */
+/* EDIT HERE: the Back / Next arrows stay at the vertical centre of the screen while the card scrolls. */
+.wiz-stage, .wiz-stage.cyl-stage { transform-style: flat; perspective: none; transform: none; filter: none; contain: none; }
+.wiz-arrow, .wiz-arrow.prev, .wiz-arrow.next { position: fixed; top: calc(50vh - 24px); top: calc(50dvh - 24px); z-index: 40; width: 48px; height: 48px; font-size: 24px;
+  box-shadow: 0 8px 22px -8px rgba(11, 31, 58, .45); }
+.wiz-arrow.prev { left: max(8px, calc(50vw - 400px - 64px)); right: auto; }
+.wiz-arrow.next { right: max(8px, calc(50vw - 400px - 64px)); left: auto; background: #1F4FD1; color: #fff; border-color: #1F4FD1; }
+.wiz-arrow.next:disabled { background: var(--bg); color: var(--muted); border-color: var(--border); }
+@media (max-width: 960px) {
+  .wiz-arrow, .wiz-arrow.prev, .wiz-arrow.next { width: 42px; height: 42px; font-size: 22px; top: calc(50vh - 21px); top: calc(50dvh - 21px); }
+  .wiz-arrow.prev { left: 4px; } .wiz-arrow.next { right: 4px; }
+}
+
+/* =================== Setup in 4 cards: "More options" and "More settings" =================== */
+.wiz-more { margin: 10px 0 4px; border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; text-align: left; }
+.wiz-more > summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--text); }
+.wiz-more[open] { padding-bottom: 12px; }
+.wiz-morelist { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; text-align: left; }
+.wiz-moreitem { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; cursor: pointer; text-align: left; }
+.wiz-moreitem:hover { border-color: #1F4FD1; }
+.wiz-moreitem small { color: var(--muted); }
+.wiz-moreitem > span[aria-hidden] { font-size: 22px; color: var(--muted); }
+
+/* =================== Own domain: DNS steps per domain company =================== */
+.dns-help { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; text-align: left; }
+.dns-prov { display: flex; flex-wrap: wrap; gap: 6px; }
+.dns-prov button { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.dns-prov button.on { background: #1F4FD1; border-color: #1F4FD1; color: #fff; }
+.dns-help ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; line-height: 1.45; }
+.dns-fix { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--danger, #E11D48); background: color-mix(in srgb, #E11D48 7%, transparent); text-align: left; color: var(--text); }
+.dns-fix ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.dns-fix small { color: var(--muted); }

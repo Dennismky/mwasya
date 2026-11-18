@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { deleteSite } from '../../lib/deleteSite';
 import { DEFAULT_FEATURES, SITE_FEATURES, SITE_TEMPLATES, templateOf } from '../../shared/templates';
 import DomainStep from './DomainStep';
-import FloatingCards from '../../components/FloatingCards';
 import { SocialFields, useSocials } from '../../components/Socials';
+import { CopyButton } from '../../components/CopyButton';
 import { squareImage } from '../../lib/imageFile';
 import { onBrand } from '../../lib/brandText';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
-import { STEPS, STEP_LABEL as LABEL, checkSteps, type Step } from '../../shared/siteSteps';
+import { STEPS, MORE, PAGES, STEP_LABEL as LABEL, checkSteps, type Step, type Page } from '../../shared/siteSteps';
 import { SearchBox } from '../../components/SearchBox';
 
 interface Site {
@@ -46,8 +46,13 @@ const SWIPE_AT = 70;
 // EDIT HERE: the angle between two cards on the cylinder (bigger = cards further apart, faster-looking turn).
 const CYL_ANGLE = 30;
 // EDIT HERE: each step card's glow colour (the same palette as the Deriv app cards).
-const GLOW: Record<Step, string> = { name: '#2563EB', address: '#7C3AED', features: '#F59E0B', logo: '#16A34A', design: '#E11D48', colours: '#0EA5E9',
-  bots: '#8B5CF6', deriv: '#2563EB', domain: '#7C3AED', socials: '#F59E0B', review: '#16A34A' };
+const GLOW: Record<Page, string> = { name: '#2563EB', look: '#E11D48', deriv: '#7C3AED', review: '#16A34A',
+  features: '#F59E0B', bots: '#8B5CF6', domain: '#0EA5E9', socials: '#F59E0B' };
+// EDIT HERE: the one-line description of each "More settings" page on the Go live card.
+const MORE_TEXT: Record<(typeof MORE)[number], string> = {
+  features: 'The tabs on your site (all on)', bots: 'Bots clients get free (all your published bots)',
+  domain: 'Use your own domain, like toptrades.com', socials: 'Telegram, WhatsApp, YouTube links',
+};
 // Mwasya's palette first; mentors can still pick any custom colour for their own site.
 const ACCENTS = ['#1F4FD1', '#0B1F3A', '#0E7C66', '#3B3FB6', '#0F6E9E', '#2D3748', '#E11D48', '#C9A227'];
 
@@ -64,8 +69,15 @@ export default function SiteWizard() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [ownDomain, setOwnDomain] = useState(false);
-  const stepIdx = Math.max(0, Math.min(STEPS.length - 1, Number(params.get('step') ?? (id ? 8 : 0)) || 0));
-  const step: Step = id ? STEPS[stepIdx] : 'name';
+  // ?step= is a card number (0-3) or a page name (e.g. domain). An existing site opens on Go live.
+  const raw = params.get('step');
+  const step: Page = !id ? 'name'
+    : raw && (PAGES as readonly string[]).includes(raw) ? raw as Page
+    : raw !== null && /^\d+$/.test(raw) ? STEPS[Math.min(STEPS.length - 1, Number(raw))]
+    : 'review';
+  const stepIdx = STEPS.indexOf(step as Step); // -1 on a "More settings" page
+  const extra = stepIdx < 0;
+  const REVIEW = STEPS.indexOf('review');
   const socials = useSocials(step === 'socials' ? site?.id : undefined);
 
   useEffect(() => {
@@ -80,11 +92,11 @@ export default function SiteWizard() {
   const view: Site | null = site ? { ...site, ...draft, logoUrl: draft.logo !== undefined ? draft.logo : site.logoUrl } as Site : null;
   // Swipe direction of the next card animation: from the right when moving forward, from the left when going back.
   const [, setDir] = useState<'r' | 'l'>('r');
-  const [fromIdx, setFromIdx] = useState(stepIdx);
+  const [fromIdx, setFromIdx] = useState(Math.max(0, stepIdx));
   // Owner overview (?as=owner, from Network): the mentor's own cards and lights, exactly as they see them. Read-only:
   // nothing is ever saved, published or changed on their site.
   const asOwner = params.get('as') === 'owner' && auth.me?.operator.role === 'owner';
-  const go = (i: number) => { setFromIdx(stepIdx); setDir(i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams(asOwner ? { step: String(i), as: 'owner' } : { step: String(i) }); };
+  const go = (i: number | Page) => { setFromIdx(Math.max(0, stepIdx)); setDir(typeof i !== 'number' || i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams(asOwner ? { step: String(i), as: 'owner' } : { step: String(i) }); };
 
   const save = async (patch: Record<string, unknown>): Promise<boolean> => {
     if (!site) return false;
@@ -104,9 +116,9 @@ export default function SiteWizard() {
    * Arrows, swipes, lights and the side cards call this too, so nothing typed on a card is lost when moving.
    * When moving that way, the step saves only if something on it changed.
    */
-  const next = async (to?: number) => {
-    const dest = to ?? stepIdx + 1;
-    if (asOwner) { if (dest < STEPS.length && dest >= 0) go(dest); else navigate('/network'); return; }
+  const next = async (to?: number | Page) => {
+    const dest = to ?? (extra ? REVIEW : stepIdx + 1);
+    if (asOwner) { if (typeof dest !== 'number' || (dest < STEPS.length && dest >= 0)) go(dest); else navigate('/network'); return; }
     const dirty = to === undefined || Object.keys(draft).length > 0 || (step === 'name' && name.trim() !== (site?.name ?? '')) || step === 'socials';
     if (!dirty && id) { go(dest); return; }
     if (step === 'name') {
@@ -119,15 +131,23 @@ export default function SiteWizard() {
         // Apply the default template's look and the default tabs straight away.
         const t = templateOf('bothub');
         await fetch(`/api/sites/${j.site.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ accent: t.accent, theme: t.theme, features: DEFAULT_FEATURES }) });
-        return navigate(`/sites/${j.site.id}?step=1`, { replace: true });
+        // Stay on card 1 so the mentor sees (and can change) the free address made from the name.
+        return navigate(`/sites/${j.site.id}?step=0`, { replace: true });
       }
-      if (!(await save({ name }))) return;
+      if (!(await save({ name, ...(draft.subdomain && draft.subdomain !== site?.subdomain ? { subdomain: draft.subdomain } : {}) }))) return;
     }
-    if (step === 'address' && !(await save({ subdomain: draft.subdomain ?? site?.subdomain }))) return;
     if (step === 'features' && !(await save({ features: draft.features ?? site?.features }))) return;
-    if (step === 'logo' && !(await save({ ...(draft.logo !== undefined ? { logo: draft.logo } : {}), tagline: draft.tagline ?? site?.tagline ?? '' }))) return;
-    if (step === 'design' && (draft.template || draft.layout || draft.features) && !(await save({ ...(draft.template ? { template: draft.template, accent: draft.accent, theme: draft.theme } : {}), ...(draft.layout ? { layout: draft.layout } : {}), ...(draft.features ? { features: draft.features } : {}) }))) return;
-    if (step === 'colours' && !(await save({ accent: draft.accent ?? site?.accent, theme: draft.theme ?? site?.theme, ...(draft.palette !== undefined ? { palette: draft.palette ?? {} } : {}) }))) return;
+    // Look = logo, tagline, design (+ layout / phone menu) and colours, saved together.
+    if (step === 'look' && !(await save({
+      ...(draft.logo !== undefined ? { logo: draft.logo } : {}),
+      ...(draft.tagline !== undefined ? { tagline: draft.tagline ?? '' } : {}),
+      ...(draft.template ? { template: draft.template } : {}),
+      ...(draft.layout ? { layout: draft.layout } : {}),
+      ...(draft.features ? { features: draft.features } : {}),
+      ...(draft.accent ? { accent: draft.accent } : {}),
+      ...(draft.theme ? { theme: draft.theme } : {}),
+      ...(draft.palette !== undefined ? { palette: draft.palette ?? {} } : {}),
+    }))) return;
     if (step === 'bots' && draft.free_bots && !(await save({ free_bots: draft.free_bots }))) return;
     if (step === 'deriv' && !(await save({ derivAppId: draft.derivAppId ?? site?.deriv_app_id ?? '', markup: draft.markup ?? site?.markup ?? 0 }))) return;
     if (step === 'socials' && !(await socials.save())) return;
@@ -141,8 +161,8 @@ export default function SiteWizard() {
     const r = await fetch(`/api/sites/${site.id}/publish`, { method: 'POST', credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
     setBusy(false);
-    if (r.status === 402) return setError('Activate your account in Billing to publish.');
-    if (!r.ok) { setError(j.error ?? 'Could not publish.'); if (j.step === 'deriv') go(STEPS.indexOf('deriv')); return; }
+    if (r.status === 402) return setError('Activate your account in Billing to go live.');
+    if (!r.ok) { setError(j.error ?? 'Could not go live.'); if (j.step === 'deriv') go(STEPS.indexOf('deriv')); return; }
     setSite(j.site);
   };
 
@@ -151,11 +171,11 @@ export default function SiteWizard() {
   // One light per step: green when that step is complete and correct, red (glowing neon) when something is missing or
   // wrong, even for steps not on screen. Tapping a light swipes the cards to that step.
   const checks = checkSteps(view ? { ...view, name, subdomain: draft.subdomain ?? view.subdomain, features: draft.features ?? view.features, accent: draft.accent ?? view.accent, deriv_app_id: draft.derivAppId ?? view.deriv_app_id } : { name },
-    { name: step === 'name' ? errors.name : undefined, address: step === 'address' ? errors.subdomain : undefined, logo: step === 'logo' ? errors.logo : undefined, deriv: step === 'deriv' ? errors.derivAppId : undefined });
+    { name: step === 'name' ? (errors.name ?? errors.subdomain) : undefined, look: step === 'look' ? errors.logo : undefined, deriv: step === 'deriv' ? errors.derivAppId : undefined });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], .fc3') || busy) return;
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], .fc3') || busy || extra) return;
       if (e.key === 'ArrowLeft' && stepIdx > 0) void next(stepIdx - 1);
       if (e.key === 'ArrowRight' && stepIdx < STEPS.length - 1 && id) void next(stepIdx + 1);
     };
@@ -166,9 +186,9 @@ export default function SiteWizard() {
   // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
   const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; t: number; px: number; pt: number; vx: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const tilt = (dx: number) => { if (cardRef.current) cardRef.current.style.transform = dx ? `rotateY(${Math.max(-40, Math.min(40, dx / 10))}deg)` : ''; };
+  const tilt = (_dx: number) => undefined; // cards stay still while you swipe
   const swDown = (e: ReactPointerEvent) => {
-    if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
+    if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .dg, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
     swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, t: performance.now(), px: e.clientX, pt: performance.now(), vx: 0 };
   };
   const swMove = (e: ReactPointerEvent) => {
@@ -186,7 +206,7 @@ export default function SiteWizard() {
   };
   const swUp = (e: ReactPointerEvent) => {
     const w = swipe.current; swipe.current = null; tilt(0);
-    if (!w || w.id !== e.pointerId || !w.on || busy) return;
+    if (!w || w.id !== e.pointerId || !w.on || busy || extra) return;
     // EDIT HERE: how fast (px per ms) a flick must be to spin all the way to the last (or first) card.
     const FLICK = 0.9;
     const fast = Math.abs(w.vx) > FLICK || Math.abs(w.dx) / Math.max(1, performance.now() - w.t) > FLICK;
@@ -197,29 +217,38 @@ export default function SiteWizard() {
   };
 
   /** The content of one step card (also drawn, inert, on the cards either side, so the steps read as one deck). */
-  const stepBody = (st: Step) => (
+  const stepBody = (st: Page) => (
     <>
             {st === 'name' && (
               <section className="wiz-q">
                 <h1>What should we call your site?</h1>
-                <input className="wiz-big" autoFocus maxLength={40} placeholder="toptrades.site" value={name} onChange={(e) => { setName(e.target.value); setError(''); }}
+                <input className="wiz-big" autoFocus maxLength={40} placeholder="e.g. Top Trades" value={name} onChange={(e) => { setName(e.target.value); setError(''); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' && canNext) void next(); }} aria-label="Site name" />
                 {errors.name && <p className="error">{errors.name}</p>}
+                {!id && <Help>
+                  <li>Type your site name, for example <b>Top Trades</b>.</li>
+                  <li>Click <b>Create my site ›</b>.</li>
+                  <li>Adding another site later? Go to <b>Sites</b>, click <b>+ New site</b> and start here again.</li>
+                </Help>}
                 {!id && <button className="btn wiz-next wiz-deploy" disabled={!canNext || busy} onClick={() => void next()}>{busy ? 'Creating…' : 'Create my site ›'}</button>}
               </section>
             )}
 
-            {st === 'address' && view && (
+            {st === 'name' && view && (
               <section className="wiz-q">
-                <h1>Pick your free address</h1>
-                <p>Free on mwasya.site. Your own domain can point here too.</p>
+                <h2 className="wiz-sub">Your free address</h2>
                 <div className="wiz-addr">
                   <span>https://</span>
                   <input value={draft.subdomain ?? view.subdomain} onChange={(e) => setDraft({ ...draft, subdomain: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40) })} aria-label="Subdomain" />
                   <span>.mwasya.site</span>
                 </div>
                 {errors.subdomain && <p className="error">{errors.subdomain}</p>}
-                <button className="wiz-own" onClick={async () => { if (draft.subdomain && draft.subdomain !== site?.subdomain && !(await save({ subdomain: draft.subdomain }))) return; setOwnDomain(true); go(STEPS.indexOf('domain')); }}>
+                <Help>
+                  <li>Type one word in small letters, no spaces, for example <b>toptrades</b>.</li>
+                  <li>Your link becomes <span className="mono">https://{draft.subdomain ?? view.subdomain}.mwasya.site</span>.</li>
+                  <li>Click <b>›</b>.</li>
+                </Help>
+                <button className="wiz-own" onClick={async () => { if (draft.subdomain && draft.subdomain !== site?.subdomain && !(await save({ subdomain: draft.subdomain }))) return; setOwnDomain(true); go('domain'); }}>
                   Already own a domain (Namecheap, GoDaddy, Truehost…)? <b>Connect it</b>
                 </button>
               </section>
@@ -228,7 +257,7 @@ export default function SiteWizard() {
             {st === 'features' && view && (
               <section className="wiz-q">
                 <h1>What should visitors be able to do?</h1>
-                <p>Choose as many as you like. Login and the dashboard are always on.</p>
+                <p>Choose as many as you like. Login and the dashboard are always on. Click each one you want, then click ›.</p>
                 <div className="wiz-options">
                   {SITE_FEATURES.map((f) => {
                     const on = (draft.features ?? view.features).includes(f.id);
@@ -244,19 +273,19 @@ export default function SiteWizard() {
               </section>
             )}
 
-            {st === 'logo' && view && (
+            {st === 'look' && view && (
               <section className="wiz-q">
-                <h1>Add a logo</h1>
+                <h1>How your site looks</h1>
+                <h2 className="wiz-sub">Logo</h2>
                 <p>Upload a square PNG, JPG or WebP. We'll use your initials if you skip this.</p>
                 <LogoPicker value={view.logoUrl} name={view.name} accent={view.accent} onChange={(logo) => setDraft({ ...draft, logo })} error={errors.logo} />
                 <input className="input" maxLength={120} placeholder="Tagline (optional), e.g. Bots that trade while you sleep" value={draft.tagline ?? view.tagline ?? ''} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} aria-label="Tagline" />
-                <Preview site={view} />
               </section>
             )}
 
-            {st === 'design' && view && (
+            {st === 'look' && view && (
               <section className="wiz-q">
-                <h1>Designs for {view.name}</h1>
+                <h2 className="wiz-sub">Design</h2>
                 <div className="wiz-designs">
                   {SITE_TEMPLATES.map((t, i) => {
                     const on = (draft.template ?? view.template) === t.id;
@@ -270,6 +299,7 @@ export default function SiteWizard() {
                     );
                   })}
                 </div>
+                <details className="wiz-more"><summary>More options: menu layout</summary>
                 <h2 className="wiz-sub">Layout</h2>
                 <div className="wiz-layouts">
                   {LAYOUTS.map((l) => {
@@ -302,12 +332,13 @@ export default function SiteWizard() {
                     );
                   })}
                 </div>
+                </details>
               </section>
             )}
 
-            {st === 'colours' && view && (
+            {st === 'look' && view && (
               <section className="wiz-q">
-                <h1>Choose your colours</h1>
+                <h2 className="wiz-sub">Colour</h2>
                 <div className="wiz-swatches">
                   {ACCENTS.map((c) => <button key={c} aria-label={c} aria-pressed={view.accent === c} className={view.accent === c ? 'on' : ''} style={{ background: c }} onClick={() => setDraft({ ...draft, accent: c })} />)}
                   <label className="wiz-custom">Custom <input type="color" value={view.accent} onChange={(e) => setDraft({ ...draft, accent: e.target.value.toUpperCase() })} /></label>
@@ -316,7 +347,7 @@ export default function SiteWizard() {
                   {(['dark', 'light'] as const).map((t) => <button key={t} className={view.theme === t ? 'on' : ''} aria-pressed={view.theme === t} onClick={() => setDraft({ ...draft, theme: t })}>{t === 'dark' ? 'Dark' : 'Light'}</button>)}
                 </div>
                 {/* EDIT HERE: the extra colour pickers (background, tab bar, Deposit button). Empty = the design's own colour. */}
-                <h2 className="wiz-sub">More colours</h2>
+                <details className="wiz-more"><summary>More colours</summary>
                 <div className="wiz-palette">
                   {PALETTE.map((p) => {
                     const cur = (draft.palette ?? view.palette ?? {})[p.key];
@@ -330,6 +361,7 @@ export default function SiteWizard() {
                     );
                   })}
                 </div>
+                </details>
                 <Preview site={view} />
               </section>
             )}
@@ -339,17 +371,44 @@ export default function SiteWizard() {
             {st === 'deriv' && view && (
               <section className="wiz-q">
                 <h1>Connect your Deriv app</h1>
-                <p>Your clients log in through <b>your</b> Deriv app, so Deriv pays the markup straight to you.</p>
-                {/* EDIT HERE: the Deriv app steps, and each card's glow colour. */}
-                <FloatingCards wide label="Connect your Deriv app" paused={draft.derivAppId !== undefined || draft.markup !== undefined} show={errors.derivAppId ? 3 : null} cards={[
-                  { title: 'Register your app', colour: '#2563EB', body: <>Open <a href="https://developers.deriv.com" target="_blank" rel="noreferrer">developers.deriv.com</a> and register an app with the <b>trade</b> scope. Name it <b>{view.name || 'your site name'}</b> and add your logo: clients see these when they allow access.</> },
-                  { title: 'Add these redirect URIs', colour: '#7C3AED', body: <><code className="mono fc3-code">{view.subdomainUrl}/callback</code>{view.custom_domain && <code className="mono fc3-code">https://{view.custom_domain}/callback</code>}</> },
-                  { title: 'Set your markup', colour: '#F59E0B', body: <label className="stack" style={{ gap: 6, marginTop: 6 }}>
-                    <span className="row" style={{ justifyContent: 'space-between' }}><span>Same as on Deriv</span><b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b></span>
-                    <input type="range" min={0} max={3} step={0.5} value={draft.markup ?? view.markup} onChange={(e) => setDraft({ ...draft, markup: Number(e.target.value) })} aria-label="Markup" />
-                  </label> },
-                  { title: 'Paste your App ID', colour: '#16A34A', body: <input className="input mono fc3-input" placeholder="App ID" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" /> },
-                ]} />
+                <p>Do the 3 parts in order. Keep this Mwasya tab open.</p>
+                {/* EDIT HERE: the Deriv app steps (plain, in order: go to Deriv, copy/paste each box, come back with the App ID). */}
+                <ol className="dg">
+                  <li className="dg-part">
+                    <h2><b className="dg-n">1</b>Go to Deriv</h2>
+                    <a className="btn btn-primary dg-go" href="https://developers.deriv.com" target="_blank" rel="noreferrer">Open developers.deriv.com ↗</a>
+                    <ul className="dg-do">
+                      <li>Log in with your <b>Deriv</b> email and password.</li>
+                      <li>Open <b>Registered apps</b> (it may say <b>Manage applications</b>).</li>
+                      <li>Click <b>Register a new application</b>. A form opens.</li>
+                    </ul>
+                  </li>
+                  <li className="dg-part">
+                    <h2><b className="dg-n">2</b>Fill in Deriv's form: copy from here, paste there</h2>
+                    <div className="dg-rows">
+                      <CopyRow label="App name" value={view.name} />
+                      <CopyRow label="Website URL" value={view.subdomainUrl} />
+                      <CopyRow label="Redirect URI" value={`${view.subdomainUrl}/callback`} note="Paste it, don't type it." />
+                      {view.custom_domain && <CopyRow label="Redirect URI (add a 2nd one)" value={`https://${view.custom_domain}/callback`} note="Add this one too and keep the first one." />}
+                      <div className="dg-row"><span className="dg-label">Scopes</span><span className="dg-plain">Tick <b>trade</b> only. Leave the rest unticked.</span></div>
+                      <div className="dg-row"><span className="dg-label">Logo</span><span className="dg-plain">Upload your logo (optional). Clients see it when they log in.</span></div>
+                      <label className="dg-row">
+                        <span className="dg-label">Markup (your earnings)</span>
+                        <span className="dg-plain dg-markup">
+                          <input type="range" min={0} max={3} step={0.5} value={draft.markup ?? view.markup} onChange={(e) => setDraft({ ...draft, markup: Number(e.target.value) })} aria-label="Markup" />
+                          <b className="mono">{(draft.markup ?? view.markup).toFixed(1)}%</b>
+                          <small>If Deriv's form has a markup box, type the same number there.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <p className="dg-then">Then click <b>Register</b> on Deriv. Deriv shows your <b>App ID</b>. Copy it.</p>
+                  </li>
+                  <li className="dg-part">
+                    <h2><b className="dg-n">3</b>Come back here and paste your App ID</h2>
+                    <input className="input mono dg-id" inputMode="text" placeholder="Paste your App ID here" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" />
+                    <p className="dg-then">Then click <b>›</b> to save. The <b>Deriv app</b> light at the top turns green.</p>
+                  </li>
+                </ol>
                 {errors.derivAppId && <p className="error">{errors.derivAppId}</p>}
               </section>
             )}
@@ -357,7 +416,15 @@ export default function SiteWizard() {
             {st === 'domain' && view && (
               <section className="wiz-q">
                 <h1>Your address</h1>
-                <p>Live now on <span className="mono">{view.subdomain}.mwasya.site</span>. Buy a domain or connect one you own.</p>
+                <p>Optional. Your free address <span className="mono">{view.subdomain}.mwasya.site</span> keeps working either way. Buy a domain or connect one you own.</p>
+                <Help>
+                  <li>No domain of your own? Click <b>›</b> and skip this card.</li>
+                  <li>Click <b>I already own one</b>, type your domain and click <b>Connect</b>.</li>
+                  <li>Open your domain company (Namecheap, GoDaddy, Truehost…) and go to <b>DNS settings</b>.</li>
+                  <li>Copy each row from the table below and add it there. Click <b>Save</b>.</li>
+                  <li>Add the callback on Deriv: follow the steps under the table.</li>
+                  <li>Come back to Mwasya and click <b>Check again</b> until it says <b>Live</b>.</li>
+                </Help>
                 <div className="wiz-panel"><DomainStep siteId={view.id} initialMode={ownDomain ? 'own' : 'buy'} onChange={() => fetch(`/api/sites/${view.id}`, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setSite(j.site))} /></div>
               </section>
             )}
@@ -372,7 +439,7 @@ export default function SiteWizard() {
 
             {st === 'review' && view && (
               <section className="wiz-q">
-                <h1>{view.status === 'live' ? `${view.name} is live` : 'Ready to deploy'}</h1>
+                <h1>{view.status === 'live' ? `${view.name} is live` : 'Ready to go live'}</h1>
                 <Preview site={view} />
                 <ul className="wiz-review">
                   <li><span>Address</span><b className="mono">{view.custom_domain ?? `${view.subdomain}.mwasya.site`}</b></li>
@@ -381,14 +448,30 @@ export default function SiteWizard() {
                   <li><span>Free bots</span><b>{view.free_bots.length || 'All your published files'}</b></li>
                   <li><span>Deriv app</span><b className="mono">{view.deriv_app_id ?? <span className="error">Missing</span>}</b></li>
                 </ul>
+                <Help title="Before you go live">
+                  <li>Click <b>Preview as a client</b> and check your site.</li>
+                  <li>See a <b>Copy link</b> row? Click it, open developers.deriv.com, open your app, paste it under <b>Redirect URIs</b> and click <b>Save</b>. Come back to Mwasya.</li>
+                  <li>Click <b>Go live</b>.</li>
+                  <li>Click <b>Open</b> to see your live site.</li>
+                </Help>
                 <a className="btn btn-secondary" style={{ alignSelf: 'center' }} href={`/preview/${view.id}`} target="_blank" rel="noreferrer">Preview as a client ↗</a>
                 {view.ready && <div className="wiz-panel"><ReadyChecklist siteId={view.id} ready={view.ready} /></div>}
-                {/* EDIT HERE: the Deploy button (the bottom bar is gone; this card is the last stop). */}
+                {/* EDIT HERE: the Go live button (this card is the last stop). */}
                 {asOwner
                   ? <button className="btn wiz-next wiz-deploy" onClick={() => navigate('/network')}>Back to Network</button>
-                  : <button className="btn wiz-next wiz-deploy" disabled={busy} onClick={() => void publish()}>{busy ? 'Saving…' : view.status === 'live' ? 'Save & redeploy' : 'Deploy site'}</button>}
+                  : <button className="btn wiz-next wiz-deploy" disabled={busy} onClick={() => void publish()}>{busy ? 'Saving…' : view.status === 'live' ? 'Save changes' : 'Go live'}</button>}
                 {view.status === 'live' && <a className="btn btn-secondary" href={view.url} target="_blank" rel="noreferrer">Open {view.url.replace('https://', '')} ↗</a>}
-                {!auth.operator && <p className="error">Log in again to publish.</p>}
+                {!auth.operator && <p className="error">Log in again to go live.</p>}
+                {/* EDIT HERE: the optional pages, reached only from here (they all have good defaults). */}
+                <div className="wiz-morelist">
+                  <h2 className="wiz-sub">More settings (optional)</h2>
+                  {MORE.map((m) => (
+                    <button key={m} className="wiz-moreitem" onClick={() => void next(m)}>
+                      <span className="stack" style={{ gap: 2, textAlign: 'left' }}><b>{LABEL[m]}</b><small>{MORE_TEXT[m]}</small></span>
+                      <span aria-hidden="true">›</span>
+                    </button>
+                  ))}
+                </div>
               </section>
             )}
     </>
@@ -399,7 +482,7 @@ export default function SiteWizard() {
       <header className="wiz-top">
         <button className="btn btn-ghost wiz-exit" onClick={() => navigate(asOwner ? '/network' : '/sites')}>{asOwner ? '‹ Network' : 'Exit'}</button>
         {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
-        <div className="wl3" role="tablist" aria-label={`Step ${stepIdx + 1} of ${STEPS.length}`}>
+        <div className="wl3" role="tablist" aria-label={extra ? 'More settings' : `Step ${stepIdx + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => {
             // A new site (no saved site yet): later steps are not done, so they glow red too. Tapping one saves the name
             // and moves on (or says the name comes first).
@@ -422,37 +505,43 @@ export default function SiteWizard() {
       <main className="wiz-body" onPointerDown={swDown} onPointerMove={swMove} onPointerUp={swUp} onPointerCancel={() => { swipe.current = null; tilt(0); }}>
         {id && !view ? <p className="muted"><span className="spinner" />Loading…</p> : (
           <div className="wiz-stage cyl-stage" style={{ '--cyl-dur': `${(0.8 + 0.12 * Math.min(10, Math.abs(stepIdx - fromIdx))).toFixed(2)}s` } as CSSProperties}>
-            {/* The steps either side peek out behind the current card, so it reads as a deck you swipe through. */}
-            {/* The steps either side, with their real content, tilted back in 3D: one continuous deck. */}
-            {([-1, 1] as const).map((d) => {
-              const j = stepIdx + d;
-              if (j < 0 || j >= STEPS.length || (!id && d < 0)) return null;
-              const st = STEPS[j];
-              return (
-                <div key={`${st}-${d}`} className={`wiz-ghost cyl ${d < 0 ? 'prev' : 'next'} ${checks[st].ok ? 'ok' : 'bad'}`} style={{ '--glow': GLOW[st], '--from': `${(j - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}
-                  role="button" tabIndex={-1} aria-label={`${d < 0 ? 'Back to' : 'Go to'} ${LABEL[st]}`}
-                  onClick={() => { if (busy) return; if (id) void next(j); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>
-                  <div className="wiz-ghost-in" {...({ inert: '' } as object)} aria-hidden="true">
-                    <span className={`wiz-card-tag ${checks[st].ok ? 'ok' : 'bad'}`}><b className="wiz-num">{j + 1}</b>{LABEL[st]} · {j + 1} of {STEPS.length}<i /></span>
-                    {view || st === 'name' ? stepBody(st) : <section className="wiz-q"><h1>{LABEL[st]}</h1><p>Name your site first.</p></section>}
-                  </div>
-                </div>
-              );
-            })}
-            <button className="wiz-arrow prev" aria-label="Previous step" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹</button>
-            <button className="wiz-arrow next" aria-label="Next step" disabled={stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) void next(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
-            <div key={step} ref={cardRef} className={`wiz-card glow cyl`} style={{ '--glow': GLOW[step], '--from': `${(stepIdx - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}>
+            {/* EDIT HERE: one plain card at a time (no 3D side cards, no turning or floating). */}
+            <button className="wiz-arrow prev" aria-label={extra ? 'Back to Go live' : 'Previous step'} disabled={stepIdx === 0 || busy} onClick={() => void next(extra ? REVIEW : stepIdx - 1)}>‹</button>
+            <button className="wiz-arrow next" aria-label="Next step" disabled={extra || stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) void next(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
+            <div key={step} ref={cardRef} className={`wiz-card glow cyl`} style={{ '--glow': GLOW[step], '--from': `${(Math.max(0, stepIdx) - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}>
             {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span>
               {/* EDIT HERE: owner: delete this mentor's site from here (its domain stops loading). */}
               <button className="wiz-ov-del" onClick={() => void deleteSite({ id: view.id, name: view.name, custom_domain: view.custom_domain, subdomain: view.subdomain }).then((ok) => { if (ok) navigate('/network'); })}>Delete site</button></div>}
-            <span className={`wiz-card-tag ${checks[step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>
+            {extra
+              ? <span className="wiz-card-tag ok">More settings · {LABEL[step]}</span>
+              : <span className={`wiz-card-tag ${checks[step as Step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>}
             {stepBody(step)}
+            {extra && <button className="btn wiz-next wiz-deploy" disabled={busy} onClick={() => void next(REVIEW)}>{busy ? 'Saving…' : asOwner ? '‹ Back' : 'Save and go back'}</button>}
             {error && <p className="error wiz-err" role="alert">{error}</p>}
             </div>
           </div>
         )}
       </main>
 
+    </div>
+  );
+}
+
+/** A short "How this works" box on a card. */
+function Help({ title = 'Steps', children }: { title?: string; children: ReactNode }) {
+  return <div className="wiz-help"><b>{title}</b><ol>{children}</ol></div>;
+}
+
+/** One box of Deriv's app form: what to paste, with a Copy button (falls back to selecting the text). */
+function CopyRow({ label, value, note }: { label: string; value: string; note?: string }) {
+  return (
+    <div className="dg-row">
+      <span className="dg-label">{label}</span>
+      <span className="dg-copy">
+        <input className="input mono" readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
+        <CopyButton text={value} label={`Copy ${label}`} className="cpy-in" />
+      </span>
+      {note && <small className="dg-note">{note}</small>}
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { verifyRegistered } from './_lib/domainCheck.js';
 import { burst } from './_lib/burst.js';
 import { youtubeId } from '../src/shared/youtube.js';
 import { cleanSocials } from '../src/shared/socials.js';
+import { checkSteps } from '../src/shared/siteSteps.js';
 import { checkVideo } from './_lib/youtube.js';
 
 /**
@@ -198,6 +199,55 @@ async function invites(req: VercelRequest, res: VercelResponse, rest: string) {
 
 const PAGE_SIZE = 25;
 
+// EDIT HERE: most sites listed on the dashboard (own + network).
+const NETWORK_SITES_MAX = 300;
+
+/**
+ * Dashboard links. A site gets a link (`url`) only when it is finished: every setup step done (the same rules as the
+ * wizard's lights, incl. a connected domain being verified), deployed, AND actually served to visitors (its mentor is
+ * active and has access). Until then `url` is null and `why` says what is missing, so nobody is sent to a dead page.
+ */
+async function networkSites(res: VercelResponse, op: Operator) {
+  const tree = op.role === 'owner'
+    ? `tree as (select id, case when id = $1 then 0 else 1 end as depth from operators)`
+    : `recursive tree as (
+         select id, 0 as depth from operators where id = $1
+         union all select o.id, t.depth + 1 from operators o join tree t on o.parent_id = t.id where t.depth < 25
+       )`;
+  const ids = (await query<{ id: string }>(`with ${tree} select id from tree`, [op.id])).map((r) => r.id);
+  // Domains waiting for DNS are re-checked first (bounded), so a domain that just went live gets its link now.
+  await recheckDomains('operator_id = any($1::uuid[])', [ids]);
+  const rows = await query<{
+    id: string; name: string; subdomain: string; custom_domain: string | null; domain_status: string | null; status: string; accent: string;
+    features: string[] | null; has_app: boolean; has_logo: boolean; updated_at: string; domain_only: boolean;
+    depth: number; mentor: string | null; operator_status: string; has_access: boolean;
+  }>(
+    `with ${tree}
+     select s.id, s.name, s.subdomain, s.custom_domain, s.domain_status, s.status, s.accent, s.features,
+            coalesce(s.deriv_app_id, '') <> '' as has_app, (s.logo is not null) as has_logo, s.updated_at,
+            coalesce((to_jsonb(s)->>'domain_only')::boolean, false) as domain_only,
+            t.depth, o.display_name as mentor, o.status as operator_status,
+            (o.role = 'owner' or o.paid_until > now()
+             or coalesce((select (value->>'price_kes')::numeric from settings where key = 'billing'), 0) <= 0) as has_access
+       from tree t join operators o on o.id = t.id join sites s on s.operator_id = o.id
+      order by t.depth > 0, s.created_at
+      limit ${NETWORK_SITES_MAX}`, [op.id]);
+  const view = rows.map((s) => {
+    const steps = checkSteps({ ...s, deriv_app_id: s.has_app ? 'set' : null });
+    const address = s.custom_domain && (s.domain_status === 'verified' || s.domain_only) ? s.custom_domain : s.domain_only ? null : `${s.subdomain}.${ROOT_DOMAIN}`;
+    const why = !steps.review.ok ? steps.review.why
+      : s.operator_status !== 'active' ? 'Suspended'
+      : !s.has_access ? 'Access expired (not paid)'
+      : !address ? 'Own domain not connected yet' : '';
+    return {
+      id: s.id, name: s.name, accent: s.accent, own: s.depth === 0, mentor: s.mentor,
+      logoUrl: s.has_logo ? `/api/sites/logo?id=${s.id}&v=${Date.parse(s.updated_at)}` : null,
+      address, url: why ? null : `https://${address}`, why,
+    };
+  });
+  return res.status(200).json({ own: view.filter((s) => s.own), network: view.filter((s) => !s.own), capped: rows.length >= NETWORK_SITES_MAX });
+}
+
 async function network(req: VercelRequest, res: VercelResponse, rest: string) {
   const op = await requireOperator(req, res);
   if (!op) return;
@@ -280,6 +330,12 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     for (const r of rows as { id: string; sync?: unknown }[]) r.sync = sync.get(r.id) ?? null;
     const rangeDays = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 864e5) + 1;
     return res.status(200).json({ people: rows, page, pageSize: PAGE_SIZE, total, summary, range: { id: rangeId, ...range, days: rangeDays } });
+  }
+
+  // GET /api/network/sites — links to my sites and to every site of the mentors under me (owner: every site), for the dashboard.
+  if (rest === 'sites') {
+    if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
+    return await networkSites(res, op);
   }
 
   const id = rest;
@@ -962,6 +1018,19 @@ let paletteReady: Promise<unknown> | null = null;
 let domainOnlyReady: Promise<unknown> | null = null;
 /** The domain_only column is added the first time the owner uses the switch (reads work before: see SITE_FULL). */
 const ensureDomainOnly = () => (domainOnlyReady ??= query(`alter table sites add column if not exists domain_only boolean not null default false`).catch((e) => { domainOnlyReady = null; throw e; }));
+let templatesReady: Promise<unknown> | null = null;
+/**
+ * The database once only allowed the first five designs (a check on sites.template), so saving a newer one such as
+ * 'workspace' failed. The first time a design is saved, that old check is replaced by one listing every design in TEMPLATES.
+ */
+const ensureTemplates = () => (templatesReady ??= (async () => {
+  await query(`do $$ declare c text; begin
+    for c in select conname from pg_constraint where conrelid = 'sites'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%template%' loop
+      execute format('alter table sites drop constraint %I', c);
+    end loop;
+  end $$`);
+  await query(`alter table sites add constraint sites_template_check check (template in (${TEMPLATES.map((t) => `'${t}'`).join(', ')}))`);
+})().catch((e) => { templatesReady = null; throw e; }));
 const ensurePalette = () => (paletteReady ??= query(`alter table sites add column if not exists palette jsonb`).catch((e) => { paletteReady = null; throw e; }));
 const SITE_FULL = `id, operator_id, name, subdomain, tagline, accent, theme, template, layout, features, free_bots, deriv_app_id, markup::float as markup, status,
   custom_domain, domain_status, (logo is not null) as has_logo, client_logins, sub_login_at, domain_login_at, created_at, updated_at,
@@ -1014,22 +1083,22 @@ function readiness(s: SiteFull) {
   const sub = `https://${s.subdomain}.${ROOT_DOMAIN}`;
   const items: { id: string; state: CheckState; title: string; detail: string; fix?: { label: string; step?: string; copy?: string } }[] = [];
   items.push(s.status === 'live'
-    ? { id: 'deployed', state: 'ok', title: 'Site is deployed', detail: 'Visitors can open it.' }
-    : { id: 'deployed', state: 'todo', title: 'Deploy the site', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is still a draft.', fix: { label: 'Deploy', step: 'review' } });
+    ? { id: 'deployed', state: 'ok', title: 'Site is live', detail: 'Visitors can open it.' }
+    : { id: 'deployed', state: 'todo', title: 'Go live', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is not live yet.', fix: { label: 'Go live', step: 'review' } });
   items.push(s.deriv_app_id
     ? { id: 'app', state: 'ok', title: 'Deriv app connected', detail: `App ID ${s.deriv_app_id}.` }
     : { id: 'app', state: 'todo', title: 'Connect your Deriv app', detail: 'Clients log in through your app.', fix: { label: 'Add App ID', step: 'deriv' } });
   items.push(s.sub_login_at
     ? { id: 'login_sub', state: 'ok', title: `Client login works on ${s.subdomain}.${ROOT_DOMAIN}`, detail: 'A client has logged in successfully.' }
-    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Then log in once to confirm.', fix: { label: 'Copy', copy: `${sub}/callback` } });
+    : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Paste it on Deriv under Redirect URIs, save, then log in once on your site.', fix: { label: 'Copy', copy: `${sub}/callback` } });
   if (s.custom_domain) {
     const dom = `https://${s.custom_domain}`;
     items.push(s.domain_status === 'verified'
       ? { id: 'domain', state: 'ok', title: `${s.custom_domain} is connected`, detail: 'Live.' }
-      : { id: 'domain', state: 'todo', title: `Finish connecting ${s.custom_domain}`, detail: s.domain_status === 'error' ? 'There is a problem with the domain.' : 'Waiting for DNS.', fix: { label: 'Check DNS', step: 'domain' } });
+      : { id: 'domain', state: 'todo', title: `Finish connecting ${s.custom_domain}`, detail: s.domain_status === 'error' ? 'There is a problem with the domain.' : 'Waiting for DNS.', fix: { label: 'Open', step: 'domain' } });
     items.push(s.domain_login_at
       ? { id: 'login_domain', state: 'ok', title: `Client login works on ${s.custom_domain}`, detail: 'A client has logged in successfully.' }
-      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Then log in once to confirm.', fix: { label: 'Copy', copy: `${dom}/callback` } });
+      : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Paste it on Deriv under Redirect URIs, save, then log in once on your site.', fix: { label: 'Copy', copy: `${dom}/callback` } });
   }
   const left = items.filter((i) => i.state !== 'ok').length;
   return { items, left, done: left === 0, clientLogins: s.client_logins };
@@ -1253,7 +1322,7 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
     }
     if (b.accent !== undefined) { if (/^#[0-9A-Fa-f]{6}$/.test(String(b.accent))) set('accent', b.accent); else errors.accent = 'Pick a colour'; }
     if (b.theme !== undefined) set('theme', b.theme === 'dark' ? 'dark' : 'light');
-    if (b.template !== undefined) { if ((TEMPLATES as readonly string[]).includes(String(b.template))) set('template', b.template); else errors.template = 'Pick a design'; }
+    if (b.template !== undefined) { if ((TEMPLATES as readonly string[]).includes(String(b.template))) { await ensureTemplates(); set('template', b.template); } else errors.template = 'Pick a design'; }
     if (b.palette !== undefined) {
       // Only known keys, only #RRGGBB colours; an empty value means "use the design's own colour".
       const p = (b.palette ?? {}) as Record<string, unknown>;

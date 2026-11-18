@@ -24,10 +24,10 @@ async function call(path: string, init: RequestInit = {}) {
 export interface DnsRecord { type: 'A' | 'CNAME' | 'TXT'; name: string; value: string }
 export interface DomainState {
   verified: boolean; configured: boolean; secure?: boolean; records: DnsRecord[]; error?: string;
+  /** Plain fixes for what is wrong in the domain's DNS right now (wrong type, parking page, Cloudflare proxy…). */
+  problems?: string[];
   /** Where the domain's DNS is managed (from its nameservers), e.g. "Namecheap", so the mentor knows where to go. */
   provider?: string;
-  /** Plain fixes for what is wrong in the domain's DNS right now (old parking records, Cloudflare proxy…). */
-  hints?: string[];
   warning?: string;
 }
 
@@ -37,6 +37,50 @@ async function answersHttps(domain: string): Promise<boolean> {
     const r = await fetch(`https://${domain}/`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(6000) });
     return r.status > 0;
   } catch { return false; }
+}
+
+// Addresses Vercel serves sites on. EDIT HERE if Vercel publishes new ones.
+const VERCEL_IP = /^(76\.76\.21\.|216\.198\.79\.|66\.33\.60\.|64\.29\.17\.)/;
+
+/**
+ * Looks at the domain's public DNS (Cloudflare / Google resolvers) and says, in plain words, what is wrong:
+ * the wrong record type (e.g. the IP saved as TXT), a parking page, an old site, a missing record.
+ * Empty = nothing wrong found (DNS may just still be spreading).
+ */
+export async function dnsProblems(domain: string): Promise<string[]> {
+  const { Resolver } = await import('node:dns/promises');
+  const dns = new Resolver({ timeout: 2500, tries: 1 });
+  dns.setServers(['1.1.1.1', '8.8.8.8']);
+  const q = async <T>(fn: () => Promise<T>): Promise<T | null> => { try { return await fn(); } catch { return null; } };
+  const out: string[] = [];
+  const checkCname = async (host: string, label: string) => {
+    const c = await q(() => dns.resolveCname(host));
+    if (c?.length) {
+      if (!/vercel-dns(-\d+)?\.com\.?$/i.test(c[0])) out.push(`${label} points to ${c[0]} (an old site or a parking page). Change its Value to cname.vercel-dns.com.`);
+      return;
+    }
+    const txt = (await q(() => dns.resolveTxt(host)))?.flat() ?? [];
+    if (txt.some((x) => /vercel-dns/i.test(x))) { out.push(`${label} is saved as a TXT record. Delete it and add it again with Type CNAME Record, Value cname.vercel-dns.com.`); return; }
+    const a = await q(() => dns.resolve4(host));
+    if (a?.length && !a.every((ip) => VERCEL_IP.test(ip))) { out.push(`${label} is an A record pointing to ${a.join(', ')}. Delete it and add a CNAME Record with Value cname.vercel-dns.com.`); return; }
+    if (!a?.length) out.push(`${label} is missing. Add a CNAME Record with Value cname.vercel-dns.com.`);
+  };
+  if (isApex(domain)) {
+    const a = await q(() => dns.resolve4(domain));
+    const txt = (await q(() => dns.resolveTxt(domain)))?.flat() ?? [];
+    if (!a?.length) {
+      if (txt.some((x) => VERCEL_IP.test(x.trim()))) out.push('The @ record is saved as a TXT record. Delete it and add it again with Type A Record, Host @, Value 76.76.21.21.');
+      else out.push('There is no A record for @. Add one: Type A Record, Host @, Value 76.76.21.21.');
+    } else {
+      const other = a.filter((ip) => !VERCEL_IP.test(ip));
+      if (other.length === a.length) out.push(`The @ record points to ${other.join(', ')} (an old site or a parking page). Change its Value to 76.76.21.21.`);
+      else if (other.length) out.push(`Delete the extra A record for @ pointing to ${other.join(', ')}. Keep only 76.76.21.21.`);
+    }
+    await checkCname(`www.${domain}`, 'The www record');
+  } else {
+    await checkCname(domain, `The ${hostName(domain, apexOf(domain))} record`);
+  }
+  return out;
 }
 
 /** Is the domain the apex (statefx.pro, brand.co.ke) or a subdomain (trade.brand.com)? */
@@ -66,34 +110,24 @@ const answers = async (name: string, type: string, code: number) =>
   ((await doh(name, type))?.answers ?? []).filter((a) => a.type === code).map((a) => a.data.replace(/\.$/, '').toLowerCase());
 
 /**
- * Looks at the domain's DNS as the world sees it and says, in plain words, what still stops it from pointing here.
- * Works the same at every registrar. Never throws.
+ * What stops the domain from pointing here, in plain words, the same at every registrar: dnsProblems (wrong record type,
+ * parking page, missing record…) plus who manages the DNS, Cloudflare's orange cloud and IPv6 records. Never throws.
  */
-async function diagnose(domain: string, records: DnsRecord[]): Promise<{ provider?: string; hints: string[] }> {
-  const hints: string[] = [];
+async function diagnose(domain: string, records: DnsRecord[]): Promise<{ provider?: string; problems: string[] }> {
   try {
     const apex = apexOf(domain);
-    const [ns, a, aaaa, cname] = await Promise.all([answers(apex, 'NS', 2), answers(domain, 'A', 1), answers(domain, 'AAAA', 28), answers(domain, 'CNAME', 5)]);
+    const [found, ns, a, aaaa] = await Promise.all([dnsProblems(domain).catch(() => [] as string[]), answers(apex, 'NS', 2), answers(domain, 'A', 1), answers(domain, 'AAAA', 28)]);
     const provider = PROVIDERS.find(([re]) => ns.some((n) => re.test(n)))?.[1];
-    const wantA = records.filter((r) => r.type === 'A' && r.name === hostName(domain, apex)).map((r) => r.value);
-    const wantCname = records.find((r) => r.type === 'CNAME' && r.name === hostName(domain, apex))?.value.replace(/\.$/, '');
-    const cloudflareProxy = provider === 'Cloudflare' && a.length > 0 && !a.some((ip) => wantA.includes(ip)) && !cname.length;
-    if (cloudflareProxy) hints.push('In Cloudflare, click the orange cloud next to this record so it turns grey ("DNS only"), then save.');
-    else if (wantA.length) {
-      const extra = a.filter((ip) => !wantA.includes(ip));
-      if (!a.length && !cname.length) hints.push(`No record found yet for ${domain}. Add the A record below${provider ? ` in ${provider}` : ''} (it can take up to an hour to show).`);
-      else if (cname.length) hints.push(`${domain} has a CNAME record (${cname[0]}). Delete it and add the A record below instead.`);
-      else if (extra.length && a.some((ip) => wantA.includes(ip))) hints.push(`Delete the other A record${extra.length > 1 ? 's' : ''} (${extra.join(', ')}); keep only ${wantA.join(', ')}.`);
-      else if (extra.length) hints.push(`${domain} still points to ${extra.join(', ')} (often your registrar's parking page). Change that A record to ${wantA[0]}, or delete it and add the one below.`);
-    } else if (wantCname) {
-      if (!a.length && !cname.length) hints.push(`No record found yet for ${domain}. Add the CNAME record below${provider ? ` in ${provider}` : ''}.`);
-      else if (cname.length && !cname.includes(wantCname) && !cname.some((c) => c.endsWith('vercel-dns.com'))) hints.push(`${domain} points to ${cname[0]}. Change that CNAME to ${wantCname}.`);
-      else if (!cname.length && a.length) hints.push(`${domain} has an A record (${a.join(', ')}). Delete it and add the CNAME record below instead.`);
+    const wantA = records.filter((r) => r.type === 'A').map((r) => r.value);
+    let problems = found;
+    // Cloudflare's proxy (orange cloud) hides the real record behind Cloudflare's own IPs: that is the fix, not "change the IP".
+    if (provider === 'Cloudflare' && a.length && !a.some((ip) => wantA.includes(ip) || VERCEL_IP.test(ip))) {
+      problems = ['In Cloudflare, click the orange cloud next to each record in the table so it turns grey ("DNS only"), then Save.',
+        ...found.filter((p) => !/points to|old site|parking/.test(p))];
     }
-    if (aaaa.length && !cloudflareProxy) hints.push(`Delete the AAAA (IPv6) record${aaaa.length > 1 ? 's' : ''} on ${domain}; they send visitors elsewhere.`);
-    if (hints.length) hints.push('If your provider doesn\'t accept "@" as the name, leave the name empty or type your full domain.');
-    return { provider, hints };
-  } catch { return { hints }; }
+    if (aaaa.length) problems.push(`Delete the AAAA (IPv6) record${aaaa.length > 1 ? 's' : ''} for ${hostName(domain, apex)}. They send visitors to the old site.`);
+    return { provider, problems };
+  } catch { return { problems: [] }; }
 }
 
 // EDIT HERE: how often we may ask Vercel for a certificate for the same domain (stays well inside Let's Encrypt limits).
@@ -194,10 +228,8 @@ export async function checkDomain(domain: string, reattach = true): Promise<Doma
   let secure = verified && configured ? await answersHttps(domain) : false;
   // DNS is right but no certificate yet: ask Vercel to issue one now instead of waiting on its own retry.
   if (verified && configured && !secure && (await requestCert(domain))) secure = await answersHttps(domain);
-  const diag = verified && configured ? {} : await diagnose(domain, records);
-  if (!verified && verification.length) {
-    (diag as { hints?: string[] }).hints = [`Add the TXT record below too: it proves the domain is yours (it is already used on another Vercel account).`, ...((diag as { hints?: string[] }).hints ?? [])];
-  }
+  const diag = verified && configured ? { problems: [] as string[] } : await diagnose(domain, records);
+  if (!verified && verification.length) diag.problems.unshift('Add the TXT record in the table too: it proves the domain is yours (someone connected it to another Vercel account before).');
   return { verified, configured, secure, records, ...diag };
 }
 

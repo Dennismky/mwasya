@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { toast } from '../../components/motion';
 import { useNavigate } from 'react-router-dom';
+import { CopyButton } from '../../components/CopyButton';
 
 export interface Readiness {
   items: { id: string; state: 'ok' | 'todo' | 'warn'; title: string; detail: string; fix?: { label: string; step?: string; copy?: string } }[];
@@ -9,15 +8,9 @@ export interface Readiness {
   clientLogins: number;
 }
 
-const STEP_INDEX: Record<string, number> = { deriv: 7, domain: 8, review: 10 };
-
 /** What still stops clients from opening the site, logging in and trading — with a one-tap fix for each. */
 export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; ready: Readiness; compact?: boolean }) {
   const navigate = useNavigate();
-  const [copied, setCopied] = useState('');
-  const copy = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); setCopied(text); toast('Copied'); setTimeout(() => setCopied(''), 1500); } catch { /* clipboard blocked */ }
-  };
   return (
     <div className={`ready ${compact ? 'ready-compact' : ''}`}>
       <div className="ready-head">
@@ -34,8 +27,8 @@ export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; rea
             </span>
             {i.state !== 'ok' && i.fix && (
               i.fix.copy
-                ? <button className="btn btn-secondary ready-fix" onClick={() => copy(i.fix!.copy!)}>{copied === i.fix.copy ? 'Copied' : 'Copy URI'}</button>
-                : <button className="btn btn-secondary ready-fix" onClick={() => navigate(`/sites/${siteId}?step=${STEP_INDEX[i.fix!.step ?? 'review'] ?? 10}`)}>{i.fix.label}</button>
+                ? <CopyButton text={i.fix.copy} label="Copy link" className="ready-fix" />
+                : <button className="btn btn-secondary ready-fix" onClick={() => navigate(`/sites/${siteId}?step=${i.fix!.step ?? 'review'}`)}>{i.fix.label}</button>
             )}
           </li>
         ))}
