@@ -357,7 +357,20 @@ export function stackForPhone(ws: Blockly.WorkspaceSvg): boolean {
  */
 // EDIT HERE: the smallest and largest zoom a bot opens at.
 const MIN_OPEN_SCALE = 0.72, MAX_OPEN_SCALE = 0.95;
+// EDIT HERE (phones): a bot opens scaled to the screen's width, never smaller / larger than this.
+const PHONE_MIN_SCALE = 0.42, PHONE_MAX_SCALE = 0.62;
 export function showStart(ws: Blockly.WorkspaceSvg) {
+  if (window.innerWidth < 700) {
+    // Phones: the widest block fits the screen's width (no sideways scrolling to read a line), starting at the top.
+    const width = ws.getMetricsManager().getContentMetrics(true).width; // in block units, whatever the zoom
+    const screen = ws.getMetricsManager().getSvgMetrics().width;
+    if (width > 0 && screen > 0) {
+      ws.setScale(Math.min(PHONE_MAX_SCALE, Math.max(PHONE_MIN_SCALE, (screen - 16) / width)));
+      const c = ws.getMetricsManager().getContentMetrics();
+      ws.scroll(8 - c.left, 8 - c.top);
+      return;
+    }
+  }
   ws.zoomToFit();
   const fit = fitScale(); // blocks follow the site's scale, so they don't look oversized next to everything else
   ws.setScale(Math.min(MAX_OPEN_SCALE * fit, Math.max(ws.getScale(), (window.innerWidth < 700 ? 0.5 : MIN_OPEN_SCALE) * fit)));
