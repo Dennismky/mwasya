@@ -20,6 +20,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET' && typeof req.query.fx === 'string') return fxRate(req, res);
   const s = getSession(req);
   if (!s) return res.status(401).json({ error: 'not_logged_in' });
+  // Developer sign-in has no Deriv login behind it: no accounts, never "session expired".
+  if (s.dev) {
+    if (req.method === 'POST') return res.status(409).json({ error: 'deriv_login_required' });
+    return res.status(200).json(req.query.who === '1' ? { nickname: 'Developer' } : { data: [] });
+  }
 
   try {
     if (req.method === 'POST') {

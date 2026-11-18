@@ -98,7 +98,7 @@ async function me(req: VercelRequest, res: VercelResponse, rest: string) {
   // Markup can only be read with the mentor's own Deriv login, so every time their studio checks in (page load, and
   // every few minutes while it is open) today's figure is refreshed; the owner's Network then shows it.
   const s = getSession(req);
-  if (s) await refreshToday(op.id, s.accessToken);
+  if (s?.accessToken) await refreshToday(op.id, s.accessToken);
   const bill = await getBilling();
   const [parent] = await query<{ name: string | null; subdomain: string | null }>(
     `select s.name, s.subdomain from operator_primary_site s where s.operator_id = $1`, [op.parent_id],
@@ -564,6 +564,7 @@ async function commissions(req: VercelRequest, res: VercelResponse) {
   if (!op) return;
   const s = getSession(req);
   if (!s) return res.status(401).json({ error: 'not_logged_in' });
+  if (!s.accessToken) return res.status(200).json({ needsScope: true }); // developer sign-in: no Deriv login to read from
   // ?range=today|yesterday|7d|month|lastmonth|30d|90d, or a custom ?from=&to= (UTC dates, both included).
   const re = /^\d{4}-\d{2}-\d{2}$/;
   const named = isRange(req.query.range) ? rangeDates(req.query.range) : null;

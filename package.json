@@ -9,7 +9,8 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "make-owner": "node --env-file-if-exists=.env.local scripts/make-owner.mjs"
+    "make-owner": "node --env-file-if-exists=.env.local scripts/make-owner.mjs",
+    "dev-password": "node scripts/dev-password.mjs"
   },
   "dependencies": {
     "blockly": "^12.5.1",

@@ -153,7 +153,15 @@ export async function completeLogin(search: string): Promise<CallbackResult> {
   return { ok: true, returnTo: safeReturnPath(returnTo), notice };
 }
 
-export async function getSession(): Promise<{ loggedIn: boolean; expiresAt?: number; operator?: boolean }> {
+/** Developer sign-in on mwasya.site (name + password, no Deriv). Returns an error message, or null when signed in. */
+export async function devSignIn(name: string, password: string): Promise<string | null> {
+  const r = await fetch('/api/auth/session', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password }) });
+  if (r.ok) return null;
+  const j = (await r.json().catch(() => ({}))) as { error?: string };
+  return j.error && !/^[a-z_]+$/.test(j.error) ? j.error : 'Could not sign in. Try again.';
+}
+
+export async function getSession(): Promise<{ loggedIn: boolean; expiresAt?: number; operator?: boolean; dev?: boolean; devLogin?: boolean }> {
   const r = await fetch('/api/auth/session', { credentials: 'same-origin' });
   if (!r.ok) return { loggedIn: false };
   return r.json();

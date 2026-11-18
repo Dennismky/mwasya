@@ -17,6 +17,8 @@ export interface Session {
   operatorId?: string;
   /** Set when the login happened on a trader site (<sub>.mwasya.site). */
   siteId?: string;
+  /** Developer sign-in on mwasya.site (name + password, no Deriv). accessToken is empty, so Deriv calls are skipped. */
+  dev?: boolean;
 }
 
 function key(): Buffer {

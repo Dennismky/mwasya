@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthCard } from '../components/AuthCard';
-import { KEY_INVITE, getSession, safeReturnPath, startLogin } from '../lib/derivAuth';
+import { KEY_INVITE, devSignIn, getSession, safeReturnPath, startLogin } from '../lib/derivAuth';
 
 export const KEY_PENDING_PROFILE = 'mw_pending_profile';
 
@@ -13,6 +13,7 @@ export default function Login() {
   const returnTo = safeReturnPath(state.from);
   const [checking, setChecking] = useState(true);
   const [invited] = useState(() => /[?&]invite=/.test(location.search));
+  const [devOpen, setDevOpen] = useState(false);
 
   useEffect(() => {
     getSession()
@@ -37,6 +38,7 @@ export default function Login() {
   }, [location.search]);
 
   return (
+    <>
     <AuthCard
       brand={{
         name: 'Mwasya',
@@ -55,7 +57,45 @@ export default function Login() {
         if (signup) localStorage.setItem(KEY_PENDING_PROFILE, JSON.stringify({ name: name.slice(0, 60), email: email.slice(0, 120) }));
         await startLogin({ signup, returnTo, fresh: !signup, email: email || undefined });
       }}
-      legal={<><Link to="/about">About Mwasya</Link> · Built on the Deriv API · Trading carries risk.</>}
+      legal={<><Link to="/about">About Mwasya</Link> · Built on the Deriv API · Trading carries risk. · <button type="button" className="auth-link" onClick={() => setDevOpen(true)}>Developer sign-in</button></>}
     />
+    {devOpen && <DevSignIn onClose={() => setDevOpen(false)} onDone={() => navigate(returnTo, { replace: true })} />}
+    </>
+  );
+}
+
+/**
+ * EDIT HERE: the developer's own sign-in (name + password, no Deriv). Mentors and clients never need it: they sign in
+ * with Deriv. Set up on the server with DEV_LOGIN and DEV_LOGIN_PASSWORD_HASH (see api/_lib/devLogin.ts).
+ */
+function DevSignIn({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <div className="devlogin-back" role="dialog" aria-modal="true" aria-label="Developer sign-in" onClick={onClose}>
+      <form className="devlogin" onClick={(e) => e.stopPropagation()} onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true); setError('');
+        const err = await devSignIn(name, password);
+        setBusy(false);
+        if (err) setError(err); else onDone();
+      }}>
+        <b>Developer sign-in</b>
+        <span className="hint">For the platform developer only. Mentors sign in with Deriv.</span>
+        <input className="input" autoFocus autoComplete="username" placeholder="Name or email" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name or email" />
+        <input className="input" type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" />
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={busy || !name || !password}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        </div>
+      </form>
+    </div>
   );
 }
