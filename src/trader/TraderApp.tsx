@@ -157,6 +157,13 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
     if (panelOpen && window.innerWidth <= PHONE && !(history.state as { rp?: boolean } | null)?.rp) history.pushState({ ...(history.state ?? {}), rp: true }, '');
     return () => removeEventListener('popstate', onBack);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Phones: when a bot starts, the results sheet folds down to the slim bar, so the page stays in view
+  // (the bar shows the live profit; a tap opens Summary / Transactions / Journal again).
+  const wasState = useRef(bot.state);
+  useEffect(() => {
+    if (wasState.current === 'idle' && bot.state === 'running' && panelOpen && window.innerWidth <= 700) togglePanel(false);
+    wasState.current = bot.state;
+  }, [bot.state]); // eslint-disable-line react-hooks/exhaustive-deps
   // Daily Plan does not trade, and Manual Trader has its own trade panel on the right (like a trading terminal), so the results panel stays out of the way there.
   const noPanel = /\/(manual|risk)$/.test(location.pathname);
   const showPanel = panelOpen && !noPanel;
@@ -330,7 +337,10 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
                     </button>)}
                 {/* Workspace design: the bot's state beside Run, in the bottom bar. */}
                 <span className={`rp-status ${bot.state !== 'idle' ? 'on' : ''}`} aria-live="polite">{bot.state === 'idle' ? 'Bot is not running' : bot.state === 'stopping' ? 'Bot is stopping…' : 'Bot is running'}</span>
-                <button className="rp-up" aria-label="Open Summary, Transactions and Journal" title="Results" onClick={() => togglePanel(true)}>▴</button>
+                <button className={`rp-up ${bot.summary.runs ? 'pnl' : ''} ${bot.summary.pnl > 0 ? 'up' : bot.summary.pnl < 0 ? 'down' : ''}`} aria-label="Open Summary, Transactions and Journal" title="Results" onClick={() => togglePanel(true)}>
+                  {/* EDIT HERE: once there are trades, the button shows the live profit / loss. */}
+                  {bot.summary.runs ? <span className="mono">{bot.summary.pnl >= 0 ? '+' : ''}{bot.summary.pnl.toFixed(2)}</span> : null}▴
+                </button>
                 {/* Desktop: while a bot runs, a small Stop sits next to the Results tab (any page, e.g. D-Circles). */}
                 {bot.state !== 'idle' && !ownRun && (
                   <button className="rp-bar-stop" disabled={bot.state === 'stopping'} onClick={bot.stop} title="Stops after the open trade finishes">

@@ -4485,3 +4485,10 @@ h1 { line-height: 1.12; }
   /* Settings (⋮) opens as a sheet from the bottom, easy to reach with a thumb. */
   .bm-bar .bm-panel { position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 78dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 }
+
+/* Phones: the results button shows the live profit / loss once there are trades. */
+@media (max-width: 1000px) {
+  .rp-mini .rp-up.pnl { width: auto; min-width: 44px; padding: 0 12px; gap: 6px; grid-auto-flow: column; font-weight: 800; font-size: 14px; }
+  .rp-mini .rp-up.pnl.up .mono { color: #16A34A; }
+  .rp-mini .rp-up.pnl.down .mono { color: #DC2626; }
+}
