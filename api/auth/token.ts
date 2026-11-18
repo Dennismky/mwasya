@@ -116,7 +116,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // EDIT HERE: how early (days) before it ends the read-only login is renewed at sign-in.
     const RENEW_DAYS = 3;
     let needsReadLogin = false;
-    if (operatorId) {
+    // Only once application_read is enabled on Mwasya's Deriv app (DERIV_EARNINGS_SCOPE=1, see README): otherwise this
+    // second, read-only Deriv login stops on Deriv's "Oops! Something went wrong" page right after a good sign-in / sign-up.
+    if (operatorId && process.env.DERIV_EARNINGS_SCOPE === '1') {
       const until = await readTokenUntil(operatorId).catch(() => null);
       needsReadLogin = !until || new Date(until).getTime() < Date.now() + RENEW_DAYS * 864e5;
     }
