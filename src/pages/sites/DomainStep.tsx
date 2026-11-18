@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import BuyDomain from './BuyDomain';
 
 interface DnsRecord { type: string; name: string; value: string }
-interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; registeredUntil?: string | null; verified?: boolean; configured?: boolean; secure?: boolean }
+interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'verified' | 'error'; records?: DnsRecord[]; error?: string; registeredUntil?: string | null; verified?: boolean; configured?: boolean; secure?: boolean; provider?: string; hints?: string[]; warning?: string }
 
 /** Connect the mentor's own domain (e.g. statefx.pro): we attach it on Vercel and show the DNS records to set. */
 /** Connect a domain to one site: buy a new one, or connect one the mentor already owns. */
@@ -80,6 +80,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
             <button className="btn btn-secondary" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check again'}</button>
             <button className="btn btn-secondary" disabled={busy} onClick={remove}>Disconnect</button>
           </div>
+          {info?.warning && <p className="hint" style={{ color: 'var(--warning, #b45309)' }}>{info.warning}</p>}
           {info?.registeredUntil && <p className="hint" style={{ color: 'var(--success)', fontWeight: 600 }}>✓ Registered and paid until {new Date(info.registeredUntil).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</p>}
           {info?.status === 'verified' ? (
             <p className="hint">Your trading site is live at <a href={`https://${d}`} target="_blank" rel="noreferrer">https://{d}</a>.</p>
@@ -87,7 +88,15 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
             <p className="hint">DNS is set. Your secure certificate is being issued; this usually takes a few minutes. Press Check again shortly. Share the link only once this says Live.</p>
           ) : (
             <>
-              <p className="hint">Add {info?.records && info.records.length > 1 ? 'these DNS records' : 'this DNS record'}.</p>
+              <p className="hint">
+                Add {info?.records && info.records.length > 1 ? 'these DNS records' : 'this DNS record'}
+                {info?.provider ? <> in <b>{info.provider}</b> (where {d}'s DNS is managed)</> : ' where you bought the domain (its DNS settings)'}.
+              </p>
+              {!!info?.hints?.length && (
+                <ul className="hint" style={{ margin: 0, paddingLeft: 18, color: 'var(--warning, #b45309)' }}>
+                  {info.hints.map((h) => <li key={h}>{h}</li>)}
+                </ul>
+              )}
               <div style={{ border: '1px solid var(--border)', borderRadius: 10, overflowX: 'auto' }}>
                 <table className="table">
                   <thead><tr><th>Type</th><th>Name / Host</th><th>Value / Points to</th></tr></thead>

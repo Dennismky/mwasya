@@ -21,6 +21,8 @@ export interface RunnerHooks {
   subscribeTicks: (symbol: string, cb: (quote: number, epoch: number) => void) => () => void;
   tickHistory: (symbol: string, count: number) => Promise<{ prices: number[]; times: number[] }>;
   balance: () => Promise<number>;
+  /** Answer for Deriv's "prompt for text / number" block. Defaults to the browser's own prompt box. */
+  prompt?: (message: string, type: 'TEXT' | 'NUMBER') => Promise<string | null>;
 }
 
 class Halt extends Error {}
@@ -53,6 +55,55 @@ const truthy = (v: Val) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 
 const DIGIT_TYPES = ['DIGITOVER', 'DIGITUNDER', 'DIGITMATCH', 'DIGITDIFF'];
 
+interface Candle { epoch: number; open: number; high: number; low: number; close: number }
+
+/** The indicators Deriv Bot's blocks compute, on a plain list of numbers (oldest first). */
+const ind = {
+  sma(x: number[], p: number): number[] {
+    const out: number[] = []; let sum = 0;
+    for (let i = 0; i < x.length; i++) { sum += x[i]; if (i >= p) sum -= x[i - p]; if (i >= p - 1) out.push(sum / p); }
+    return out;
+  },
+  ema(x: number[], p: number): number[] {
+    if (x.length < p) return [];
+    const k = 2 / (p + 1); let e = x.slice(0, p).reduce((a, c) => a + c, 0) / p;
+    const out = [e];
+    for (let i = p; i < x.length; i++) { e = x[i] * k + e * (1 - k); out.push(e); }
+    return out;
+  },
+  rsi(x: number[], p: number): number[] {
+    if (x.length <= p) return [];
+    let g = 0, l = 0;
+    for (let i = 1; i <= p; i++) { const d = x[i] - x[i - 1]; if (d > 0) g += d; else l -= d; }
+    g /= p; l /= p;
+    const val = () => (l === 0 ? 100 : 100 - 100 / (1 + g / l));
+    const out = [val()];
+    for (let i = p + 1; i < x.length; i++) {
+      const d = x[i] - x[i - 1];
+      g = (g * (p - 1) + Math.max(d, 0)) / p; l = (l * (p - 1) + Math.max(-d, 0)) / p;
+      out.push(val());
+    }
+    return out;
+  },
+  /** [middle, upper, lower] per point. */
+  bb(x: number[], p: number, up: number, down: number): number[][] {
+    const out: number[][] = [];
+    for (let i = p - 1; i < x.length; i++) {
+      const w = x.slice(i - p + 1, i + 1); const m = w.reduce((a, c) => a + c, 0) / p;
+      const sd = Math.sqrt(w.reduce((a, c) => a + (c - m) ** 2, 0) / p);
+      out.push([m, m + up * sd, m - down * sd]);
+    }
+    return out;
+  },
+  /** [histogram, macd, signal] per point. */
+  macd(x: number[], fast: number, slow: number, signal: number): number[][] {
+    const f = ind.ema(x, fast), s = ind.ema(x, slow);
+    const line = s.map((v, i) => f[i + (slow - fast)] - v);
+    const sig = ind.ema(line, signal);
+    return sig.map((v, i) => { const m = line[i + signal - 1]; return [m - v, m, v]; });
+  },
+};
+
 export class XmlBot {
   private doc: Document;
   private vars = new Map<string, Val>();
@@ -74,6 +125,11 @@ export class XmlBot {
   /** Runs the "during purchase" blocks on each contract update while one is open. */
   private onDuring: ((c: Record<string, unknown>) => void) | null = null;
   private steps = 0;
+  /** Default candle size (seconds) for candle blocks set to "Default": the file's Candle interval, else 1 minute. */
+  private candleInterval = 60;
+  private candleCache = new Map<number, { at: number; ticks: number; list: Candle[] }>();
+  private promptAnswers = new WeakMap<Element, Val>();
+  private warned = new Set<string>();
 
   constructor(xml: string, private h: RunnerHooks) {
     this.doc = new DOMParser().parseFromString(xml, 'text/xml');
@@ -95,11 +151,12 @@ export class XmlBot {
 
     // 1. Trade parameters.
     this.symbol = this.all('trade_definition_market')[0] ? fieldText(this.all('trade_definition_market')[0], 'SYMBOL_LIST') || this.symbol : this.symbol;
-    this.tradeOptions = this.all('trade_definition_tradeoptions')[0];
-    if (!this.tradeOptions) {
-      const other = Array.from(this.doc.getElementsByTagName('block')).find((b) => /^trade_definition_(multiplier|accumulator)/.test(b.getAttribute('type') ?? ''));
-      throw new Error(other ? 'Multiplier and accumulator bots are not supported here yet.' : 'This bot has no trade options block.');
-    }
+    // Options (rise/fall, digits, touch…), Multipliers or Accumulators: whichever trade options block the file has.
+    this.tradeOptions = this.all('trade_definition_tradeoptions')[0]
+      ?? Array.from(this.doc.getElementsByTagName('block')).find((b) => /^trade_definition_(multiplier|accumulator)$/.test(b.getAttribute('type') ?? ''));
+    if (!this.tradeOptions) throw new Error('This bot has no trade options block.');
+    const ci = this.all('trade_definition_candleinterval')[0];
+    if (ci) this.candleInterval = Number(fieldText(ci, 'CANDLEINTERVAL_LIST')) || 60;
     this.h.log('info', `Bot started on ${this.symbol}.`);
     const hist = await this.h.tickHistory(this.symbol, 1000);
     this.ticks = hist.prices; this.tickTimes = hist.times; this.decimals = decimalsOf(this.ticks);
@@ -215,23 +272,79 @@ export class XmlBot {
     });
   }
 
-  private async purchase(type: string) {
-    if (this.purchased) return;
+  /** The contract the trade options describe, for `type` (CALL, DIGITOVER, MULTUP, ACCU…). */
+  private async contractParams(type: string): Promise<Record<string, unknown>> {
     const o = this.tradeOptions!;
     const amount = Number(num(await this.value(o, 'AMOUNT')).toFixed(2));
-    const duration = Math.max(1, Math.round(num(await this.value(o, 'DURATION')) || 1));
-    const unit = fieldText(o, 'DURATIONTYPE_LIST') || 't';
-    const req: Record<string, unknown> = { proposal: 1, amount, basis: 'stake', contract_type: type, currency: this.h.currency, underlying_symbol: this.symbol, duration, duration_unit: unit };
+    const req: Record<string, unknown> = { amount, basis: 'stake', contract_type: type, currency: this.h.currency, underlying_symbol: this.symbol };
+    const kind = o.getAttribute('type') ?? '';
+    if (kind === 'trade_definition_multiplier' || /^MULT/.test(type)) {
+      // Multipliers: no duration; the contract stays open until sold, take profit / stop loss, or stop out.
+      req.multiplier = num(await this.anyNumber(o, /MULTIPLIER/)) || 10;
+      const limit = await this.limits(o);
+      if (Object.keys(limit).length) req.limit_order = limit;
+      return req;
+    }
+    if (kind === 'trade_definition_accumulator' || type === 'ACCU') {
+      let g = num(await this.anyNumber(o, /GROWTH/)) || 0.01;
+      if (g >= 1) g /= 100; // "1" (%) → 0.01
+      req.growth_rate = g;
+      const limit = await this.limits(o);
+      if (limit.take_profit) req.limit_order = { take_profit: limit.take_profit };
+      return req;
+    }
+    req.duration = Math.max(1, Math.round(num(await this.value(o, 'DURATION')) || 1));
+    req.duration_unit = fieldText(o, 'DURATIONTYPE_LIST') || 't';
     if (DIGIT_TYPES.includes(type)) req.barrier = String(Math.round(num(await this.value(o, 'PREDICTION'))));
     else if (named(o, 'value', 'BARRIEROFFSET') || named(o, 'value', 'BARRIER')) {
       const b = await this.value(o, named(o, 'value', 'BARRIER') ? 'BARRIER' : 'BARRIEROFFSET');
       const off = fieldText(o, 'BARRIEROFFSETTYPE_LIST');
       req.barrier = off === '-' ? `-${Math.abs(num(b))}` : off === '+' ? `+${Math.abs(num(b))}` : String(b);
+      if (named(o, 'value', 'SECONDBARRIEROFFSET')) {
+        const b2 = await this.value(o, 'SECONDBARRIEROFFSET');
+        const off2 = fieldText(o, 'SECONDBARRIEROFFSETTYPE_LIST');
+        req.barrier2 = off2 === '-' ? `-${Math.abs(num(b2))}` : off2 === '+' ? `+${Math.abs(num(b2))}` : String(b2);
+      }
     }
+    return req;
+  }
+
+  /** A number from a field or a value socket whose name matches (MULTIPLIER_LIST, GROWTHRATE_LIST, …). */
+  private async anyNumber(b: Element, re: RegExp): Promise<Val> {
+    const f = kids(b).find((c) => c.tagName === 'field' && re.test(c.getAttribute('name') ?? ''));
+    if (f) return num(f.textContent);
+    const v = kids(b).find((c) => c.tagName === 'value' && re.test(c.getAttribute('name') ?? ''));
+    return v ? this.value(b, v.getAttribute('name')!) : undefined;
+  }
+
+  /** Take profit / stop loss blocks inside a Multiplier or Accumulator options block. */
+  private async limits(o: Element): Promise<{ take_profit?: number; stop_loss?: number }> {
+    const out: { take_profit?: number; stop_loss?: number } = {};
+    for (const b of Array.from(o.getElementsByTagName('block'))) {
+      if (b.getAttribute('disabled') === 'true') continue;
+      const t = b.getAttribute('type') ?? '';
+      const key = /take_?profit/i.test(t) ? 'take_profit' : /stop_?loss/i.test(t) ? 'stop_loss' : null;
+      if (!key) continue;
+      const slot = named(b, 'value', 'AMOUNT') ? 'AMOUNT' : kids(b).find((c) => c.tagName === 'value')?.getAttribute('name');
+      const v = slot ? num(await this.value(b, slot)) : 0;
+      if (v > 0) out[key] = Number(v.toFixed(2));
+    }
+    return out;
+  }
+
+  /** Deriv's "Ask price" / "Payout" blocks: a price quote for `type`, without buying. */
+  private async quote(type: string, what: 'ask_price' | 'payout'): Promise<number> {
+    const r = await this.h.socket.send<{ proposal?: { ask_price?: number; payout?: number } }>({ proposal: 1, ...(await this.contractParams(type)) });
+    return num(r.proposal?.[what]);
+  }
+
+  private async purchase(type: string) {
+    if (this.purchased) return;
+    const req = await this.contractParams(type);
+    const amount = req.amount as number;
     // Speed: ONE request buys (contract details sent with the buy, no separate price request) and streams the
     // contract back, so the entry lands on this tick. `price` = the stake, so it never pays more.
-    const { proposal: _p, ...parameters } = req; void _p;
-    const order = buyAndFollow(this.h.socket, { price: amount, parameters }, (c) => { this.openContract = c; this.onDuring?.(c); });
+    const order = buyAndFollow(this.h.socket, { price: amount, parameters: req }, (c) => { this.openContract = c; this.onDuring?.(c); });
     const b = await order.bought;
     this.pending = { id: b.contract_id, settled: order.settled };
     this.purchased = { id: b.contract_id, price: b.buy_price };
@@ -330,11 +443,114 @@ export class XmlBot {
         await this.execStatement(b, 'TIMEOUTSTACK');
         return;
       }
-      case 'loader': case 'console': case 'tick_analysis': return;
+      case 'console': { const t = fieldText(b, 'CONSOLE_TYPE'); this.h.log(t === 'error' ? 'error' : 'info', str(await this.value(b, 'MESSAGE'))); return; }
+      case 'notify_telegram': {
+        const token = str(await this.value(b, 'TELEGRAM_ACCESS_TOKEN')), chat = str(await this.value(b, 'TELEGRAM_CHAT_ID')), text = str(await this.value(b, 'TELEGRAM_MESSAGE'));
+        if (token && chat) void fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }),
+        }).catch(() => undefined);
+        return;
+      }
+      case 'controls_forEach': {
+        const key = this.varKey(b);
+        const list = (await this.value(b, 'LIST')) as unknown[] | undefined;
+        for (const item of Array.isArray(list) ? [...list] : []) {
+          this.vars.set(key, item);
+          try { await this.execStatement(b, 'DO'); } catch (e) { if (e instanceof Break) break; if (e instanceof Continue) continue; throw e; }
+        }
+        return;
+      }
+      case 'lists_setIndex': {
+        const l = (await this.value(b, 'LIST')) as unknown[] | undefined;
+        if (!Array.isArray(l)) return;
+        const i = this.listIndex(l, fieldText(b, 'WHERE'), num(await this.value(b, 'AT')), fieldText(b, 'MODE') === 'INSERT');
+        const v = await this.value(b, 'TO');
+        if (fieldText(b, 'MODE') === 'INSERT') l.splice(i, 0, v); else l[i] = v;
+        return;
+      }
+      case 'lists_getIndex': await this.eval(b); return; // "remove item" used as a statement
+      case 'variables_set_dynamic': this.vars.set(this.varKey(b), await this.value(b, 'VALUE')); return;
+      // Deriv's indicator statements: "set VARIABLE to Simple Moving Average (input list, period)".
+      case 'sma_statement': case 'ema_statement': case 'rsi_statement': case 'bb_statement': case 'macd_statement':
+      case 'smaa_statement': case 'emaa_statement': case 'rsia_statement': case 'bba_statement': case 'macda_statement':
+        this.vars.set(this.varKey(b, 'VARIABLE'), await this.indicator(b, /^(smaa|emaa|rsia|bba|macda)_/.test(type)));
+        return;
+      case 'text_statement': case 'lists_statement': case 'input_list': case 'period': return;
+      case 'loader': case 'tick_analysis': case 'block_holder': return;
       default:
-        if (/^(trade_definition|before_purchase|during_purchase|after_purchase|procedures_def)/.test(type)) return;
-        throw new Error(`The "${type.replace(/_/g, ' ')}" block is not supported yet. The bot stopped before trading on it.`);
+        if (/^(trade_definition|before_purchase|during_purchase|after_purchase|procedures_def|multiplier_|accumulator_)/.test(type)) return;
+        // A block this runner doesn't know: say so once and keep going, so a file from any bot maker still runs.
+        this.warnOnce(type);
+        // A value block placed as a statement: evaluate it for its effect (prompts, sells…).
+        if (kids(b).some((c) => c.tagName === 'value')) await this.eval(b).catch(() => undefined);
     }
+  }
+
+  private warnOnce(type: string) {
+    if (this.warned.has(type)) return;
+    this.warned.add(type);
+    this.h.log('error', `Skipped the "${type.replace(/_/g, ' ')}" block (not known here). The rest of the bot keeps running.`);
+  }
+
+  /** Index for list blocks (WHERE = FROM_START, FROM_END, FIRST, LAST, RANDOM; AT is 1-based). */
+  private listIndex(l: unknown[], where: string, at: number, insert = false): number {
+    const len = l.length + (insert ? 1 : 0);
+    switch (where) {
+      case 'FIRST': return 0;
+      case 'LAST': return insert ? l.length : l.length - 1;
+      case 'FROM_END': return len - at;
+      case 'RANDOM': return Math.floor(Math.random() * Math.max(1, l.length));
+      default: return at - 1;
+    }
+  }
+
+  /* ---------------- candles + indicators ---------------- */
+  private interval(b: Element): number {
+    const v = fieldText(b, 'CANDLEINTERVAL_LIST');
+    return v && v !== 'default' ? Number(v) || this.candleInterval : this.candleInterval;
+  }
+
+  /** Candles for the bot's market (refreshed at most once a second, so the newest candle follows the ticks). */
+  private async candles(granularity: number): Promise<Candle[]> {
+    const c = this.candleCache.get(granularity);
+    if (c && (c.ticks === this.ticks.length || Date.now() - c.at < 1000)) return c.list;
+    const r = await this.h.socket.send<{ candles?: Candle[] }>({ ticks_history: this.symbol, end: 'latest', count: 1000, style: 'candles', granularity });
+    const list = (r.candles ?? []).map((x) => ({ epoch: num(x.epoch), open: num(x.open), high: num(x.high), low: num(x.low), close: num(x.close) }));
+    this.candleCache.set(granularity, { at: Date.now(), ticks: this.ticks.length, list });
+    return list;
+  }
+
+  /** Inputs of an indicator block: Input list, Period, multipliers, EMA periods (the small blocks in its STATEMENT). */
+  private async indicatorArgs(b: Element) {
+    const a: Record<string, Val> = {};
+    for (let s = firstBlock(named(b, 'statement', 'STATEMENT')); s; s = firstBlock(kids(s).find((c) => c.tagName === 'next'))) {
+      for (const v of kids(s).filter((c) => c.tagName === 'value')) a[v.getAttribute('name')!] = await this.value(s, v.getAttribute('name')!);
+    }
+    // Some files put the inputs directly on the block.
+    for (const v of kids(b).filter((c) => c.tagName === 'value')) a[v.getAttribute('name')!] ??= await this.value(b, v.getAttribute('name')!);
+    return a;
+  }
+
+  private async indicator(b: Element, array: boolean): Promise<Val> {
+    const type = b.getAttribute('type') ?? '';
+    const a = await this.indicatorArgs(b);
+    const input = (Array.isArray(a.INPUT_LIST) ? a.INPUT_LIST : Array.isArray(a.INPUT) ? a.INPUT : []).map(num);
+    const period = Math.max(1, Math.round(num(a.PERIOD) || 10));
+    const pick = <T,>(xs: T[]) => (array ? xs : xs[xs.length - 1]);
+    if (type.startsWith('sma')) return pick(ind.sma(input, period));
+    if (type.startsWith('ema')) return pick(ind.ema(input, period));
+    if (type.startsWith('rsi')) return pick(ind.rsi(input, period));
+    if (type.startsWith('bb')) {
+      const which = Number(fieldText(b, 'BBRESULT_LIST') || 0);
+      const bands = ind.bb(input, period, num(a.UPMULTIPLIER) || 2, num(a.DOWNMULTIPLIER) || 2);
+      return array ? bands.map((x) => x[which]) : bands[bands.length - 1]?.[which];
+    }
+    if (type.startsWith('macd')) {
+      const which = Number(fieldText(b, 'MACDFIELDS_LIST') || 0);
+      const m = ind.macd(input, Math.round(num(a.FAST_EMA_PERIOD)) || 12, Math.round(num(a.SLOW_EMA_PERIOD)) || 26, Math.round(num(a.SIGNAL_EMA_PERIOD)) || 9);
+      return array ? m.map((x) => x[which]) : m[m.length - 1]?.[which];
+    }
+    return undefined;
   }
 
   private async call(b: Element): Promise<Val> {
@@ -396,12 +612,20 @@ export class XmlBot {
       }
       case 'math_single': case 'math_trig': case 'math_round': {
         const x = num(await this.value(b, 'NUM'));
+        const rad = (x * Math.PI) / 180, deg = (r: number) => (r * 180) / Math.PI;
         switch (fieldText(b, 'OP')) {
+          case 'SIN': return Math.sin(rad); case 'COS': return Math.cos(rad); case 'TAN': return Math.tan(rad);
+          case 'ASIN': return deg(Math.asin(x)); case 'ACOS': return deg(Math.acos(x)); case 'ATAN': return deg(Math.atan(x));
           case 'ABS': return Math.abs(x); case 'NEG': return -x; case 'ROOT': return Math.sqrt(x); case 'LN': return Math.log(x); case 'LOG10': return Math.log10(x);
           case 'EXP': return Math.exp(x); case 'POW10': return 10 ** x; case 'ROUND': return Math.round(x); case 'ROUNDUP': return Math.ceil(x); case 'ROUNDDOWN': return Math.floor(x);
           default: return x;
         }
       }
+      case 'math_constant': {
+        const c: Record<string, number> = { PI: Math.PI, E: Math.E, GOLDEN_RATIO: (1 + Math.sqrt(5)) / 2, SQRT2: Math.SQRT2, SQRT1_2: Math.SQRT1_2, INFINITY: Infinity };
+        return c[fieldText(b, 'CONSTANT')] ?? 0;
+      }
+      case 'math_atan2': return (Math.atan2(num(await this.value(b, 'Y')), num(await this.value(b, 'X'))) * 180) / Math.PI;
       case 'math_modulo': { const d = num(await this.value(b, 'DIVISOR')); return d ? num(await this.value(b, 'DIVIDEND')) % d : 0; }
       case 'math_constrain': return Math.min(Math.max(num(await this.value(b, 'VALUE')), num(await this.value(b, 'LOW'))), num(await this.value(b, 'HIGH')));
       case 'math_random_int': { const lo = num(await this.value(b, 'FROM')), hi = num(await this.value(b, 'TO')); return Math.floor(Math.random() * (hi - lo + 1)) + lo; }
@@ -420,7 +644,13 @@ export class XmlBot {
         const sum = l.reduce((a, c) => a + c, 0);
         switch (fieldText(b, 'OP')) {
           case 'SUM': return sum; case 'MIN': return Math.min(...l); case 'MAX': return Math.max(...l); case 'AVERAGE': return l.length ? sum / l.length : 0;
-          case 'MEDIAN': { const s = [...l].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; }
+          case 'MEDIAN': { const s = [...l].sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; }
+          case 'STD_DEV': { if (!l.length) return 0; const m = sum / l.length; return Math.sqrt(l.reduce((a, c) => a + (c - m) ** 2, 0) / l.length); }
+          case 'RANDOM': return l.length ? l[Math.floor(Math.random() * l.length)] : undefined;
+          case 'MODE': {
+            const n = new Map<number, number>(); for (const v of l) n.set(v, (n.get(v) ?? 0) + 1);
+            const top = Math.max(0, ...n.values()); return [...n].filter(([, c]) => c === top).map(([v]) => v);
+          }
           default: return 0;
         }
       }
@@ -446,17 +676,78 @@ export class XmlBot {
         const items = this.slots(b);
         let s = ''; for (let i = 0; i < items; i++) s += str(await this.value(b, `ADD${i}`)); return s;
       }
+      case 'text_prompt_ext': case 'text_prompt': {
+        // Ask once and keep the answer, so a prompt inside "before purchase" doesn't pop up on every tick.
+        if (this.promptAnswers.has(b)) return this.promptAnswers.get(b);
+        const asNumber = fieldText(b, 'TYPE') === 'NUMBER';
+        const msg = type === 'text_prompt' ? fieldText(b, 'TEXT') : str(await this.value(b, 'TEXT'));
+        const raw = this.h.prompt ? await this.h.prompt(msg, asNumber ? 'NUMBER' : 'TEXT') : typeof window !== 'undefined' ? window.prompt(msg) : null;
+        if (raw === null) throw new Halt(); // the client pressed Cancel
+        const v: Val = asNumber ? num(raw) : raw;
+        this.promptAnswers.set(b, v);
+        this.h.log('info', `${msg || 'Input'}: ${v}`);
+        return v;
+      }
+      case 'text_indexOf': {
+        const t = str(await this.value(b, 'VALUE')), f = str(await this.value(b, 'FIND'));
+        return (fieldText(b, 'END') === 'LAST' ? t.lastIndexOf(f) : t.indexOf(f)) + 1;
+      }
+      case 'text_charAt': {
+        const t = str(await this.value(b, 'VALUE'));
+        return t.charAt(this.listIndex(t.split(''), fieldText(b, 'WHERE') || 'FROM_START', num(await this.value(b, 'AT'))));
+      }
+      case 'text_getSubstring': {
+        const t = str(await this.value(b, 'STRING')), chars = t.split('');
+        const a = this.listIndex(chars, fieldText(b, 'WHERE1'), num(await this.value(b, 'AT1')));
+        const z = this.listIndex(chars, fieldText(b, 'WHERE2'), num(await this.value(b, 'AT2')));
+        return t.slice(a, z + 1);
+      }
+      case 'text_changeCase': {
+        const t = str(await this.value(b, 'TEXT'));
+        switch (fieldText(b, 'CASE')) { case 'UPPERCASE': return t.toUpperCase(); case 'LOWERCASE': return t.toLowerCase(); default: return t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()); }
+      }
+      case 'text_trim': {
+        const t = str(await this.value(b, 'TEXT'));
+        switch (fieldText(b, 'MODE')) { case 'LEFT': return t.trimStart(); case 'RIGHT': return t.trimEnd(); default: return t.trim(); }
+      }
+      case 'text_count': { const sub = str(await this.value(b, 'SUB')); return sub ? str(await this.value(b, 'TEXT')).split(sub).length - 1 : 0; }
+      case 'text_replace': return str(await this.value(b, 'TEXT')).split(str(await this.value(b, 'FROM'))).join(str(await this.value(b, 'TO')));
+      case 'text_reverse': return [...str(await this.value(b, 'TEXT'))].reverse().join('');
       case 'text_length': return str(await this.value(b, 'VALUE')).length;
       case 'text_isEmpty': return str(await this.value(b, 'VALUE')).length === 0;
       case 'lists_create_with': {
         const items = this.slots(b);
         const out: Val[] = []; for (let i = 0; i < items; i++) out.push(await this.value(b, `ADD${i}`)); return out;
       }
+      case 'lists_repeat': { const item = await this.value(b, 'ITEM'); return Array.from({ length: Math.max(0, num(await this.value(b, 'NUM'))) }, () => item); }
+      case 'lists_isEmpty': { const l = await this.value(b, 'VALUE'); return !Array.isArray(l) || l.length === 0; }
+      case 'lists_indexOf': {
+        const l = ((await this.value(b, 'VALUE')) as unknown[] | undefined) ?? [], f = await this.value(b, 'FIND');
+        const eq = (x: unknown) => x === f || (typeof x !== 'object' && String(x) === String(f));
+        if (fieldText(b, 'END') !== 'LAST') return l.findIndex(eq) + 1;
+        for (let i = l.length - 1; i >= 0; i--) if (eq(l[i])) return i + 1;
+        return 0;
+      }
+      case 'lists_split': {
+        const d = str(await this.value(b, 'DELIM'));
+        if (fieldText(b, 'MODE') === 'JOIN') return (((await this.value(b, 'INPUT')) as unknown[] | undefined) ?? []).map(str).join(d);
+        return str(await this.value(b, 'INPUT')).split(d);
+      }
+      case 'lists_sort': {
+        const l = [...(((await this.value(b, 'LIST')) as unknown[] | undefined) ?? [])];
+        const dir = Number(fieldText(b, 'DIRECTION') || 1) < 0 ? -1 : 1, how = fieldText(b, 'TYPE');
+        const cmp = how === 'NUMERIC' ? (x: unknown, y: unknown) => num(x) - num(y)
+          : how === 'IGNORE_CASE' ? (x: unknown, y: unknown) => str(x).toLowerCase().localeCompare(str(y).toLowerCase())
+          : (x: unknown, y: unknown) => str(x).localeCompare(str(y));
+        return l.sort((x, y) => dir * cmp(x, y));
+      }
+      case 'lists_reverse': return [...(((await this.value(b, 'LIST')) as unknown[] | undefined) ?? [])].reverse();
       case 'lists_length': return ((await this.value(b, 'VALUE')) as unknown[] | undefined)?.length ?? 0;
       case 'lists_getIndex': {
         const l = ((await this.value(b, 'VALUE')) as unknown[] | undefined) ?? [];
-        const where = fieldText(b, 'WHERE'); const at = num(await this.value(b, 'AT'));
-        const i = where === 'FIRST' ? 0 : where === 'LAST' ? l.length - 1 : where === 'FROM_END' ? l.length - at : where === 'RANDOM' ? Math.floor(Math.random() * l.length) : at - 1;
+        const i = this.listIndex(l, fieldText(b, 'WHERE'), num(await this.value(b, 'AT')));
+        const mode = fieldText(b, 'MODE');
+        if ((mode === 'REMOVE' || mode === 'GET_REMOVE') && Array.isArray(l)) return l.splice(i, 1)[0];
         return l[i];
       }
       case 'lists_getSublist': {
@@ -475,7 +766,34 @@ export class XmlBot {
         const [a, c] = this.ticks.slice(-2); const dir = fieldText(b, 'CHECK_DIRECTION');
         return dir === 'rise' ? c > a : dir === 'fall' ? c < a : dir === 'still' ? c === a : false;
       }
-      case 'get_ohlc': case 'ohlc': throw new Error('Candle blocks are not supported yet.');
+      // Candles (Deriv's "Candles list", "In candles list read …", "Is candle black?" …).
+      case 'ohlc': return this.candles(this.interval(b));
+      case 'get_ohlc': { const l = await this.candles(this.interval(b)); return l[l.length - Math.max(1, num(await this.value(b, 'CANDLEINDEX')))]; }
+      case 'read_ohlc': {
+        const l = await this.candles(this.interval(b));
+        const c = l[l.length - Math.max(1, num(await this.value(b, 'CANDLEINDEX')))];
+        return num(c?.[(fieldText(b, 'OHLCFIELD_LIST') || 'close') as keyof Candle]);
+      }
+      case 'ohlc_values': { const f = (fieldText(b, 'OHLCFIELD_LIST') || 'close') as keyof Candle; return (await this.candles(this.interval(b))).map((c) => c[f]); }
+      case 'ohlc_values_in_list': {
+        const f = (fieldText(b, 'OHLCFIELD_LIST') || 'close') as keyof Candle;
+        return (((await this.value(b, 'OHLCLIST')) as Candle[] | undefined) ?? []).map((c) => num(c?.[f]));
+      }
+      case 'read_ohlc_obj': { const c = (await this.value(b, 'OHLCOBJ')) as Candle | undefined; return num(c?.[(fieldText(b, 'OHLCFIELD_LIST') || 'close') as keyof Candle]); }
+      case 'is_candle_black': { const c = (await this.value(b, 'OHLCOBJ')) as Candle | undefined; return c ? c.close < c.open : false; }
+      // Indicators as values.
+      case 'sma_array': case 'ema_array': case 'rsi_array': case 'bb_array': case 'macd_array': return this.indicator(b, true);
+      case 'sma': case 'ema': case 'rsi': case 'bb': case 'macd': return this.indicator(b, false);
+      // Prices without buying.
+      case 'ask_price': return this.quote(fieldText(b, 'PURCHASE_LIST'), 'ask_price');
+      case 'payout': return this.quote(fieldText(b, 'PURCHASE_LIST'), 'payout');
+      case 'todatetime': {
+        const d = new Date(num(await this.value(b, 'TIMESTAMP')) * 1000);
+        return Number.isNaN(d.getTime()) ? '' : d.toISOString().replace('T', ' ').slice(0, 19);
+      }
+      case 'totimestamp': { const t = Date.parse(str(await this.value(b, 'DATETIME')).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(str(await this.value(b, 'DATETIME'))) ? '' : 'Z')); return Number.isNaN(t) ? 0 : Math.floor(t / 1000); }
+      case 'variables_get_dynamic': return this.vars.get(this.varKey(b));
+      case 'colour_picker': return fieldText(b, 'COLOUR');
       case 'balance': { const v = await this.h.balance(); return fieldText(b, 'BALANCE_TYPE') === 'STR' ? `${v.toFixed(2)} ${this.h.currency}` : v; }
       case 'total_profit': return Number(this.totalProfit.toFixed(2));
       case 'total_runs': return this.totalRuns;
@@ -485,7 +803,12 @@ export class XmlBot {
       case 'sell_price': return num(this.openContract?.bid_price) - num(this.openContract?.buy_price);
       case 'procedures_callreturn': return this.call(b);
       case 'epoch': return Math.floor(Date.now() / 1000);
-      default: throw new Error(`The "${type.replace(/_/g, ' ')}" block is not supported yet. The bot stopped before trading on it.`);
+      default: {
+        // Unknown value block: warn once; use its first input (many wrappers just pass a value through), else nothing.
+        this.warnOnce(type);
+        const v = kids(b).find((c) => c.tagName === 'value');
+        return v ? this.value(b, v.getAttribute('name')!) : undefined;
+      }
     }
   }
 }

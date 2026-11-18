@@ -1346,7 +1346,7 @@ async function siteDomain(req: VercelRequest, res: VercelResponse, op: Operator,
     const st = await addDomain(d);
     await query(`update sites set custom_domain = $2, domain_status = $3, domain_checked_at = now(), updated_at = now() where id = $1`, [site.id, d, verdict(st)]);
     await audit(op.id, 'site.domain.add', op.id, { siteId: site.id, domain: d });
-    return res.status(200).json({ domain: d, status: verdict(st), registeredUntil: reg.expires ?? null, ...st });
+    return res.status(200).json({ domain: d, status: verdict(st), registeredUntil: reg.expires ?? null, ...st, warning: reg.warning });
   }
   if (!site.custom_domain) return res.status(200).json({ domain: null, status: 'none', records: [] });
   if (req.method === 'GET') {
