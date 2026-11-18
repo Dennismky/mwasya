@@ -4492,3 +4492,27 @@ h1 { line-height: 1.12; }
   .rp-mini .rp-up.pnl.up .mono { color: #16A34A; }
   .rp-mini .rp-up.pnl.down .mono { color: #DC2626; }
 }
+
+/* =================== Phones: compact bottom bars (nothing oversized) =================== */
+.bw-results { display: none; }
+@media (max-width: 700px) {
+  /* Bot Builder: Results sits inside the Run bar, so there is no extra row under it. */
+  .tp-main:has(> .tp-page > .bw) > .rp-mini { display: none !important; }
+  .tp .tp-page > .bw .bw-runbar { min-height: 0; padding: 5px 6px; gap: 8px; justify-content: space-between; }
+  .bw-results { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .tp-dark .bw-results { background: #13243F; border-color: rgba(255, 255, 255, .14); color: #fff; }
+  .bw-results.up b { color: #16A34A; } .bw-results.down b { color: #DC2626; }
+  .tp .tp-page > .bw .bw-run { min-width: 0; flex: 0 1 150px; height: 36px; font-size: 14.5px; padding: 0 14px; }
+  /* Every other page: a slimmer Run shortcut and ▴ button. */
+  .rp-mini { gap: 6px; }
+  .rp-mini .rp-go { height: 36px; width: min(190px, 52vw); font-size: 14px; border-radius: 10px; }
+  .rp-mini .rp-up { width: 36px; height: 36px; border-radius: 10px; font-size: 15px; }
+  .rp-mini .rp-up.pnl { width: auto; padding: 0 10px; font-size: 13px; }
+  .tp-main.tp-fit:has(> .rp-mini) { padding-bottom: 6px; }
+}
+@media (max-width: 700px) {
+  .tp .tp-main .rp-mini { padding: 0; min-height: 0; }
+  .tp .tp-main .rp-mini .rp-up { width: 36px; min-width: 36px; height: 36px; min-height: 0; padding: 0; font-size: 15px; }
+  .tp .tp-main .rp-mini .rp-up.pnl { width: auto; padding: 0 10px; }
+}

@@ -25,7 +25,7 @@ type Meta = Pick<LoadedBot, 'name' | 'params' | 'notes'> & { fixed?: boolean };
 
 /** Bot Builder: blocks menu (left) · toolbar + workspace (centre) · Summary / Transactions / Journal (right) · Run bar. */
 export default function BotBuilder() {
-  const { site, xmlBots, bot, base } = useTrader();
+  const { site, xmlBots, bot, base, openResults } = useTrader();
   // Left column (desktop): the Blocks menu can fold away; the search finds blocks by name.
   const [blocksOpen, setBlocksOpen] = useState(true);
   const [blockQuery, setBlockQuery] = useState('');
@@ -341,6 +341,12 @@ export default function BotBuilder() {
       <div className="bw-runbar">
         <span className={`bb-status ${running ? 'on' : ''}`}><span className="bb-pulse" />{bot.state === 'running' ? 'Bot running' : bot.state === 'stopping' ? 'Stopping…' : 'Bot is not running'}</span>
         {preview && <span className="hint">Clients run bots here after logging in.</span>}
+        {/* EDIT HERE (phones): Summary / Transactions / Journal, with the live profit once there are trades. */}
+        {openResults && (
+          <button className={`bw-results ${bot.summary.pnl > 0 ? 'up' : bot.summary.pnl < 0 ? 'down' : ''}`} onClick={openResults} aria-label="Open Summary, Transactions and Journal">
+            {bot.summary.runs ? <b className="mono">{bot.summary.pnl >= 0 ? '+' : ''}{bot.summary.pnl.toFixed(2)}</b> : 'Results'} ▴
+          </button>
+        )}
         {running
           ? <button className="bw-run stop" disabled={bot.state === 'stopping'} onClick={bot.stop}>■ Stop</button>
           : <button className="bw-run" disabled={preview} onClick={run}>▶ Run</button>}

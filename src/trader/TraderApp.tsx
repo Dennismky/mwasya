@@ -50,6 +50,8 @@ export interface TraderCtx {
   /** Where the trading site is mounted: '/app' on a live site, '/preview/<id>' in the studio preview. */
   base: string;
   preview: boolean;
+  /** Opens Summary / Transactions / Journal (a sheet on phones). */
+  openResults?: () => void;
 }
 export const useTrader = () => useOutletContext<TraderCtx>();
 
@@ -313,7 +315,7 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
         {preview && <div className="tp-preview"><b>Client preview.</b> This is exactly what your clients see. Prices and charts are live; trading is off until a client logs in on your deployed site.</div>}
         {/* Real account: no standing banner; switching to Real shows a short celebration instead (RealCelebration). */}
           <RealCelebration accountId={auth.account?.id} isReal={!!auth.account && !auth.account.isVirtual} />
-          <PageBoundary resetKey={location.pathname}><Outlet context={{ site, bots, xmlBots, videos, runner, bot, dark, autoStop, setAutoStop, base, preview } satisfies TraderCtx} /></PageBoundary>
+          <PageBoundary resetKey={location.pathname}><Outlet context={{ site, bots, xmlBots, videos, runner, bot, dark, autoStop, setAutoStop, base, preview, openResults: () => togglePanel(true) } satisfies TraderCtx} /></PageBoundary>
         </div>
         {noPanel ? null : panelOpen
           ? <>
