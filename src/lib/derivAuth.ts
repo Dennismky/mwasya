@@ -75,9 +75,13 @@ export async function startLogin(opts: { signup?: boolean; returnTo?: string; wi
     code_challenge: challenge,
     code_challenge_method: 'S256',
   });
-  if (opts.signup) params.set('prompt', 'registration');
-  else if (opts.fresh) params.set('prompt', 'login');
-  if (opts.email) params.set('login_hint', opts.email);
+  // Sign up goes through the same plain OAuth request as sign in: Deriv refused `prompt=registration` (and the email hint
+  // with it) with its own "Oops! Something went wrong" page. New people press Deriv's own "Create account" link there,
+  // then come back here signed in; the name and email typed on our form are still kept (KEY_PENDING_PROFILE).
+  if (!opts.signup) {
+    if (opts.fresh) params.set('prompt', 'login');
+    if (opts.email) params.set('login_hint', opts.email);
+  }
   window.location.assign(`${AUTHORIZE_URL}?${params.toString()}`);
 }
 

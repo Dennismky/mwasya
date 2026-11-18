@@ -153,6 +153,8 @@ export function AuthCard({ brand, checking, askName, initialView = 'login', noti
               <button className={`lg-btn ${busy ? 'loading' : ''}`} type="submit" disabled={busy} aria-busy={busy} aria-label={busy ? 'Loading' : undefined}>
                 {busy ? <span className="lg-spin" aria-hidden="true" /> : view === 'login' ? 'Sign in' : 'Create account'}
               </button>
+              {/* EDIT HERE: what a new person does on Deriv's page after pressing Create account. */}
+              {view === 'signup' && <p className="lg-foot hint">Deriv opens next. New to Deriv? Press <b>Create account</b> (or <b>Sign up</b>) on Deriv's page. Already have a Deriv account? Just log in there.</p>}
               {shownError && <p className="error" role="alert">{shownError}</p>}
               {view === 'login' && <p className="lg-foot"><button type="button" className="auth-link" onClick={() => switchTo('forgot')}>Forgot password?</button></p>}
               <p className="lg-foot">
