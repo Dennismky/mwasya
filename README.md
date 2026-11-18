@@ -154,7 +154,9 @@ Then register a Deriv app at https://developers.deriv.com with the **trade** sco
 | `MPESA_CALLBACK_KEY` | server | Long random string. Safaricom calls us back with it, and anything without it is rejected |
 | `VERCEL_TOKEN` | server | Vercel access token (scope: this team) so mentors can connect their own domains |
 | `VERCEL_PROJECT_ID` / `VERCEL_TEAM_ID` | server | Values from `.vercel/project.json` (`projectId`, `orgId`) |
-| `DERIV_EARNINGS_SCOPE` | server | `1` once `application_read` is enabled on Mwasya's Deriv app. Studio logins then also read each mentor's markup, so the owner sees every mentor's commission |
+| `DERIV_EARNINGS_SCOPE` | server | `1` once `application_read` is enabled on Mwasya's Deriv app. Studio logins then also read each mentor's markup, so the owner sees every mentor's commission. Leave it unset until then: asking Deriv for a permission the app doesn't have stops sign-in / sign-up on Deriv's "Oops! Something went wrong" page |
+| `DEV_LOGIN` | server | Developer sign-in on mwasya.site (no Deriv): the sign-in name(s), comma separated, e.g. your email. The part before `@` also works |
+| `DEV_LOGIN_PASSWORD_HASH` | server | Made with `npm run dev-password -- 'your long password'` (12+ characters). Without both values the Developer sign-in box says it isn't set up |
 
 ### Turning on custom domains and commission tracking
 ```bash
