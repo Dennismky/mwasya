@@ -118,9 +118,18 @@ export function setXmlVariable(xml: string, name: string, value: number): string
     const f = Array.from(b.children).find((c) => c.tagName === 'field' && c.getAttribute('name') === 'VAR');
     if ((f?.textContent ?? '').trim() !== name) continue;
     const v = Array.from(b.children).find((c) => c.tagName === 'value' && c.getAttribute('name') === 'VALUE');
-    const numBlock = v && Array.from(v.children).find((c) => (c.tagName === 'block' || c.tagName === 'shadow') && c.getAttribute('type') === 'math_number');
-    const numField = numBlock && Array.from(numBlock.children).find((c) => c.tagName === 'field' && c.getAttribute('name') === 'NUM');
-    if (numField) { numField.textContent = String(value); return new XMLSerializer().serializeToString(doc); }
+    // The number the bot really uses is the <block>; a <shadow> beside it is only the default shown when the block is
+    // removed. Bot files often list the shadow first, and changing only that left the bot on its old value (e.g. its
+    // stop loss). Change the block, and the shadow too so both agree.
+    const kids = v ? Array.from(v.children) : [];
+    const isNum = (c: Element) => c.getAttribute('type') === 'math_number';
+    const real = kids.find((c) => c.tagName === 'block' && isNum(c)) ?? (kids.some((c) => c.tagName === 'block') ? undefined : kids.find((c) => c.tagName === 'shadow' && isNum(c)));
+    if (!real) continue;
+    for (const el of [real, ...kids.filter((c) => c.tagName === 'shadow' && isNum(c) && c !== real)]) {
+      const f = Array.from(el.children).find((c) => c.tagName === 'field' && c.getAttribute('name') === 'NUM');
+      if (f) f.textContent = String(value);
+    }
+    return new XMLSerializer().serializeToString(doc);
   }
   return xml;
 }

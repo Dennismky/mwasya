@@ -198,7 +198,13 @@ export function configToXml(c: BotConfig): string {
   const raise = c.recoveryMode === 'add'
     ? `<block type="math_arithmetic"><field name="OP">ADD</field><value name="A">${v('Stake')}</value><value name="B"><block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A"><block type="math_single"><field name="OP">ABS</field><value name="NUM"><block type="read_details"><field name="DETAIL_INDEX">4</field></block></value></block></value><value name="B">${v('Martingale')}</value></block></value></block>`
     : `<block type="math_arithmetic"><field name="OP">MULTIPLY</field><value name="A">${v('Stake')}</value><value name="B">${v('Martingale')}</value></block>`;
-  const onLoss = c.recovery ? setVar('Stake', `<block type="math_constrain"><value name="VALUE">${raise}</value><value name="LOW">${n(0.35)}</value><value name="HIGH">${v('Max stake')}</value></block>`) : setVar('Stake', v('Initial stake'));
+  // The raised stake never goes past Max stake, nor past what is left before the stop loss (Stop loss + total profit, at
+  // least 0.35), so a martingale can't overshoot the stop loss (e.g. lose 1.05 with a stop loss of 1).
+  const list2 = (a: string, b: string) => `<block type="lists_create_with"><mutation items="2"></mutation><value name="ADD0">${a}</value><value name="ADD1">${b}</value></block>`;
+  const onList = (op: string, a: string, b: string) => `<block type="math_on_list"><mutation op="${op}"></mutation><field name="OP">${op}</field><value name="LIST">${list2(a, b)}</value></block>`;
+  const left = `<block type="math_arithmetic"><field name="OP">ADD</field><value name="A">${v('Stop loss')}</value><value name="B"><block type="total_profit"></block></value></block>`;
+  const high = onList('MIN', v('Max stake'), onList('MAX', n(0.35), left));
+  const onLoss = c.recovery ? setVar('Stake', `<block type="math_constrain"><value name="VALUE">${raise}</value><value name="LOW">${n(0.35)}</value><value name="HIGH">${high}</value></block>`) : setVar('Stake', v('Initial stake'));
   const limits = `<block type="controls_if"><mutation elseif="1" else="1"></mutation>`
     + `<value name="IF0"><block type="logic_compare"><field name="OP">GTE</field><value name="A"><block type="total_profit"></block></value><value name="B">${v('Take profit')}</value></block></value>`
     + `<statement name="DO0"><block type="notify"><field name="NOTIFICATION_TYPE">success</field><field name="NOTIFICATION_SOUND">silent</field><value name="MESSAGE"><block type="text"><field name="TEXT">Take profit reached</field></block></value></block></statement>`
