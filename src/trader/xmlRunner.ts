@@ -493,6 +493,8 @@ export class XmlBot {
       case 'smaa_statement': case 'emaa_statement': case 'rsia_statement': case 'bba_statement': case 'macda_statement':
         this.vars.set(this.varKey(b, 'VARIABLE'), await this.indicator(b, /^(smaa|emaa|rsia|bba|macda)_/.test(type)));
         return;
+      // Bot Builder's holder for a value block a file placed between steps: evaluate it for its effect.
+      case 'mw_value_holder': await this.value(b, 'VALUE'); return;
       case 'text_statement': case 'lists_statement': case 'input_list': case 'period': return;
       case 'loader': case 'tick_analysis': case 'block_holder': return;
       default:

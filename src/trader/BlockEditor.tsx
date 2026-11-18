@@ -163,6 +163,76 @@ export function defineShapes(found: Map<string, Shape>) {
   }
 }
 
+// A step that holds a value block a file placed in a chain of steps (some bot makers do that). Only used when a file
+// would otherwise fail to draw; the runner evaluates what is inside it.
+const HOLDER = 'mw_value_holder';
+function defineHolder() {
+  if (Blockly.Blocks[HOLDER]) return;
+  Blockly.Blocks[HOLDER] = {
+    init(this: Blockly.Block) {
+      this.appendValueInput('VALUE').appendField('Value');
+      this.setPreviousStatement(true); this.setNextStatement(true); this.setColour('#E9ECF1');
+      this.setTooltip('This value block was placed between steps in the original file.');
+    },
+  };
+}
+
+/** Wrap every value-shaped block that sits in a chain of steps in a holder step, so Blockly can draw it. */
+function holdMisplaced(root: Element): number {
+  const doc = root.ownerDocument;
+  const probe = new Blockly.Workspace();
+  const hasOutput = new Map<string, boolean>();
+  const outputOf = (type: string) => {
+    if (!hasOutput.has(type)) {
+      let out = false;
+      try { if (Blockly.Blocks[type]) out = !!probe.newBlock(type).outputConnection; } catch { /* unknown or broken definition */ }
+      hasOutput.set(type, out);
+    }
+    return hasOutput.get(type)!;
+  };
+  let n = 0;
+  for (const b of Array.from(root.getElementsByTagName('block'))) {
+    const parent = b.parentElement?.tagName;
+    const inChain = parent === 'statement' || parent === 'next' || Array.from(b.children).some((c) => c.tagName === 'next');
+    if (!inChain || !outputOf(b.getAttribute('type') ?? '')) continue;
+    const holder = doc.createElementNS(b.namespaceURI, 'block');
+    holder.setAttribute('type', HOLDER);
+    for (const a of ['x', 'y', 'disabled']) { const v = b.getAttribute(a); if (v !== null) { holder.setAttribute(a, v); b.removeAttribute(a); } }
+    const next = Array.from(b.children).find((c) => c.tagName === 'next');
+    b.parentNode!.replaceChild(holder, b);
+    const value = doc.createElementNS(b.namespaceURI, 'value');
+    value.setAttribute('name', 'VALUE');
+    value.appendChild(b);
+    holder.appendChild(value);
+    if (next) holder.appendChild(next); // the steps after it stay after it
+    n++;
+  }
+  probe.dispose();
+  return n;
+}
+
+/**
+ * Put a bot file on the workspace. Files that load normally load exactly as before. Only if Blockly refuses the file:
+ * 1. value blocks placed between steps are wrapped in a "Value" step and the file is tried again;
+ * 2. still refused: each top stack is loaded on its own, so one broken stack never hides the whole bot.
+ * Returns how many top stacks could not be drawn (0 almost always).
+ */
+export function loadBotDom(dom: Element, ws: Blockly.Workspace): number {
+  try { Blockly.Xml.domToWorkspace(dom, ws); return 0; } catch (first) { ws.clear(); console.warn('Bot file: retrying', (first as Error).message); }
+  defineHolder();
+  const fixed = dom.cloneNode(true) as Element; // the original file stays untouched
+  holdMisplaced(fixed);
+  try { Blockly.Xml.domToWorkspace(fixed, ws); return 0; } catch { ws.clear(); }
+  let skipped = 0;
+  const vars = Array.from(fixed.children).find((c) => c.tagName === 'variables');
+  if (vars) { try { Blockly.Xml.domToVariables(vars, ws); } catch { /* variables are created on use anyway */ } }
+  for (const top of Array.from(fixed.children)) {
+    if (top.tagName !== 'block') continue;
+    try { Blockly.Xml.domToBlock(top, ws); } catch { skipped++; }
+  }
+  return skipped;
+}
+
 /** Each trade type and its two contracts (Deriv Bot's pairs). */
 const PAIRS: Record<string, [string, string]> = {
   overunder: ['DIGITOVER', 'DIGITUNDER'], matchesdiffers: ['DIGITMATCH', 'DIGITDIFF'], evenodd: ['DIGITEVEN', 'DIGITODD'], risefall: ['CALL', 'PUT'],
@@ -357,7 +427,8 @@ export default function BlockEditor({ xml, onChange, locked, fixed, onReady }: {
           },
         }),
       });
-      Blockly.Xml.domToWorkspace(dom, workspace);
+      const skipped = loadBotDom(dom, workspace);
+      if (skipped) setError(`${skipped} part${skipped > 1 ? 's' : ''} of this bot file could not be drawn and ${skipped > 1 ? 'were' : 'was'} left out.`);
       markHeads(workspace);
       if (!stackForPhone(workspace)) untangle(workspace);
       keepContractsInStep(workspace);
