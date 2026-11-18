@@ -19,6 +19,7 @@ import { useBotRunner } from '../lib/useBotRunner';
 import { runPnL } from '../lib/autoTrade';
 import Analysis from './Analysis';
 import Signals from './Signals';
+import Scanner from './Scanner';
 import Tutorials from './Tutorials';
 const Charts = lazy(() => import('./Charts'));
 import FreeBots from './FreeBots';
@@ -62,6 +63,7 @@ const TABS: { to: string; label: string; short: string; icon: ReactNode; end?: b
   { to: '/free-bots', label: 'Free Bots', short: 'Free Bots', icon: <Icon.Code />, feature: 'freebots' },
   { to: '/charts', label: 'Charts', short: 'Charts', icon: <Icon.Chart />, feature: 'charts' },
   { to: '/signals', label: 'Signals', short: 'Signals', icon: <Icon.Chip />, feature: 'analysis' },
+  { to: '/scanner', label: 'AI Scanner', short: 'Scanner', icon: <Icon.Globe />, feature: 'analysis' },
   { to: '/analysis', label: 'D-Circles', short: 'D-Circles', icon: <Icon.Help />, feature: 'analysis' },
   { to: '/risk', label: 'Daily Plan', short: 'Plan', icon: <Icon.Gear />, feature: 'risk' },
   { to: '/tutorials', label: 'Tutorials', short: 'Learn', icon: <Icon.Help />, feature: 'learn' },
@@ -82,6 +84,7 @@ export default function TraderApp({ site, bots, xmlBots, base = '/app', preview 
           <Route path="charts" element={<Suspense fallback={<Loader full={false} label="Loading chart" mark={site.name.slice(0, 2).toUpperCase()} logoUrl={site.logoUrl} />}><Charts /></Suspense>} />
           <Route path="analysis" element={<Analysis />} />
           <Route path="signals" element={<Signals />} />
+          <Route path="scanner" element={<Scanner />} />
           <Route path="tutorials" element={<Tutorials />} />
           <Route path="risk" element={<RiskCalculator />} />
           {/* Reports was removed: old links land on the dashboard. */}
