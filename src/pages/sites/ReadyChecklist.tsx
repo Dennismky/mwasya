@@ -8,12 +8,17 @@ export interface Readiness {
   clientLogins: number;
 }
 
-/** A step's text with its links clickable (https://… addresses and developers.deriv.com) and addresses in code style. */
-function StepText({ text }: { text: string }) {
-  const parts = text.split(/(https?:\/\/[^\s,]+|developers\.deriv\.com)/g);
+/**
+ * A step's text with its links clickable (https://… addresses and developers.deriv.com) and addresses in code style.
+ * `copy`: real addresses get a copy icon (steps); examples (yoursite…) never do, so nobody copies a placeholder.
+ */
+function StepText({ text, copy }: { text: string; copy?: boolean }) {
+  const parts = text.split(/(https?:\/\/[^\s,]*[^\s,.)]|developers\.deriv\.com)/g);
   return <>{parts.map((p, i) => {
     if (p === 'developers.deriv.com') return <a key={i} href="https://developers.deriv.com" target="_blank" rel="noreferrer"><b>developers.deriv.com</b></a>;
-    if (/^https?:\/\//.test(p)) return <code key={i} className="mono" style={{ overflowWrap: 'anywhere' }}>{p}</code>;
+    if (/^https?:\/\//.test(p)) return copy && !/\/\/yoursite\./.test(p)
+      ? <span key={i} className="cpy-cell"><code className="mono" style={{ overflowWrap: 'anywhere' }}>{p}</code><CopyButton text={p} label="Copy link" className="cpy-sm" /></span>
+      : <code key={i} className="mono" style={{ overflowWrap: 'anywhere' }}>{p}</code>;
     return p;
   })}</>;
 }
@@ -39,7 +44,7 @@ export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; rea
               {i.state !== 'ok' && !!i.steps?.length && (
                 <details className="ready-steps" open={!compact && i.id === firstOpen}>
                   <summary>How to do it</summary>
-                  <ol>{i.steps.map((t) => <li key={t}><StepText text={t} /></li>)}</ol>
+                  <ol>{i.steps.map((t) => <li key={t}><StepText text={t} copy /></li>)}</ol>
                   {i.example && <p className="ready-example"><b>Example:</b> <StepText text={i.example} /></p>}
                 </details>
               )}

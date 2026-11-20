@@ -414,8 +414,8 @@ export default function SiteWizard() {
                 <Help title="Clients can't log in? (Deriv shows an error page)">
                   <li><b>"We couldn't find that page"</b> or <b>"Oops! Something went wrong"</b> on Deriv means Deriv doesn't accept this site's login. It is not a problem with your site.</li>
                   <li><b>Check the App ID:</b> on developers.deriv.com, log in with <b>your own</b> Deriv account, open <b>Registered apps</b>, copy your app's App ID with its copy button and paste it in part 3 above. It looks like <span className="mono">1AbC2dEf3GhI4jKl5MnO</span>. Old number-only IDs (e.g. <span className="mono">12345</span>) and IDs from someone else's app don't work.</li>
-                  <li><b>Check the Redirect URIs</b> on that same app: <span className="mono">{view.subdomainUrl}/callback</span>{view.custom_domain && <> and <span className="mono">https://{view.custom_domain}/callback</span></>} must both be there, exactly. Click <b>Save</b>.</li>
-                  <li><b>Quick test:</b> log in on <span className="mono">{view.subdomainUrl.replace('https://', '')}</span>. Works there but not on your own domain? Its <span className="mono">/callback</span> link is missing on the app. Fails on both? The App ID is wrong or not yours.</li>
+                  <li><b>Check the Redirect URIs</b> on that same app: <span className="cpy-cell"><span className="mono">{view.subdomainUrl}/callback</span><CopyButton text={`${view.subdomainUrl}/callback`} label="Copy link" className="cpy-sm" /></span>{view.custom_domain && <> and <span className="cpy-cell"><span className="mono">https://{view.custom_domain}/callback</span><CopyButton text={`https://${view.custom_domain}/callback`} label="Copy link" className="cpy-sm" /></span></>} must both be there, exactly. Click <b>Save</b>.</li>
+                  <li><b>Quick test:</b> log in on <span className="cpy-cell"><span className="mono">{view.subdomainUrl.replace('https://', '')}</span><CopyButton text={view.subdomainUrl} label="Copy link" className="cpy-sm" /></span>. Works there but not on your own domain? Its <span className="mono">/callback</span> link is missing on the app. Fails on both? The App ID is wrong or not yours.</li>
                 </Help>
               </section>
             )}
@@ -426,11 +426,11 @@ export default function SiteWizard() {
                 <p>Optional. Your free address <span className="mono">{view.subdomain}.mwasya.site</span> keeps working either way. Buy a domain or connect one you own.</p>
                 <Help>
                   <li>No domain of your own? Click <b>›</b> and skip this card.</li>
-                  <li>Click <b>I already own one</b>, type your domain without https or www (e.g. <span className="mono">yourbrand.com</span>) and click <b>Connect</b>.</li>
+                  <li>Click <b>I already own one</b>, type your domain without https or www (e.g. <span className="mono">yoursite.com</span>) and click <b>Connect</b>.</li>
                   <li><b>Copy the DNS records:</b> a table appears below. Each row has a copy button for the Host and the Value.</li>
                   <li>In a new tab, log in where you bought the domain (Namecheap, GoDaddy, Truehost, Cloudflare…) and open its <b>DNS settings</b>.</li>
                   <li>Add each row there with the same Type, Host and Value (e.g. <span className="mono">A · @ · 76.76.21.21</span> and <span className="mono">CNAME · www · cname.vercel-dns.com</span>). Click <b>Save</b>.</li>
-                  <li><b>On developers.deriv.com</b>, open your app and paste your domain's callback under <b>Redirect URIs</b> (e.g. <span className="mono">https://yourbrand.com/callback</span>). The steps are under the table.</li>
+                  <li><b>On developers.deriv.com</b>, open your app and paste your domain's callback under <b>Redirect URIs</b> (e.g. <span className="mono">https://yoursite.com/callback</span>). The steps are under the table.</li>
                   <li>Come back to Mwasya and click <b>Check again</b> until it says <b>Live</b>.</li>
                 </Help>
                 <div className="wiz-panel"><DomainStep siteId={view.id} initialMode={ownDomain ? 'own' : 'buy'} onChange={() => fetch(`/api/sites/${view.id}`, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setSite(j.site))} /></div>
@@ -458,7 +458,7 @@ export default function SiteWizard() {
                 </ul>
                 <Help title="Before you go live">
                   <li>Click <b>Preview as a client</b> and check your site.</li>
-                  <li>See a row with <b>!</b>? Open <b>How to do it</b> under it and follow the numbered steps. For a callback row: click <b>Copy link</b>, go to <b>developers.deriv.com</b> → <b>Registered apps</b> → your app → <b>Redirect URIs</b>, paste (e.g. <span className="mono">https://yourbrand.com/callback</span>) and click <b>Save</b>.</li>
+                  <li>See a row with <b>!</b>? Open <b>How to do it</b> under it and follow the numbered steps. For a callback row: click <b>Copy link</b>, go to <b>developers.deriv.com</b> → <b>Registered apps</b> → your app → <b>Redirect URIs</b>, paste (e.g. <span className="mono">https://yoursite.com/callback</span>) and click <b>Save</b>.</li>
                   <li>Click <b>Go live</b>.</li>
                   <li>Click <b>Open</b> to see your live site.</li>
                 </Help>

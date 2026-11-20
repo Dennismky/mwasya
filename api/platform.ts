@@ -1119,7 +1119,7 @@ function readiness(s: SiteFull) {
   items.push(s.sub_login_at
     ? { id: 'login_sub', state: 'ok', title: `Client login works on ${s.subdomain}.${ROOT_DOMAIN}`, detail: 'A client has logged in successfully.' }
     : { id: 'login_sub', state: 'warn', title: `Add ${sub}/callback to your Deriv app`, detail: 'Deriv only lets clients log in on addresses saved in your app.',
-        steps: callbackSteps(sub, `${sub}/callback`), example: `Your free address always ends in /callback, like https://yourbrand.${ROOT_DOMAIN}/callback`, fix: { label: 'Copy', copy: `${sub}/callback` } });
+        steps: callbackSteps(sub, `${sub}/callback`), example: `Your free address always ends in /callback, like https://yoursite.${ROOT_DOMAIN}/callback`, fix: { label: 'Copy', copy: `${sub}/callback` } });
   if (s.custom_domain) {
     const dom = `https://${s.custom_domain}`;
     items.push(s.domain_status === 'verified'
@@ -1139,7 +1139,7 @@ function readiness(s: SiteFull) {
     items.push(s.domain_login_at
       ? { id: 'login_domain', state: 'ok', title: `Client login works on ${s.custom_domain}`, detail: 'A client has logged in successfully.' }
       : { id: 'login_domain', state: 'warn', title: `Add ${dom}/callback to your Deriv app`, detail: 'Your own domain needs its own link on Deriv, next to the free one.',
-          steps: callbackSteps(dom, `${dom}/callback`), example: 'Your domain + /callback, like https://yourbrand.com/callback', fix: { label: 'Copy', copy: `${dom}/callback` } });
+          steps: callbackSteps(dom, `${dom}/callback`), example: 'Your domain + /callback, like https://yoursite.com/callback', fix: { label: 'Copy', copy: `${dom}/callback` } });
   }
   const left = items.filter((i) => i.state !== 'ok').length;
   return { items, left, done: left === 0, clientLogins: s.client_logins };
@@ -1450,7 +1450,7 @@ async function siteDomain(req: VercelRequest, res: VercelResponse, op: Operator,
     if (!hasAccess(op, await getBilling())) return res.status(402).json({ error: 'payment_required' });
     if (!(await rateLimit(`domain:${op.id}`, 10, 3600))) return res.status(429).json({ error: 'Too many changes. Try again later.' });
     const d = String((req.body ?? {}).domain ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
-    if (d.length > 253 || !DOMAIN_RE.test(d)) return res.status(422).json({ error: 'Enter a domain like trade.yourbrand.com or yourbrand.com' });
+    if (d.length > 253 || !DOMAIN_RE.test(d)) return res.status(422).json({ error: 'Enter a domain like trade.yoursite.com or yoursite.com' });
     if (d === ROOT_DOMAIN || d.endsWith(`.${ROOT_DOMAIN}`) || /(^|\.)(vercel\.app|deriv\.com|deriv\.me|binary\.com)$/.test(d)) return res.status(422).json({ error: 'This domain cannot be used' });
     const [taken] = await query(`select 1 from sites where custom_domain = $1 and id <> $2`, [d, site.id]);
     if (taken) return res.status(409).json({ error: 'Another site already uses this domain' });

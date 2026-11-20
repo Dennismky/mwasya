@@ -63,7 +63,7 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
           {mode === 'buy' ? <BuyDomain siteId={siteId} onConnected={() => { void check(); onChange?.(); }} /> : (
             <>
               <div className="row" style={{ gap: 8 }}>
-                <input className="input mono" style={{ flex: '1 1 240px' }} placeholder="yourbrand.com or trade.yourbrand.com" value={input}
+                <input className="input mono" style={{ flex: '1 1 240px' }} placeholder="yoursite.com or trade.yoursite.com" value={input}
                   onChange={(e) => setInput(e.target.value.trim().toLowerCase())} aria-label="Your domain" />
                 <button className="btn btn-primary" disabled={busy || input.length < 4} onClick={connect}>{busy ? 'Connecting…' : 'Connect'}</button>
               </div>
