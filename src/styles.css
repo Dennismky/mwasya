@@ -4517,3 +4517,16 @@ h1 { line-height: 1.12; }
   .tp .tp-main .rp-mini .rp-up { width: 36px; min-width: 36px; height: 36px; min-height: 0; padding: 0; font-size: 15px; }
   .tp .tp-main .rp-mini .rp-up.pnl { width: auto; padding: 0 10px; }
 }
+
+/* =================== Plain cards: no tinted backgrounds (mwasya.site, owner and mentors) =================== */
+/* EDIT HERE: the glow cards (Network, stat tiles, invite links), the setup cards and the payment-step cards use the
+   page's own surface, a normal border and a soft neutral shadow, instead of a background tinted in their colour.
+   The small coloured dots and the float stay. */
+.glowcard, .wiz-card.glow, .fc3-card {
+  background: var(--bg);
+  border-color: var(--border);
+  box-shadow: 0 1px 2px rgba(11, 31, 58, .05), 0 8px 24px -12px rgba(11, 31, 58, .16);
+}
+.glowcard:hover { box-shadow: 0 1px 2px rgba(11, 31, 58, .06), 0 14px 30px -14px rgba(11, 31, 58, .22); }
+.tp-dark .fc3-card { background: #12223B; }
+[data-theme="dark"] .glowcard, [data-theme="dark"] .wiz-card.glow, [data-theme="dark"] .fc3-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -12px rgba(0, 0, 0, .5); }
