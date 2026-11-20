@@ -10,6 +10,7 @@ import { Cashier } from './Cashier';
 import { Bell } from './Bell';
 import { Floating } from '../components/Floating';
 import { RunPanel } from './RunPanel';
+import { checkMarkets } from './ticks';
 import { RealCelebration } from './RealCelebration';
 import { PageBoundary } from '../components/PageBoundary';
 import { useBotEngine } from './botEngine';
@@ -131,6 +132,8 @@ function Shell({ site, initialBots, initialXml, base, preview }: { site: SiteBra
   };
   // Speed: once the site has opened, fetch Bot Builder and the chart in the background so those pages open at once.
   useEffect(() => { whenIdle(() => { void preloadEditor(); void import('./Charts'); }); }, []);
+  // Markets Deriv has removed drop out of every menu (checked once per visit, see ticks.ts).
+  useEffect(() => { void checkMarkets(); }, []);
   const runner = useBotRunner(auth.account?.id, auth.expire, auth.refreshBalance);
   const bot = useBotEngine(auth.account?.id, auth.account?.currency ?? 'USD', auth.refreshBalance);
   // A running bot counts as activity: the 1-hour refresh / Demo switch (lib/auth.tsx) never interrupts it.

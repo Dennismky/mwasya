@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from '../components/motion';
 import { DEFAULT_CONFIG, type BotConfig } from './botEngine';
 import { useTrader } from './TraderApp';
-import { SYMBOLS, decimalsOf, lastDigit, subscribeTicks, tickHistory } from './ticks';
-import { setMarket } from './market';
+import { decimalsOf, lastDigit, subscribeTicks, tickHistory } from './ticks';
+import { BOT_MARKETS, setMarket } from './market';
 import { rankEntries, type Entry } from './scanner';
 
 /**
@@ -16,7 +16,8 @@ import { rankEntries, type Entry } from './scanner';
 
 // EDIT HERE: ticks read per market, and how many runner-up entries are listed under the best one.
 const TICKS = 1000, RUNNERS_UP = 4;
-const MARKETS = SYMBOLS.filter((s) => /^(1HZ|R_)/.test(s.id));
+// Bot Builder's markets: Volatility indices Deriv still offers (removed ones drop out by themselves).
+const MARKETS = BOT_MARKETS;
 const nameOf = (id: string) => (MARKETS.find((m) => m.id === id)?.name ?? id).replace(' Index', '');
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 

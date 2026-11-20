@@ -99,4 +99,59 @@ export const SYMBOLS: { id: string; name: string; group: string }[] = [
   { id: 'RDBULL', name: 'Bull Market Index', group: 'Daily reset' },
   { id: 'RDBEAR', name: 'Bear Market Index', group: 'Daily reset' },
 ];
-export const symbolName = (id: string) => SYMBOLS.find((s) => s.id === id)?.name ?? id;
+/** Every market in the list above, including ones Deriv has since removed (names stay readable everywhere). */
+const ALL_SYMBOLS = [...SYMBOLS];
+export const symbolName = (id: string) => ALL_SYMBOLS.find((s) => s.id === id)?.name ?? id;
+
+/* ---------- Markets Deriv no longer offers ----------
+ * Deriv retires markets now and then (with a notice). Rather than editing the list by hand, the site asks Deriv once per
+ * visit (remembered 6 hours) for each market's latest tick. A market Deriv calls invalid / closed, or whose last tick is
+ * hours old (these markets tick around the clock), is treated as removed: it disappears from every menu, and a bot built
+ * for it says so instead of failing. Network trouble never removes a market.
+ */
+// EDIT HERE: how long a check is remembered, how old a last tick may be before a market counts as removed, and
+// markets to hide by hand (e.g. ahead of a Deriv notice date): add their ids, like '1HZ15V'.
+const CHECK_TTL_MS = 6 * 3600_000, STALE_S = 3 * 3600;
+export const RETIRED_BY_HAND: string[] = [];
+const KEY_REMOVED = 'mw_removed_markets';
+const removed = new Set<string>(RETIRED_BY_HAND);
+const derived: { id: string }[][] = [];
+/** Arrays built from SYMBOLS elsewhere (e.g. Bot Builder's markets) register here so they are pruned too. */
+export function prunedList<T extends { id: string }>(list: T[]): T[] { derived.push(list); prune(); return list; }
+export const isRemovedMarket = (id: string) => removed.has(id);
+function prune() {
+  for (const list of [SYMBOLS, ...derived]) for (let i = list.length - 1; i >= 0; i--) if (removed.has(list[i].id)) list.splice(i, 1);
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY_REMOVED) ?? 'null') as { at: number; ids: string[] } | null;
+  if (saved && Date.now() - saved.at < CHECK_TTL_MS) saved.ids.forEach((id) => removed.add(id));
+} catch { /* private mode */ }
+prune();
+
+let checking: Promise<void> | null = null;
+/** Ask Deriv which markets still run (once per visit, remembered 6 hours). Never throws. */
+export function checkMarkets(): Promise<void> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY_REMOVED) ?? 'null') as { at: number } | null;
+    if (saved && Date.now() - saved.at < CHECK_TTL_MS) return Promise.resolve();
+  } catch { /* check anyway */ }
+  return (checking ??= (async () => {
+    const found = new Set<string>(RETIRED_BY_HAND);
+    let answered = 0;
+    await Promise.all(ALL_SYMBOLS.map(async (s) => {
+      try {
+        const r = await socket().send<{ history?: { times?: number[] } }>({ ticks_history: s.id, end: 'latest', count: 1, style: 'ticks' }, 10_000);
+        answered++;
+        const last = r.history?.times?.[r.history.times.length - 1];
+        if (!last || Date.now() / 1000 - last > STALE_S) found.add(s.id);
+      } catch (e) {
+        // Only Deriv's own "no such / closed market" answers count; timeouts and dropped connections never do.
+        if (/invalid|closed|unavailable|not available|no longer|unknown|not ?found|suspend|not offered|InputValidation/i.test(String((e as Error)?.message ?? ''))) { answered++; found.add(s.id); }
+      }
+    }));
+    if (answered < ALL_SYMBOLS.length / 2) return; // Deriv barely answered: try again next visit, change nothing
+    found.forEach((id) => removed.add(id));
+    try { localStorage.setItem(KEY_REMOVED, JSON.stringify({ at: Date.now(), ids: [...found] })); } catch { /* private mode */ }
+    prune();
+  })().catch(() => undefined));
+}

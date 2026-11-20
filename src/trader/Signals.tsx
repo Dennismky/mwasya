@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from '../components/motion';
 import { DEFAULT_CONFIG, type BotConfig } from './botEngine';
 import { useTrader } from './TraderApp';
-import { SYMBOLS, decimalsOf, lastDigit, tickHistory } from './ticks';
-import { setMarket } from './market';
+import { decimalsOf, lastDigit, tickHistory } from './ticks';
+import { BOT_MARKETS, setMarket } from './market';
 
 type Kind = 'even' | 'odd' | 'matches' | 'differs' | 'over' | 'under' | 'rise' | 'fall';
 const KINDS: { id: Kind; label: string }[] = [
@@ -23,7 +23,8 @@ const STRATEGIES: { id: string; name: string; kind: Kind; barrier?: number; note
   { id: 'rise', name: 'Momentum Rise', kind: 'rise', note: 'Upticks leading' },
   { id: 'fall', name: 'Momentum Fall', kind: 'fall', note: 'Downticks leading' },
 ];
-const MARKETS = SYMBOLS.filter((s) => /^(1HZ|R_)/.test(s.id));
+// Bot Builder's markets: Volatility indices Deriv still offers (removed ones drop out by themselves).
+const MARKETS = BOT_MARKETS;
 const CONTRACT: Record<Kind, BotConfig['contract']> = { matches: 'DIGITMATCH', over: 'DIGITOVER', under: 'DIGITUNDER', even: 'DIGITEVEN', odd: 'DIGITODD', differs: 'DIGITDIFF', rise: 'CALL', fall: 'PUT' };
 
 interface Row { symbol: string; digits: number[]; rises: number; moves: number; last: number }

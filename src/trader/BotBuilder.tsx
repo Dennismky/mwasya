@@ -9,6 +9,7 @@ import { useTrader } from './TraderApp';
 import { parseDerivXml, setXmlSymbol, setXmlVariable, xmlSymbol, type LoadedBot } from './xmlBot';
 import { BOT_MARKETS, isBotMarket, marketOfSymbol, useMarket } from './market';
 import { fetchBotXml, preloadEditor } from './botFiles';
+import { isRemovedMarket, symbolName } from './ticks';
 import { CONTRACTS, Field, StrategyFields, strategyProblems } from './StrategyForm';
 import { contractClash } from './xmlRunner';
 
@@ -164,6 +165,8 @@ export default function BotBuilder() {
     const xml = editor.current?.xml() ?? latestXml.current;
     // The market in the blocks is the client's latest choice (picking one elsewhere already moved the blocks to it).
     const sym = xmlSymbol(xml);
+    // A market Deriv no longer offers: say so plainly instead of failing at the first trade.
+    if (sym && isRemovedMarket(sym)) { toast(`Deriv no longer offers ${symbolName(sym)}. Pick another market in ⋮ → Market, then Run.`); return; }
     if (sym && isBotMarket(sym) && sym !== market) setMarket(sym);
     const c = clashOf(xml);
     if (c) { setClash(c); toast(`Choose ${contractLabel(c.type)} or ${contractLabel(c.purchase)} first`); return; }

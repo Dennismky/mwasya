@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { SYMBOLS } from './ticks';
+import { SYMBOLS, prunedList } from './ticks';
 
 /**
  * One market for the whole client site. Whatever market the client analyses (D-Circles, Charts, Signals, Manual Trader)
@@ -11,11 +11,13 @@ const KEY = 'mw_market';
 const listeners = new Set<() => void>();
 
 /** Markets a digit / rise-fall bot can trade (Volatility indices). */
-export const BOT_MARKETS = SYMBOLS.filter((s) => /^(1HZ|R_)/.test(s.id));
+export const BOT_MARKETS = prunedList(SYMBOLS.filter((s) => /^(1HZ|R_)/.test(s.id)));
 export const isBotMarket = (id: string) => BOT_MARKETS.some((s) => s.id === id);
 
 export function getMarket(): string {
-  try { const v = localStorage.getItem(KEY); return v && SYMBOLS.some((s) => s.id === v) ? v : DEFAULT_MARKET; } catch { return DEFAULT_MARKET; }
+  // A market Deriv removed (or the default, if it ever is) falls back to the first one still offered.
+  const fallback = SYMBOLS.some((s) => s.id === DEFAULT_MARKET) ? DEFAULT_MARKET : (BOT_MARKETS[0] ?? SYMBOLS[0])?.id ?? DEFAULT_MARKET;
+  try { const v = localStorage.getItem(KEY); return v && SYMBOLS.some((s) => s.id === v) ? v : fallback; } catch { return fallback; }
 }
 export function setMarket(id: string) {
   if (!SYMBOLS.some((s) => s.id === id) || id === getMarket()) return;
