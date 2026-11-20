@@ -4117,8 +4117,9 @@ h1 { line-height: 1.12; }
 .nw-term:disabled { opacity: .5; cursor: default; }
 
 /* Network: the Status column (Active / Suspended switch + Terminate) stays pinned to the right edge, even on narrow screens. */
-.nw-table th:last-child, .nw-table td:last-child { position: sticky; right: 0; z-index: 2; background: var(--bg, #fff); box-shadow: -10px 0 14px -10px rgba(11, 31, 58, .18); white-space: nowrap; }
-[data-theme="dark"] .nw-table th:last-child, [data-theme="dark"] .nw-table td:last-child { background: #0F1624; }
+/* Status is an ordinary last column (it was pinned with its own background, which looked like a separate card
+   over the table and covered the Joined column). */
+.nw-table th:last-child, .nw-table td:last-child { white-space: nowrap; }
 .nw-table td:last-child { min-width: 132px; }
 .nw-table td:last-child .nw-term { display: block; margin: 6px 0 0; }
 .nw-term-btn { color: var(--danger) !important; border-color: color-mix(in srgb, var(--danger) 40%, transparent) !important; }
@@ -4515,9 +4516,4 @@ h1 { line-height: 1.12; }
   .tp .tp-main .rp-mini { padding: 0; min-height: 0; }
   .tp .tp-main .rp-mini .rp-up { width: 36px; min-width: 36px; height: 36px; min-height: 0; padding: 0; font-size: 15px; }
   .tp .tp-main .rp-mini .rp-up.pnl { width: auto; padding: 0 10px; }
-}
-/* Network on phones: the Status column scrolls with its row (pinned, its white box sat over the table like a separate card). */
-@media (max-width: 700px) {
-  .nw-table th:last-child, .nw-table td:last-child { position: static; background: transparent; box-shadow: none; }
-  [data-theme="dark"] .nw-table th:last-child, [data-theme="dark"] .nw-table td:last-child { background: transparent; }
 }
