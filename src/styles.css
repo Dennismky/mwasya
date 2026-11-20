@@ -4550,3 +4550,34 @@ h1 { line-height: 1.12; }
 .glowcard, .glowcard.float, .glowcard:hover, .wiz-card, .wiz-card.glow, .wiz-card.in-r, .wiz-card.in-l, .ovp-list li, .sd-card, .sd-card:hover, .ais-card { animation: none !important; }
 .glowcard:hover, .sd-card:hover { transform: none; }
 .fc3-card { animation: none !important; }
+
+/* =================== Site setup as plain forms (no cards, arrows or swiping) =================== */
+/* EDIT HERE: the step tabs at the top and the form column. */
+.wiz-top .wl3, .wiz-arrow { display: none !important; }
+.wf-tabs { flex: 1; display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.wf-tabs::-webkit-scrollbar { display: none; }
+.wf-tab { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: none;
+  color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.wf-tab:hover:not(:disabled) { background: var(--bg-alt); color: var(--text); }
+.wf-tab.cur { color: var(--text); background: var(--bg-alt); border-color: var(--border); }
+.wf-tab i { width: 7px; height: 7px; border-radius: 50%; background: #16A34A; }
+.wf-tab.bad i { background: #E5484D; }
+.wf-n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.wf-form { max-width: 760px; margin: 0 auto; padding: 4px 0 24px; background: none; border: 0; box-shadow: none; text-align: left; }
+.wf-form .wiz-q { text-align: left; align-items: stretch; }
+.wf-form .wiz-q h1 { text-align: left; }
+.wf-crumb { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.wf-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.wf-nav .btn { min-width: 120px; }
+@media (max-width: 600px) {
+  .wf-tab { padding: 0 9px; font-size: 13px; }
+  .wf-tab:not(.cur) .wf-l { display: none; }
+  .wf-nav .btn { flex: 1; min-width: 0; }
+}
+
+/* Setup forms: everything left-aligned in one column, the same width as the step label and buttons. */
+.wf-form .wiz-q { max-width: none; margin: 0; text-align: left; align-items: stretch; }
+.wf-form .wiz-q > * { margin-left: 0; margin-right: 0; }
+.wf-form .wiz-big { text-align: left; }
+.wf-form .wiz-addr { justify-content: flex-start; margin: 0; width: max-content; max-width: 100%; }
+.wf-form .wiz-big { padding-left: 14px; padding-right: 14px; }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { deleteSite } from '../../lib/deleteSite';
@@ -41,13 +41,6 @@ const MOBILE_NAV = [
   { id: 'tabs', name: 'Scrolling top bar', text: 'Pages in a bar under the header; swipe it sideways' },
 ] as const;
 
-// EDIT HERE: how far (px) a sideways drag on a card must travel to swipe to the next / previous step.
-const SWIPE_AT = 70;
-// EDIT HERE: the angle between two cards on the cylinder (bigger = cards further apart, faster-looking turn).
-const CYL_ANGLE = 30;
-// EDIT HERE: each step card's glow colour (the same palette as the Deriv app cards).
-const GLOW: Record<Page, string> = { name: '#2563EB', look: '#E11D48', deriv: '#7C3AED', review: '#16A34A',
-  features: '#F59E0B', bots: '#8B5CF6', domain: '#0EA5E9', socials: '#F59E0B' };
 // EDIT HERE: the one-line description of each "More settings" page on the Go live card.
 const MORE_TEXT: Record<(typeof MORE)[number], string> = {
   features: 'The tabs on your site (all on)', bots: 'Bots clients get free (all your published bots)',
@@ -183,38 +176,7 @@ export default function SiteWizard() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Swipe the step card sideways (not on boxes, buttons, sliders or the inner card carousel).
-  const swipe = useRef<{ id: number; x: number; y: number; dx: number; on: boolean; t: number; px: number; pt: number; vx: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const tilt = (_dx: number) => undefined; // cards stay still while you swipe
-  const swDown = (e: ReactPointerEvent) => {
-    if ((e.target as Element).closest('input, select, textarea, button, a, label, .fc3, .dg, .wiz-panel, .wiz-designs, .wiz-layouts')) return;
-    swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, on: false, t: performance.now(), px: e.clientX, pt: performance.now(), vx: 0 };
-  };
-  const swMove = (e: ReactPointerEvent) => {
-    const w = swipe.current; if (!w || w.id !== e.pointerId) return;
-    const dx = e.clientX - w.x, dy = e.clientY - w.y;
-    if (!w.on) {
-      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { swipe.current = null; return; } // scrolling, not swiping
-      if (Math.abs(dx) < 10) return;
-      w.on = true; (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    }
-    // Speed of the finger right now (smoothed), so a flick at the end of a drag still counts as fast.
-    const now = performance.now(), dt = now - w.pt;
-    if (dt > 0) { w.vx = 0.7 * ((e.clientX - w.px) / dt) + 0.3 * w.vx; w.px = e.clientX; w.pt = now; }
-    w.dx = dx; tilt(dx);
-  };
-  const swUp = (e: ReactPointerEvent) => {
-    const w = swipe.current; swipe.current = null; tilt(0);
-    if (!w || w.id !== e.pointerId || !w.on || busy || extra) return;
-    // EDIT HERE: how fast (px per ms) a flick must be to spin all the way to the last (or first) card.
-    const FLICK = 0.9;
-    const fast = Math.abs(w.vx) > FLICK || Math.abs(w.dx) / Math.max(1, performance.now() - w.t) > FLICK;
-    if (w.dx <= -SWIPE_AT && stepIdx < STEPS.length - 1) {
-      if (!id) { if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }
-      else void next(fast ? STEPS.length - 1 : stepIdx + 1);
-    } else if (w.dx >= SWIPE_AT && stepIdx > 0) void next(fast ? 0 : stepIdx - 1);
-  };
 
   /** The content of one step card (also drawn, inert, on the cards either side, so the steps read as one deck). */
   const stepBody = (st: Page) => (
@@ -246,7 +208,7 @@ export default function SiteWizard() {
                 <Help>
                   <li>Type one word in small letters, no spaces, for example <b>toptrades</b>.</li>
                   <li>Your link becomes <span className="mono">https://{draft.subdomain ?? view.subdomain}.mwasya.site</span>.</li>
-                  <li>Click <b>›</b>.</li>
+                  <li>Click <b>Save &amp; continue</b>.</li>
                 </Help>
                 <button className="wiz-own" onClick={async () => { if (draft.subdomain && draft.subdomain !== site?.subdomain && !(await save({ subdomain: draft.subdomain }))) return; setOwnDomain(true); go('domain'); }}>
                   Already own a domain (Namecheap, GoDaddy, Truehost…)? <b>Connect it</b>
@@ -406,7 +368,7 @@ export default function SiteWizard() {
                   <li className="dg-part">
                     <h2><b className="dg-n">3</b>Come back here and paste your App ID</h2>
                     <input className="input mono dg-id" inputMode="text" placeholder="Paste your App ID here (e.g. 1AbC2dEf3GhI4jKl5MnO)" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" />
-                    <p className="dg-then">Then click <b>›</b> to save. The <b>Deriv app</b> light at the top turns green.</p>
+                    <p className="dg-then">Then click <b>Save &amp; continue</b>. The <b>Deriv app</b> tab at the top turns green.</p>
                   </li>
                 </ol>
                 {errors.derivAppId && <p className="error">{errors.derivAppId}</p>}
@@ -425,7 +387,7 @@ export default function SiteWizard() {
                 <h1>Your address</h1>
                 <p>Optional. Your free address <span className="mono">{view.subdomain}.mwasya.site</span> keeps working either way. Buy a domain or connect one you own.</p>
                 <Help>
-                  <li>No domain of your own? Click <b>›</b> and skip this card.</li>
+                  <li>No domain of your own? Click <b>Save and go back</b> and skip this page.</li>
                   <li>Click <b>I already own one</b>, type your domain without https or www (e.g. <span className="mono">yoursite.com</span>) and click <b>Connect</b>.</li>
                   <li><b>Copy the DNS records:</b> a table appears below. Each row has a copy button for the Host and the Value.</li>
                   <li>In a new tab, log in where you bought the domain (Namecheap, GoDaddy, Truehost, Cloudflare…) and open its <b>DNS settings</b>.</li>
@@ -490,7 +452,7 @@ export default function SiteWizard() {
       <header className="wiz-top">
         <button className="btn btn-ghost wiz-exit" onClick={() => navigate(asOwner ? '/network' : '/sites')}>{asOwner ? '‹ Network' : 'Exit'}</button>
         {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
-        <div className="wl3" role="tablist" aria-label={extra ? 'More settings' : `Step ${stepIdx + 1} of ${STEPS.length}`}>
+        <div className="wf-tabs" role="tablist" aria-label={extra ? 'More settings' : `Step ${stepIdx + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => {
             // A new site (no saved site yet): later steps are not done, so they glow red too. Tapping one saves the name
             // and moves on (or says the name comes first).
@@ -500,30 +462,38 @@ export default function SiteWizard() {
             return (
               <button key={s} role="tab" aria-selected={i === stepIdx} disabled={busy}
                 onClick={() => { if (!fresh) void next(i); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}
-                className={`wl3-bulb ${state} ${i === stepIdx ? 'cur' : ''}`}
+                className={`wf-tab ${state} ${i === stepIdx ? 'cur' : ''}`}
                 title={`${i + 1}. ${LABEL[s]}${c.ok ? ' ✓' : ` · ${c.why}`}`}
                 aria-label={`Step ${i + 1}, ${LABEL[s]}: ${c.ok ? 'complete' : c.why}`}>
-                <i aria-hidden="true" />
+                <i aria-hidden="true" /><span className="wf-n">{i + 1}</span><span className="wf-l">{LABEL[s]}</span>
               </button>
             );
           })}
         </div>
       </header>
 
-      <main className="wiz-body" onPointerDown={swDown} onPointerMove={swMove} onPointerUp={swUp} onPointerCancel={() => { swipe.current = null; tilt(0); }}>
+      <main className="wiz-body">
         {id && !view ? <p className="muted"><span className="spinner" />Loading…</p> : (
           <div className="wiz-stage cyl-stage" style={{ '--cyl-dur': `${(0.8 + 0.12 * Math.min(10, Math.abs(stepIdx - fromIdx))).toFixed(2)}s` } as CSSProperties}>
             {/* EDIT HERE: one plain card at a time (no 3D side cards, no turning or floating). */}
-            <button className="wiz-arrow prev" aria-label={extra ? 'Back to Go live' : 'Previous step'} disabled={stepIdx === 0 || busy} onClick={() => void next(extra ? REVIEW : stepIdx - 1)}>‹</button>
-            <button className="wiz-arrow next" aria-label="Next step" disabled={extra || stepIdx === STEPS.length - 1 || busy} onClick={() => { if (id) void next(stepIdx + 1); else if (canNext) void next(); else setError('Start with your site name (2 letters or more).'); }}>›</button>
-            <div key={step} ref={cardRef} className={`wiz-card glow cyl`} style={{ '--glow': GLOW[step], '--from': `${(Math.max(0, stepIdx) - fromIdx) * CYL_ANGLE}deg` } as CSSProperties}>
+            {/* EDIT HERE: each step is a plain form (no card, arrows or swiping); Back / Save & continue at the bottom. */}
+            <div key={step} ref={cardRef} className="wf-form">
             {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span>
               {/* EDIT HERE: owner: delete this mentor's site from here (its domain stops loading). */}
               <button className="wiz-ov-del" onClick={() => void deleteSite({ id: view.id, name: view.name, custom_domain: view.custom_domain, subdomain: view.subdomain }).then((ok) => { if (ok) navigate('/network'); })}>Delete site</button></div>}
             {extra
-              ? <span className="wiz-card-tag ok">More settings · {LABEL[step]}</span>
-              : <span className={`wiz-card-tag ${checks[step as Step].ok ? 'ok' : 'bad'}`}><b className="wiz-num" aria-hidden="true">{stepIdx + 1}</b>{LABEL[step]} · {stepIdx + 1} of {STEPS.length}<i aria-hidden="true" /></span>}
+              ? <span className="wf-crumb">More settings · {LABEL[step]}</span>
+              : <span className="wf-crumb">Step {stepIdx + 1} of {STEPS.length}</span>}
             {stepBody(step)}
+            {!extra && id && step !== 'review' && (
+              <div className="wf-nav">
+                <button className="btn btn-secondary" disabled={stepIdx === 0 || busy} onClick={() => void next(stepIdx - 1)}>‹ Back</button>
+                <button className="btn btn-primary" disabled={busy} onClick={() => void next(stepIdx + 1)}>{busy ? 'Saving…' : 'Save & continue ›'}</button>
+              </div>
+            )}
+            {!extra && id && step === 'review' && (
+              <div className="wf-nav"><button className="btn btn-secondary" disabled={busy} onClick={() => void next(stepIdx - 1)}>‹ Back</button></div>
+            )}
             {extra && <button className="btn wiz-next wiz-deploy" disabled={busy} onClick={() => void next(REVIEW)}>{busy ? 'Saving…' : asOwner ? '‹ Back' : 'Save and go back'}</button>}
             {error && <p className="error wiz-err" role="alert">{error}</p>}
             </div>
