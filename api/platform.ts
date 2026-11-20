@@ -1035,11 +1035,14 @@ const ensureTemplates = () => (templatesReady ??= (async () => {
 const ensurePalette = () => (paletteReady ??= query(`alter table sites add column if not exists palette jsonb`).catch((e) => { paletteReady = null; throw e; }));
 const SITE_FULL = `id, operator_id, name, subdomain, tagline, accent, theme, template, layout, features, free_bots, deriv_app_id, markup::float as markup, status,
   custom_domain, domain_status, (logo is not null) as has_logo, client_logins, sub_login_at, domain_login_at, created_at, updated_at,
-  to_jsonb(sites)->'palette' as palette, coalesce((to_jsonb(sites)->>'domain_only')::boolean, false) as domain_only`;
+  to_jsonb(sites)->'palette' as palette, coalesce((to_jsonb(sites)->>'domain_only')::boolean, false) as domain_only,
+  (sites.deriv_app_id is not null and exists (select 1 from sites o where o.deriv_app_id = sites.deriv_app_id and o.operator_id <> sites.operator_id)) as app_shared`;
 
 interface SiteFull {
   id: string; operator_id: string; name: string; subdomain: string; tagline: string | null; accent: string; theme: string; template: string; layout: string;
   features: string[]; free_bots: string[]; deriv_app_id: string | null; markup: number; status: 'draft' | 'live' | 'paused';
+  /** Another mentor's site uses the same Deriv App ID (clients' markup would go to whoever owns that app). */
+  app_shared?: boolean;
   custom_domain: string | null; domain_status: string; has_logo: boolean; created_at: string; updated_at: string;
   client_logins: number; sub_login_at: string | null; domain_login_at: string | null;
   palette: Partial<Record<(typeof PALETTE_KEYS)[number], string>> | null;
@@ -1098,7 +1101,10 @@ function readiness(s: SiteFull) {
     ? { id: 'deployed', state: 'ok', title: 'Site is live', detail: 'Visitors can open it.' }
     : { id: 'deployed', state: 'todo', title: 'Go live', detail: s.status === 'paused' ? 'It is offline right now.' : 'It is not live yet.',
         steps: ['Tap "Go live" on this row.', 'On the last card, check your site with "Preview as a client".', 'Tap the big "Go live" button.'], fix: { label: 'Go live', step: 'review' } });
-  items.push(s.deriv_app_id
+  items.push(s.deriv_app_id && s.app_shared
+    ? { id: 'app', state: 'warn', title: "Your App ID is also used by another mentor's site", detail: `App ID ${s.deriv_app_id}: clients' markup goes to whoever owns this app. Use an app from your own Deriv account.`,
+        steps: ['Open developers.deriv.com and log in with YOUR Deriv account.', 'Register a new application for this site (the Deriv app card shows what to paste).', 'Paste its App ID on the Deriv app card and save.'], fix: { label: 'Change App ID', step: 'deriv' } }
+    : s.deriv_app_id
     ? { id: 'app', state: 'ok', title: 'Deriv app connected', detail: `App ID ${s.deriv_app_id}.` }
     : { id: 'app', state: 'todo', title: 'Connect your Deriv app', detail: 'Clients log in to your site through your own Deriv app.',
         steps: [
@@ -1390,6 +1396,10 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
       if (!appId) set('deriv_app_id', null);
       else if (!/^[A-Za-z0-9_-]{2,64}$/.test(appId)) errors.derivAppId = 'Paste the App ID from your Deriv app';
       else if (appId === process.env.DERIV_APP_ID) errors.derivAppId = 'Use your own Deriv App ID';
+      // One App ID belongs to one mentor: clients log in through it and its markup goes to the app's owner. The same
+      // mentor's sites may share it; another mentor's may not.
+      else if (appId !== site.deriv_app_id && (await query(`select 1 from sites where deriv_app_id = $1 and operator_id <> $2 limit 1`, [appId, site.operator_id])).length)
+        errors.derivAppId = "This App ID is already used by another mentor's site. Create your own app at developers.deriv.com and paste its App ID.";
       else set('deriv_app_id', appId);
     }
     if (b.markup !== undefined) {
