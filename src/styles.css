@@ -4516,3 +4516,8 @@ h1 { line-height: 1.12; }
   .tp .tp-main .rp-mini .rp-up { width: 36px; min-width: 36px; height: 36px; min-height: 0; padding: 0; font-size: 15px; }
   .tp .tp-main .rp-mini .rp-up.pnl { width: auto; padding: 0 10px; }
 }
+/* Network on phones: the Status column scrolls with its row (pinned, its white box sat over the table like a separate card). */
+@media (max-width: 700px) {
+  .nw-table th:last-child, .nw-table td:last-child { position: static; background: transparent; box-shadow: none; }
+  [data-theme="dark"] .nw-table th:last-child, [data-theme="dark"] .nw-table td:last-child { background: transparent; }
+}
