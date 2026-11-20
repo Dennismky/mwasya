@@ -4530,3 +4530,23 @@ h1 { line-height: 1.12; }
 .glowcard:hover { box-shadow: 0 1px 2px rgba(11, 31, 58, .06), 0 14px 30px -14px rgba(11, 31, 58, .22); }
 .tp-dark .fc3-card { background: #12223B; }
 [data-theme="dark"] .glowcard, [data-theme="dark"] .wiz-card.glow, [data-theme="dark"] .fc3-card { box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -12px rgba(0, 0, 0, .5); }
+
+/* =================== Minimal setup lights: flat dots, no glow or shine =================== */
+/* EDIT HERE: dot size and colours (green done, red to do, grey not started). The current card gets a ring. */
+.wl3-bulb, .wl3-mini .wl3-bulb { --dot: #16A34A; width: 10px; height: 10px; border-radius: 50%; background: var(--dot); box-shadow: none; transform: none !important; transition: box-shadow .15s; }
+.wl3-bulb.ok { --dot: #16A34A; }
+.wl3-bulb.bad { --dot: #E5484D; }
+.wl3-bulb.off { --dot: var(--border-strong, #CBD5E1); opacity: 1; }
+.wl3-bulb i, .wl3-bulb::before, .wl3-bulb::after { display: none !important; animation: none !important; }
+.wl3-bulb.cur { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px color-mix(in srgb, var(--dot) 55%, transparent); }
+.wl3-bulb:hover:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 25%, transparent); }
+.wl3-bulb.cur:hover { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px color-mix(in srgb, var(--dot) 55%, transparent); }
+.wl3-mini .wl3-bulb { width: 8px; height: 8px; }
+.wl3 { gap: 8px; }
+@media (max-width: 520px) { .wl3-bulb { width: 9px; height: 9px; } .wl3 { gap: 6px; } }
+
+/* =================== No card animations =================== */
+/* Cards no longer float, bob, tilt on hover or fly in; they just sit still. */
+.glowcard, .glowcard.float, .glowcard:hover, .wiz-card, .wiz-card.glow, .wiz-card.in-r, .wiz-card.in-l, .ovp-list li, .sd-card, .sd-card:hover, .ais-card { animation: none !important; }
+.glowcard:hover, .sd-card:hover { transform: none; }
+.fc3-card { animation: none !important; }
