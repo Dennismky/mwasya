@@ -1096,6 +1096,7 @@ function readiness(s: SiteFull) {
     'Find the "Redirect URIs" box. Click "Add" (or the + sign) and paste the link. Keep the links already there.',
     'Click "Save" (or "Update application").',
     `Open ${site} and log in once with Deriv. This row turns green by itself.`,
+    `Deriv shows "We couldn't find that page" or "Oops! Something went wrong"? Deriv doesn't accept this login: check that the App ID on the Deriv app card is copied from YOUR app (Registered apps on developers.deriv.com) and that ${uri} is under that app's Redirect URIs, exactly.`,
   ];
   items.push(s.status === 'live'
     ? { id: 'deployed', state: 'ok', title: 'Site is live', detail: 'Visitors can open it.' }

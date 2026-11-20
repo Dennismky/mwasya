@@ -410,6 +410,13 @@ export default function SiteWizard() {
                   </li>
                 </ol>
                 {errors.derivAppId && <p className="error">{errors.derivAppId}</p>}
+                {/* EDIT HERE: what to do when Deriv shows an error page instead of its login (the usual causes, in order). */}
+                <Help title="Clients can't log in? (Deriv shows an error page)">
+                  <li><b>"We couldn't find that page"</b> or <b>"Oops! Something went wrong"</b> on Deriv means Deriv doesn't accept this site's login. It is not a problem with your site.</li>
+                  <li><b>Check the App ID:</b> on developers.deriv.com, log in with <b>your own</b> Deriv account, open <b>Registered apps</b>, copy your app's App ID with its copy button and paste it in part 3 above. It looks like <span className="mono">1AbC2dEf3GhI4jKl5MnO</span>. Old number-only IDs (e.g. <span className="mono">12345</span>) and IDs from someone else's app don't work.</li>
+                  <li><b>Check the Redirect URIs</b> on that same app: <span className="mono">{view.subdomainUrl}/callback</span>{view.custom_domain && <> and <span className="mono">https://{view.custom_domain}/callback</span></>} must both be there, exactly. Click <b>Save</b>.</li>
+                  <li><b>Quick test:</b> log in on <span className="mono">{view.subdomainUrl.replace('https://', '')}</span>. Works there but not on your own domain? Its <span className="mono">/callback</span> link is missing on the app. Fails on both? The App ID is wrong or not yours.</li>
+                </Help>
               </section>
             )}
 
