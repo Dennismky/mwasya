@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Academy Admin</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500..800;1,6..96,500..800&family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="index.html" id="brand"></a>
+    <nav class="nav" id="admin-nav" hidden>
+      <a href="index.html" target="_blank" rel="noopener">View site</a>
+      <a href="#" id="logout">Log out</a>
+    </nav>
+  </div>
+</header>
+<div id="preview-note" class="preview-note" hidden><div class="wrap">Preview mode: there is no password here, and your edits are saved only in this browser. On the real site, edits save to the server and every student sees them.</div></div>
+
+<main id="admin-app"></main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="common.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
