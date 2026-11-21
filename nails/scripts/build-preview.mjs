@@ -10,13 +10,23 @@ const pub = (f) => fs.readFileSync(path.join(root, 'public', f), 'utf8');
 const out = process.argv[2] || path.join(root, 'preview');
 fs.mkdirSync(out, { recursive: true });
 
-const seed = `<script>window.__SEED__ = ${JSON.stringify(seedCourse()).replace(/</g, '\\u003c')};</script>`;
+const day = 864e5, now = Date.now();
+const example = (name, email, phone, location, daysAgo, scores, extra = {}) => ({
+  id: 'ex-' + email.split('@')[0], googleId: 'example', email, name: name + ' (example)', picture: '', phone, location, enrolled: true,
+  createdAt: now - daysAgo * day, enrolledAt: now - daysAgo * day, lastLogin: now - day, unlockAll: false,
+  unlocked: { lessons: [], designs: [] }, progress: Object.fromEntries(Object.entries(scores).map(([id, best]) => [id, { best, last: best, attempts: 1, at: now - day }])), ...extra });
+const data = { ...seedCourse(), students: [
+  example('Achieng Otieno', 'achieng@example.com', '0712 345 678', 'Kisumu', 3, { welcome: 5, anatomy: 4, hygiene: 5 }, { unlocked: { lessons: ['anatomy', 'hygiene', 'disorders'], designs: ['mirror-chrome'] } }),
+  example('Wanjiku Kamau', 'wanjiku@example.com', '0722 111 222', 'Nairobi', 1, { welcome: 3 }),
+] };
+const seed = `<script>window.__SEED__ = ${JSON.stringify(data).replace(/</g, '\\u003c')};</script>`;
 const inline = (html, { page }) => {
   html = html
     .replace('<link rel="stylesheet" href="styles.css">', `<style>${pub('styles.css')}</style>`)
     .replace('<link rel="stylesheet" href="admin.css">', `<style>${pub('admin.css')}</style>`)
     .replace(/<link rel="icon"[^>]*>\n?/, '')
-    .replace('<script src="common.js"></script>', `${seed}\n<script>${pub('common.js')}</script>`)
+    .replace('<script src="core.js"></script>\n', '')
+    .replace('<script src="common.js"></script>', () => `${seed}\n<script>${pub('core.js')}</script>\n<script>${pub('common.js')}</script>`)
     .replace('<script src="app.js"></script>', () => `<script>${pub('app.js')}</script>`)
     .replace('<script src="admin.js"></script>', () => `<script>${pub('admin.js')}</script>`);
   if (page) {

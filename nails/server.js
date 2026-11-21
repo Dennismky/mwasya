@@ -1,105 +1,71 @@
-// Maridadi Nail Academy: a tiny server with no dependencies.
-// Run:  ADMIN_PASSWORD="your-secret" node server.js
-// Students:  http://localhost:4000      Admin:  http://localhost:4000/admin
+// Maridadi Nail Academy: a small server with no dependencies (Node 18+).
+// Run:  ADMIN_PASSWORD="your-secret" node server.js      (see README.md for Google sign-in and email)
+// Students: http://localhost:4000      Admin: http://localhost:4000/admin
 
 import http from 'node:http';
+import tls from 'node:tls';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { seedCourse } from './seed.js';
+import './public/core.js';
 
+const C = globalThis.MNACore;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
-const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'course.json');
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
+const UPLOADS = path.join(DATA_DIR, 'uploads');
+const CONTENT_FILE = path.join(DATA_DIR, 'course.json');
+const STUDENTS_FILE = path.join(DATA_DIR, 'students.json');
 const PORT = Number(process.env.PORT) || 4000;
+const BASE_URL = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('maridadi:' + ADMIN_PASSWORD).digest('hex');
-const SESSION_HOURS = 12;
+const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
+const GOOGLE_SECRET = process.env.GOOGLE_CLIENT_SECRET || '';
+const SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('maridadi:' + ADMIN_PASSWORD + GOOGLE_SECRET).digest('hex');
+const SECURE = BASE_URL.startsWith('https://');
 
-if (!ADMIN_PASSWORD) {
-  console.warn('\n  ADMIN_PASSWORD is not set, so admin login is switched off.');
-  console.warn('  Start with:  ADMIN_PASSWORD="choose-a-strong-one" node server.js\n');
-}
+if (!ADMIN_PASSWORD) console.warn('  ADMIN_PASSWORD is not set, so admin login is off.');
+if (!GOOGLE_ID || !GOOGLE_SECRET) console.warn('  GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are not set, so "Sign in with Google" is off.');
+if (!process.env.SMTP_HOST) console.warn('  SMTP_HOST is not set, so enrollment emails are off (new students still show in Admin > Students).');
 
 // ---------- storage ----------
-function loadCourse() {
-  try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  } catch {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    const fresh = seedCourse();
-    saveCourse(fresh);
-    return fresh;
-  }
+fs.mkdirSync(UPLOADS, { recursive: true });
+function writeJson(file, data) {
+  const tmp = file + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
+  fs.renameSync(tmp, file);
 }
-function saveCourse(c) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = DATA_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(c, null, 2));
-  fs.renameSync(tmp, DATA_FILE);
+function loadContent() {
+  const seed = seedCourse();
+  let c;
+  try { c = JSON.parse(fs.readFileSync(CONTENT_FILE, 'utf8')); } catch { writeJson(CONTENT_FILE, seed); return seed; }
+  // Older files (from the first version) had "school" and no designs/classes.
+  if (!c.site) c.site = { ...seed.site, ...(c.school || {}) };
+  delete c.school;
+  c.designs = c.designs || seed.designs;
+  c.classes = c.classes || seed.classes;
+  c.lessons = c.lessons || seed.lessons;
+  return c;
 }
-let course = loadCourse();
-
-// ---------- validation ----------
-const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
-function cleanUrl(v) {
-  const s = str(v, 500);
-  if (!s) return '';
-  try {
-    const u = new URL(s);
-    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : '';
-  } catch { return ''; }
-}
-function cleanLesson(input, id) {
-  const quiz = Array.isArray(input.quiz) ? input.quiz.slice(0, 5) : [];
-  return {
-    id,
-    section: input.section === 'art' ? 'art' : 'course',
-    title: str(input.title, 120) || 'Untitled lesson',
-    summary: str(input.summary, 300),
-    duration: str(input.duration, 30),
-    videoUrl: cleanUrl(input.videoUrl),
-    linkLabel: str(input.linkLabel, 80),
-    body: str(input.body, 40000),
-    published: input.published !== false,
-    quiz: quiz.map((q) => {
-      const options = (Array.isArray(q.options) ? q.options : []).slice(0, 4).map((o) => str(o, 200));
-      const answer = Number.isInteger(q.answer) && q.answer >= 0 && q.answer < options.length ? q.answer : 0;
-      return { q: str(q.q, 300), options, answer, explain: str(q.explain, 500) };
-    }),
-  };
-}
-function cleanSchool(s) {
-  return {
-    name: str(s.name, 80) || 'Maridadi Nail Academy',
-    tagline: str(s.tagline, 160),
-    email: str(s.email, 120),
-    phone: str(s.phone, 40),
-    whatsapp: str(s.whatsapp, 40),
-    location: str(s.location, 120),
-    instagram: str(s.instagram, 80),
-    about: str(s.about, 3000),
-  };
-}
+let db = loadContent();
+let students = (() => { try { return JSON.parse(fs.readFileSync(STUDENTS_FILE, 'utf8')); } catch { return []; } })();
+const saveContent = () => writeJson(CONTENT_FILE, { site: db.site, lessons: db.lessons, designs: db.designs, classes: db.classes });
+const saveStudents = () => writeJson(STUDENTS_FILE, students);
 const newId = () => crypto.randomBytes(6).toString('hex');
 
-// ---------- sessions (signed cookie) ----------
+// ---------- signed cookies ----------
 function sign(payload) {
   const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  const mac = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
-  return body + '.' + mac;
+  return body + '.' + crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
 }
 function verify(token) {
   if (!token || !token.includes('.')) return null;
   const [body, mac] = token.split('.');
   const good = crypto.createHmac('sha256', SECRET).update(body).digest('base64url');
   if (mac.length !== good.length || !crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(good))) return null;
-  try {
-    const p = JSON.parse(Buffer.from(body, 'base64url').toString());
-    return p.exp > Date.now() ? p : null;
-  } catch { return null; }
+  try { const p = JSON.parse(Buffer.from(body, 'base64url').toString()); return p.exp > Date.now() ? p : null; } catch { return null; }
 }
 function cookies(req) {
   const out = {};
@@ -109,170 +75,281 @@ function cookies(req) {
   }
   return out;
 }
-const isAdmin = (req) => !!verify(cookies(req).mna_admin);
+const cookie = (name, value, maxAge, sameSite = 'Lax') => `${name}=${value}; HttpOnly; SameSite=${sameSite}; Path=/; Max-Age=${maxAge}${SECURE ? '; Secure' : ''}`;
+const isAdmin = (req) => verify(cookies(req).mna_admin)?.role === 'admin';
+function currentStudent(req) {
+  const p = verify(cookies(req).mna_user);
+  return p ? students.find((s) => s.id === p.sid) || null : null;
+}
+
+// ---------- admin password ----------
 function passwordOk(given) {
   if (!ADMIN_PASSWORD || typeof given !== 'string') return false;
   const a = crypto.createHash('sha256').update(given).digest();
   const b = crypto.createHash('sha256').update(ADMIN_PASSWORD).digest();
   return crypto.timingSafeEqual(a, b);
 }
-const attempts = new Map(); // ip -> {count, until}
-function tooMany(ip) {
-  const a = attempts.get(ip);
-  return a && a.count >= 5 && a.until > Date.now();
-}
+const attempts = new Map();
+const tooMany = (ip) => { const a = attempts.get(ip); return a && a.count >= 5 && a.until > Date.now(); };
 function failed(ip) {
   const a = attempts.get(ip) || { count: 0, until: 0 };
   if (a.until < Date.now()) a.count = 0;
-  a.count++;
-  a.until = Date.now() + 10 * 60 * 1000;
+  a.count++; a.until = Date.now() + 10 * 60 * 1000;
   attempts.set(ip, a);
 }
 
-// ---------- http helpers ----------
-const SECURITY_HEADERS = {
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'X-Frame-Options': 'DENY',
-  'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
-};
-function send(res, status, data, headers = {}) {
-  const body = typeof data === 'string' ? data : JSON.stringify(data);
-  res.writeHead(status, {
-    'Content-Type': typeof data === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-    ...SECURITY_HEADERS,
-    ...headers,
-  });
-  res.end(body);
-}
-function readJson(req) {
+// ---------- email (SMTP over TLS, e.g. Gmail with an App Password) ----------
+function sendMail({ to, subject, text }) {
+  const host = process.env.SMTP_HOST, port = Number(process.env.SMTP_PORT || 465);
+  const user = process.env.SMTP_USER, pass = process.env.SMTP_PASS;
+  if (!host || !user || !pass || !to) return Promise.resolve({ skipped: true });
+  const clean = (s) => String(s).replace(/[\r\n]+/g, ' ').trim();
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const body = String(text).replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
+  const message = [
+    `From: ${clean(db.site.name)} <${clean(user)}>`, `To: <${clean(to)}>`,
+    `Subject: =?UTF-8?B?${b64(clean(subject))}?=`, `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <${newId()}.${Date.now()}@${clean(host)}>`,
+    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', body, '.',
+  ].join('\r\n');
   return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > 2_000_000) { reject(new Error('too big')); req.destroy(); }
-      else chunks.push(c);
-    });
-    req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { reject(new Error('bad json')); }
-    });
+    const sock = tls.connect({ host, port, servername: host });
+    let buf = '', waiter = null;
+    sock.setEncoding('utf8');
+    sock.setTimeout(20000, () => { sock.destroy(); reject(new Error('Email server did not answer in time.')); });
+    sock.on('error', reject);
+    const check = () => {
+      if (!waiter) return;
+      const lines = buf.split('\r\n');
+      for (let i = 0; i < lines.length - 1; i++) {
+        if (/^\d{3} /.test(lines[i])) { const reply = lines.slice(0, i + 1).join('\n'); buf = lines.slice(i + 1).join('\r\n'); const w = waiter; waiter = null; w(reply); return; }
+      }
+    };
+    sock.on('data', (d) => { buf += d; check(); });
+    const cmd = async (line, expect) => {
+      if (line != null) sock.write(line + '\r\n');
+      const reply = await new Promise((r) => { waiter = r; check(); });
+      if (!reply.startsWith(String(expect))) throw new Error('Email server said: ' + reply.slice(0, 200));
+    };
+    (async () => {
+      await cmd(null, 220); await cmd('EHLO maridadi', 250);
+      await cmd('AUTH LOGIN', 334); await cmd(b64(user), 334); await cmd(b64(pass), 235);
+      await cmd(`MAIL FROM:<${clean(user)}>`, 250); await cmd(`RCPT TO:<${clean(to)}>`, 250);
+      await cmd('DATA', 354); await cmd(message, 250);
+      sock.end('QUIT\r\n'); resolve({ sent: true });
+    })().catch((e) => { sock.destroy(); reject(e); });
+  });
+}
+const adminInbox = () => process.env.ADMIN_EMAIL || db.site.email;
+function enrollmentEmail(s) {
+  const lines = [
+    'A new student has enrolled.', '',
+    `Name:      ${s.name}`, `Email:     ${s.email}`, `Phone:     ${s.phone || '-'}`, `Location:  ${s.location || '-'}`,
+    `WhatsApp:  ${C.waNumber(s.phone) ? 'https://wa.me/' + C.waNumber(s.phone) : '-'}`, `Enrolled:  ${new Date(s.enrolledAt).toLocaleString('en-KE', { timeZone: 'Africa/Nairobi' })}`, '',
+    `Open their details and unlock lessons: ${BASE_URL}/admin`,
+  ];
+  sendMail({ to: adminInbox(), subject: `New student enrolled: ${s.name}`, text: lines.join('\n') })
+    .then((r) => r.skipped || console.log('Enrollment email sent for', s.email))
+    .catch((e) => console.error('Enrollment email failed:', e.message));
+}
+
+// ---------- Google sign-in (OAuth 2.0 authorization code flow) ----------
+async function googleCallback(req, res, url) {
+  const fail = (why) => { console.warn('Google sign-in failed:', why); redirect(res, '/#signin-failed'); };
+  const state = verify(cookies(req).mna_state);
+  if (!state || state.nonce !== url.searchParams.get('state')) return fail('state did not match');
+  const code = url.searchParams.get('code');
+  if (!code) return fail(url.searchParams.get('error') || 'no code');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ code, client_id: GOOGLE_ID, client_secret: GOOGLE_SECRET, redirect_uri: BASE_URL + '/auth/google/callback', grant_type: 'authorization_code' }),
+  });
+  const tok = await r.json().catch(() => ({}));
+  if (!r.ok || !tok.id_token) return fail(tok.error_description || tok.error || 'no id_token');
+  // The token came straight from Google over TLS, so its claims can be read without re-checking the signature.
+  let claims;
+  try { claims = JSON.parse(Buffer.from(tok.id_token.split('.')[1], 'base64url').toString()); } catch { return fail('bad id_token'); }
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(claims.iss) || claims.aud !== GOOGLE_ID || claims.exp * 1000 < Date.now()) return fail('claims');
+  if (!claims.email || claims.email_verified === false) return fail('email not verified');
+
+  let s = students.find((x) => x.googleId === claims.sub);
+  if (!s) {
+    s = { id: newId(), googleId: claims.sub, email: claims.email, name: claims.name || claims.email.split('@')[0], picture: claims.picture || '', phone: '', location: '',
+      enrolled: false, createdAt: Date.now(), enrolledAt: null, lastLogin: Date.now(), unlockAll: false, unlocked: { lessons: [], designs: [] }, progress: {} };
+    students.push(s);
+  } else {
+    Object.assign(s, { email: claims.email, picture: claims.picture || s.picture, lastLogin: Date.now() });
+  }
+  saveStudents();
+  res.writeHead(302, {
+    Location: s.enrolled ? '/#art' : '/#enroll',
+    'Set-Cookie': [cookie('mna_user', sign({ sid: s.id, exp: Date.now() + 30 * 86400e3 }), 30 * 86400), cookie('mna_state', '', 0)],
+  });
+  res.end();
+}
+
+// ---------- http helpers ----------
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+const HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': CSP, ...(SECURE ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}) };
+function send(res, status, data, headers = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...HEADERS, ...headers });
+  res.end(JSON.stringify(data));
+}
+function redirect(res, to, headers = {}) { res.writeHead(302, { Location: to, ...headers }); res.end(); }
+function readJson(req, limit = 1_000_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > limit) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch { reject(new Error('bad json')); } });
     req.on('error', reject);
   });
 }
-const publicCourse = () => ({ school: course.school, lessons: course.lessons.filter((l) => l.published) });
-
-const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webp': 'image/webp',
-};
-function serveStatic(req, res, pathname) {
-  if (pathname === '/') pathname = '/index.html';
-  if (pathname === '/admin' || pathname === '/admin/') pathname = '/admin.html';
-  const file = path.normalize(path.join(PUBLIC, decodeURIComponent(pathname)));
-  if (!file.startsWith(PUBLIC + path.sep)) return send(res, 403, 'Forbidden');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon' };
+function serveFile(res, base, rel, fallback) {
+  const file = path.normalize(path.join(base, rel));
+  if (!file.startsWith(base + path.sep)) return send(res, 403, { error: 'Forbidden' });
   fs.readFile(file, (err, buf) => {
-    if (err) {
-      // Unknown page: send the student app (it handles its own #routes).
-      return fs.readFile(path.join(PUBLIC, 'index.html'), (e2, html) =>
-        e2 ? send(res, 404, 'Not found') : (res.writeHead(200, { 'Content-Type': TYPES['.html'], ...SECURITY_HEADERS }), res.end(html)));
-    }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ...SECURITY_HEADERS });
+    if (err) return fallback ? fallback() : send(res, 404, { error: 'Not found' });
+    const long = base === UPLOADS;
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': long ? 'public, max-age=31536000, immutable' : 'no-cache', ...HEADERS });
     res.end(buf);
   });
 }
 
-// ---------- routes ----------
-async function api(req, res, pathname) {
-  const m = req.method;
-  const ip = req.socket.remoteAddress || '';
+function saveUpload(dataUrl) {
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
+  if (!m) throw new Error('Please choose a JPG, PNG or WebP photo.');
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length > 6_000_000) throw new Error('That photo is too large. Use one under 6 MB.');
+  const magic = { jpeg: [0xff, 0xd8, 0xff], png: [0x89, 0x50, 0x4e, 0x47], webp: [0x52, 0x49, 0x46, 0x46] }[m[1]];
+  if (!magic.every((b, i) => buf[i] === b)) throw new Error('That file is not a real image.');
+  const name = crypto.randomBytes(10).toString('hex') + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
+  fs.writeFileSync(path.join(UPLOADS, name), buf);
+  return '/uploads/' + name;
+}
 
-  if (m === 'GET' && pathname === '/api/course') return send(res, 200, publicCourse());
+const KINDS = { lessons: C.cleanLesson, designs: C.cleanDesign, classes: C.cleanClass };
 
-  if (m === 'POST' && pathname === '/api/login') {
+// ---------- API ----------
+async function api(req, res, url) {
+  const m = req.method, p = url.pathname, ip = req.socket.remoteAddress || '';
+  // Changes must come as JSON from this site: blocks cross-site form posts.
+  if (m !== 'GET' && !(req.headers['content-type'] || '').startsWith('application/json')) return send(res, 415, { error: 'Send JSON.' });
+  const me = currentStudent(req);
+  let r;
+
+  if (m === 'GET' && p === '/api/catalog') return send(res, 200, { ...C.catalog(db, me), googleReady: !!(GOOGLE_ID && GOOGLE_SECRET) });
+  if ((r = p.match(/^\/api\/lessons\/([\w-]+)$/)) && m === 'GET') { const out = C.lessonFor(db, me, r[1]); return send(res, out.status, out); }
+  if ((r = p.match(/^\/api\/lessons\/([\w-]+)\/submit$/)) && m === 'POST') {
+    const l = db.lessons.find((x) => x.id === r[1] && x.published);
+    if (!l) return send(res, 404, { error: 'Lesson not found.' });
+    if (!C.canOpen('lessons', l, me)) return send(res, 403, { error: 'This lesson is locked.' });
+    const { answers } = await readJson(req);
+    const out = C.grade(l, Array.isArray(answers) ? answers.map(Number) : []);
+    C.recordScore(me, l.id, out.score); saveStudents();
+    return send(res, 200, { ...out, progress: me.progress[l.id] });
+  }
+  if ((r = p.match(/^\/api\/designs\/([\w-]+)$/)) && m === 'GET') { const out = C.designFor(db, me, r[1]); return send(res, out.status, out); }
+  if (m === 'POST' && p === '/api/enroll') {
+    if (!me) return send(res, 401, { error: 'Please sign in with Google first.' });
+    const b = await readJson(req);
+    const phone = C.str(b.phone, 40), name = C.str(b.name, 80) || me.name, location = C.str(b.location, 120);
+    if (phone.replace(/\D/g, '').length < 9) return send(res, 400, { error: 'Please enter a phone number we can reach you on.' });
+    const first = !me.enrolled;
+    Object.assign(me, { name, phone, location, enrolled: true, enrolledAt: me.enrolledAt || Date.now() });
+    saveStudents();
+    if (first) enrollmentEmail(me);
+    return send(res, 200, { me: C.publicUser(me) });
+  }
+  if (m === 'POST' && p === '/api/logout') return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('mna_user', '', 0) });
+
+  // ----- admin -----
+  if (m === 'POST' && p === '/api/admin/login') {
     if (tooMany(ip)) return send(res, 429, { error: 'Too many tries. Wait 10 minutes and try again.' });
-    const { password } = await readJson(req);
     if (!ADMIN_PASSWORD) return send(res, 503, { error: 'Admin login is off: set ADMIN_PASSWORD when starting the server.' });
+    const { password } = await readJson(req);
     if (!passwordOk(password)) { failed(ip); return send(res, 401, { error: 'Wrong password.' }); }
     attempts.delete(ip);
-    const token = sign({ role: 'admin', exp: Date.now() + SESSION_HOURS * 3600 * 1000 });
-    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-    return send(res, 200, { ok: true }, { 'Set-Cookie': `mna_admin=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_HOURS * 3600}${secure}` });
+    return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('mna_admin', sign({ role: 'admin', exp: Date.now() + 12 * 3600e3 }), 12 * 3600, 'Strict') });
   }
-  if (m === 'POST' && pathname === '/api/logout')
-    return send(res, 200, { ok: true }, { 'Set-Cookie': 'mna_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' });
-  if (m === 'GET' && pathname === '/api/me') return send(res, 200, { admin: isAdmin(req) });
-
-  // Everything below is admin-only.
+  if (m === 'POST' && p === '/api/admin/logout') return send(res, 200, { ok: true }, { 'Set-Cookie': cookie('mna_admin', '', 0, 'Strict') });
+  if (m === 'GET' && p === '/api/admin/me') return send(res, 200, { admin: isAdmin(req) });
+  if (!p.startsWith('/api/admin/')) return send(res, 404, { error: 'Unknown request.' });
   if (!isAdmin(req)) return send(res, 401, { error: 'Please log in as admin.' });
 
-  if (m === 'GET' && pathname === '/api/admin/course') return send(res, 200, course);
+  if (m === 'GET' && p === '/api/admin/data') return send(res, 200, { site: db.site, lessons: db.lessons, designs: db.designs, classes: db.classes, emailReady: !!process.env.SMTP_HOST, googleReady: !!(GOOGLE_ID && GOOGLE_SECRET) });
+  if (m === 'PUT' && p === '/api/admin/site') { db.site = C.cleanSite(await readJson(req)); saveContent(); return send(res, 200, db.site); }
+  if (m === 'POST' && p === '/api/admin/upload') { const { dataUrl } = await readJson(req, 9_000_000); return send(res, 201, { url: saveUpload(dataUrl) }); }
 
-  if (m === 'POST' && pathname === '/api/admin/lessons') {
-    const lesson = cleanLesson(await readJson(req), newId());
-    course.lessons.push(lesson);
-    saveCourse(course);
-    return send(res, 201, lesson);
+  if ((r = p.match(/^\/api\/admin\/(lessons|designs|classes)$/)) && m === 'POST') {
+    const item = KINDS[r[1]](await readJson(req), newId());
+    db[r[1]].push(item); saveContent();
+    return send(res, 201, item);
   }
-  const lm = pathname.match(/^\/api\/admin\/lessons\/([a-z0-9-]+)$/);
-  if (lm) {
-    const i = course.lessons.findIndex((l) => l.id === lm[1]);
-    if (i < 0) return send(res, 404, { error: 'Lesson not found.' });
-    if (m === 'PUT') {
-      course.lessons[i] = cleanLesson(await readJson(req), lm[1]);
-      saveCourse(course);
-      return send(res, 200, course.lessons[i]);
-    }
-    if (m === 'DELETE') {
-      course.lessons.splice(i, 1);
-      saveCourse(course);
-      return send(res, 200, { ok: true });
-    }
+  if ((r = p.match(/^\/api\/admin\/(lessons|designs|classes)\/([\w-]+)$/))) {
+    const list = db[r[1]], i = list.findIndex((x) => x.id === r[2]);
+    if (i < 0) return send(res, 404, { error: 'Not found.' });
+    if (m === 'PUT') { list[i] = KINDS[r[1]](await readJson(req), r[2]); saveContent(); return send(res, 200, list[i]); }
+    if (m === 'DELETE') { list.splice(i, 1); saveContent(); return send(res, 200, { ok: true }); }
   }
-  if (m === 'PUT' && pathname === '/api/admin/order') {
+  if ((r = p.match(/^\/api\/admin\/order\/(lessons|designs|classes)$/)) && m === 'PUT') {
     const { ids } = await readJson(req);
     if (!Array.isArray(ids)) return send(res, 400, { error: 'ids must be a list.' });
-    const byId = new Map(course.lessons.map((l) => [l.id, l]));
-    const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
-    const rest = course.lessons.filter((l) => !ids.includes(l.id));
-    course.lessons = [...ordered, ...rest];
-    saveCourse(course);
+    const byId = new Map(db[r[1]].map((x) => [x.id, x]));
+    db[r[1]] = [...ids.map((id) => byId.get(id)).filter(Boolean), ...db[r[1]].filter((x) => !ids.includes(x.id))];
+    saveContent();
     return send(res, 200, { ok: true });
   }
-  if (m === 'PUT' && pathname === '/api/admin/school') {
-    course.school = cleanSchool(await readJson(req));
-    saveCourse(course);
-    return send(res, 200, course.school);
+
+  if (m === 'GET' && p === '/api/admin/students') return send(res, 200, students.map((s) => C.studentRow(db, s)).sort((a, b) => (b.enrolledAt || b.createdAt) - (a.enrolledAt || a.createdAt)));
+  if ((r = p.match(/^\/api\/admin\/students\/([\w-]+)$/))) {
+    const s = students.find((x) => x.id === r[1]);
+    if (!s) return send(res, 404, { error: 'Student not found.' });
+    if (m === 'GET') return send(res, 200, C.studentDetail(db, s));
+    if (m === 'PUT') {
+      const b = await readJson(req);
+      if (typeof b.unlockAll === 'boolean') s.unlockAll = b.unlockAll;
+      for (const k of ['lessons', 'designs']) if (Array.isArray(b.unlocked?.[k])) s.unlocked[k] = b.unlocked[k].filter((id) => typeof id === 'string').slice(0, 500);
+      saveStudents();
+      return send(res, 200, C.studentDetail(db, s));
+    }
+    if (m === 'DELETE') { students = students.filter((x) => x !== s); saveStudents(); return send(res, 200, { ok: true }); }
   }
-  if (m === 'PUT' && pathname === '/api/admin/import') {
-    const data = await readJson(req);
-    if (!data || !Array.isArray(data.lessons)) return send(res, 400, { error: 'That file is not a course backup.' });
-    course = {
-      school: cleanSchool(data.school || {}),
-      lessons: data.lessons.map((l) => cleanLesson(l, /^[a-z0-9-]{1,40}$/.test(l.id) ? l.id : newId())),
-    };
-    saveCourse(course);
+  if (m === 'POST' && p === '/api/admin/test-email') {
+    if (!process.env.SMTP_HOST) return send(res, 400, { error: 'Email is not set up yet. See "Enrollment emails" in README.md.' });
+    try { await sendMail({ to: adminInbox(), subject: 'Test email from your nail academy', text: 'Email is working. You will get a message like this each time a student enrolls.' }); return send(res, 200, { ok: true, to: adminInbox() }); }
+    catch (e) { return send(res, 502, { error: e.message }); }
+  }
+  if (m === 'PUT' && p === '/api/admin/import') {
+    const d = await readJson(req, 20_000_000);
+    if (!d || !Array.isArray(d.lessons)) return send(res, 400, { error: 'That file is not a course backup.' });
+    const keep = (x) => (/^[\w-]{1,40}$/.test(x.id || '') ? x.id : newId());
+    db = { site: C.cleanSite(d.site || d.school || db.site), lessons: d.lessons.map((x) => C.cleanLesson(x, keep(x))),
+      designs: (d.designs || []).map((x) => C.cleanDesign(x, keep(x))), classes: (d.classes || []).map((x) => C.cleanClass(x, keep(x))) };
+    saveContent();
     return send(res, 200, { ok: true });
   }
-  if (m === 'POST' && pathname === '/api/admin/reset') {
-    course = seedCourse();
-    saveCourse(course);
-    return send(res, 200, { ok: true });
-  }
+  if (m === 'POST' && p === '/api/admin/reset') { const s = seedCourse(); db = { ...s, site: db.site }; saveContent(); return send(res, 200, { ok: true }); }
   return send(res, 404, { error: 'Unknown request.' });
 }
 
-http
-  .createServer(async (req, res) => {
-    const { pathname } = new URL(req.url, 'http://x');
-    try {
-      if (pathname.startsWith('/api/')) return await api(req, res, pathname);
-      if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
-      serveStatic(req, res, pathname);
-    } catch (e) {
-      send(res, 400, { error: e.message === 'too big' ? 'That is too large.' : 'Something in that request was not right.' });
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    if (p.startsWith('/api/')) return await api(req, res, url);
+    if (p === '/auth/google') {
+      if (!GOOGLE_ID || !GOOGLE_SECRET) return redirect(res, '/#signin-off');
+      const nonce = crypto.randomBytes(16).toString('hex');
+      const q = new URLSearchParams({ client_id: GOOGLE_ID, redirect_uri: BASE_URL + '/auth/google/callback', response_type: 'code', scope: 'openid email profile', state: nonce, prompt: 'select_account' });
+      return redirect(res, 'https://accounts.google.com/o/oauth2/v2/auth?' + q, { 'Set-Cookie': cookie('mna_state', sign({ nonce, exp: Date.now() + 600e3 }), 600) });
     }
-  })
-  .listen(PORT, () => console.log(`Maridadi Nail Academy on http://localhost:${PORT}  (admin: /admin)`));
+    if (p === '/auth/google/callback') return await googleCallback(req, res, url);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Method not allowed' });
+    if (p.startsWith('/uploads/')) return serveFile(res, UPLOADS, decodeURIComponent(p.slice(9)));
+    const rel = p === '/' ? 'index.html' : p === '/admin' || p === '/admin/' ? 'admin.html' : decodeURIComponent(p.slice(1));
+    serveFile(res, PUBLIC, rel, () => serveFile(res, PUBLIC, 'index.html'));
+  } catch (e) {
+    send(res, 400, { error: e.message === 'too big' ? 'That is too large.' : e.message === 'bad json' ? 'Something in that request was not right.' : e.message });
+  }
+}).listen(PORT, () => console.log(`Maridadi Nail Academy on ${BASE_URL}  (admin: ${BASE_URL}/admin)`));

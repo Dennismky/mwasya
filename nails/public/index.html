@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Maridadi Nail Academy</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Online nail technician course in Kenya: hygiene, anatomy, manicure, pedicure, gel, acrylic, builder gel, nail art and business. Step by step with a 5-question quiz in every lesson.">
+<meta name="description" content="Nail technician school in Kenya: physical classes and an online course with nail art, step by step.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,16 +16,21 @@
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="#home" id="brand"></a>
-    <nav class="nav" aria-label="Main">
-      <a href="#home" data-nav="home" class="hide-xs">Home</a>
+    <nav class="nav" id="main-nav" aria-label="Main">
+      <a href="#home" data-nav="home">Home</a>
+      <a href="#art" data-nav="art">Art work</a>
       <a href="#course" data-nav="course">Course</a>
-      <a href="#art" data-nav="art">Nail Art</a>
+      <a href="#classes" data-nav="classes">Classes</a>
       <a href="#about" data-nav="about">About</a>
+      <a href="#contact" data-nav="contact">Contact</a>
     </nav>
+    <div id="account" class="account-slot"></div>
+    <button type="button" class="menu-btn" data-action="menu" aria-expanded="false" aria-controls="main-nav"><span></span><span></span><span></span><span class="sr-only">Menu</span></button>
   </div>
 </header>
-<main id="app"><div class="empty">Loading your classroom…</div></main>
+<main id="app"><div class="empty">Loading…</div></main>
 <footer class="footer"><div class="wrap" id="footer"></div></footer>
+<script src="core.js"></script>
 <script src="common.js"></script>
 <script src="app.js"></script>
 </body>

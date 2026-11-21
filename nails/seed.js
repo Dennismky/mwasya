@@ -946,19 +946,90 @@ Carefully file down the 3D parts and gems before soaking. Never pry gems off wit
   },
 ];
 
+const designs = [
+  {
+    id: 'classic-french', title: 'Classic French', level: 'Beginner', time: '45 min', free: true,
+    description: 'The timeless clean look every client asks for: a sheer pink base and a crisp white smile line that follows the natural curve of the nail.',
+    tools: 'Base gel, sheer pink gel, white gel or art gel, thin liner brush, clean-up brush, top coat, LED lamp',
+    steps: [
+      'Prep the nails: push back and lift the cuticle, file the shape, lightly remove the shine and dust off.',
+      'Apply a thin base coat, keeping it off the skin. Cure.',
+      'Apply one or two thin coats of sheer pink or nude. Cure each coat.',
+      'With a thin brush and white gel, pull a curve from one side of the free edge to the centre.',
+      'Repeat from the other side so both curves meet in the middle. Fill in the tip.',
+      'Check that the smile line is the same depth on all ten nails. Clean any wobbles, then cure.',
+      'Apply top coat, cap the free edge and cure. Finish with cuticle oil.',
+    ],
+  },
+  {
+    id: 'mirror-chrome', title: 'Mirror chrome', level: 'Intermediate', time: '50 min',
+    description: 'A liquid-metal mirror finish that catches every light. Black underneath gives the strongest mirror; nude gives a soft pearl glow.',
+    tools: 'Base gel, black or nude gel, no-wipe top coat, chrome powder, silicone applicator, fan brush, LED lamp',
+    steps: [
+      'Prep the nails and apply base coat. Cure.',
+      'Apply two thin coats of your base colour, curing each one.',
+      'Apply a no-wipe top coat and cure. The surface must be smooth and not sticky.',
+      'Rub a little chrome powder onto the nail with the silicone tool until it turns to a mirror.',
+      'Brush off the loose powder gently. Do not blow it.',
+      'Cap the edges with top coat and cure, then apply a second top coat and cure again.',
+    ],
+  },
+  {
+    id: 'beadwork', title: 'Beadwork pattern', level: 'Intermediate', time: '1 hr',
+    description: 'Bold bands of colour inspired by Kenyan beadwork, made with a dotting tool so every dot looks like a bead.',
+    tools: 'Black or white gel, red, blue, green, white and orange art gel, dotting tools, striping brush, top coat',
+    steps: [
+      'Prep, base coat and a solid black or white colour. Cure.',
+      'Plan your pattern on one feature nail per hand: lines, triangles or diamonds.',
+      'Place rows of dots with a dotting tool, one colour at a time. Cure between colours so they stay crisp.',
+      'Add thin borders between bands with a striping brush. Cure.',
+      'Paint the other nails in a solid colour taken from the pattern.',
+      'Top coat everything. A glossy finish makes the beads look raised.',
+    ],
+  },
+  {
+    id: 'soft-marble', title: 'Soft marble', level: 'Intermediate', time: '55 min',
+    description: 'Natural stone veins in grey and gold over a milky base. Elegant on short nails and on long almonds.',
+    tools: 'Milky white gel, clear blooming gel, black or grey art gel, gold liner, fine brush, top coat',
+    steps: [
+      'Prep, base coat and a milky white colour. Cure.',
+      'Apply a thin layer of clear blooming gel. Do not cure.',
+      'Touch thin lines of grey onto the wet blooming gel and watch them spread into soft veins.',
+      'Add a few thinner, sharper lines so the veins cross and split like real stone. Cure.',
+      'Trace one or two veins with gold liner. Cure.',
+      'Top coat and cure.',
+    ],
+  },
+];
+
+const classes = [
+  {
+    id: 'beginner-class', title: 'Beginner Nail Technician Class',
+    description: 'Hands-on training in our studio: hygiene, nail prep, manicure, gel polish and your first nail art, with your own practice kit and a certificate at the end.',
+    startDate: '', endDate: '', schedule: '', location: 'Nairobi', fee: '', seats: '', published: true,
+  },
+];
+
 export function seedCourse() {
   return {
-    school: {
+    site: {
       name: 'Maridadi Nail Academy',
       tagline: 'Where every hand becomes a canvas.',
-      email: 'hello@maridadinail.academy',
-      phone: '',
-      whatsapp: '',
-      location: 'Nairobi, Kenya',
-      instagram: '',
-      about:
-        '"Maridadi" means beautiful and elegant in Swahili. We teach everything a professional nail technician needs: safety, technique, artistry and business, step by step, at your own pace.',
+      heroTitle: 'Every hand becomes a canvas.',
+      heroText: 'A nail school for Kenya. We train nail technicians in physical classes and online, from your very first manicure to running your own nail business.',
+      whatWeDo: [
+        { title: 'Physical classes', text: 'Small, hands-on classes in our studio. You practise on real hands with a tutor beside you.' },
+        { title: 'Online course', text: 'Step-by-step lessons on hygiene, anatomy, gel, acrylic and builder gel, with a quiz at the end of every step.' },
+        { title: 'Nail art', text: 'French, chrome, marble and African-inspired designs, taught from real photos, one step at a time.' },
+        { title: 'Business skills', text: 'Pricing, M-Pesa, bookings and growing your clients on TikTok and Instagram.' },
+      ],
+      classesNote: 'New classes are coming soon. Dates will be posted here. Message us on WhatsApp to reserve a seat.',
+      whatsapp: '0746906609', phone: '0746906609', email: '', tiktok: '', instagram: '',
+      location: 'Nairobi, Kenya', hours: '',
+      about: '"Maridadi" means beautiful and elegant in Swahili. We teach everything a professional nail technician needs: safety, technique, artistry and business.',
     },
-    lessons: lessons.map((l) => ({ videoUrl: '', linkLabel: '', published: true, ...l })),
+    lessons: lessons.map((l, i) => ({ videoUrl: '', linkLabel: '', published: true, free: i === 0, ...l })),
+    designs: designs.map((d) => ({ image: '', published: true, free: false, ...d })),
+    classes,
   };
 }
