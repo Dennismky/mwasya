@@ -501,15 +501,17 @@ export class XmlBot {
         if (/^(trade_definition|before_purchase|during_purchase|after_purchase|procedures_def|multiplier_|accumulator_)/.test(type)) return;
         // A block this runner doesn't know: say so once and keep going, so a file from any bot maker still runs.
         this.warnOnce(type);
-        // A value block placed as a statement: evaluate it for its effect (prompts, sells…).
-        if (kids(b).some((c) => c.tagName === 'value')) await this.eval(b).catch(() => undefined);
+        // A wrapper this runner doesn't know may hold real steps (even the Purchase): run its inner steps in order.
+        for (const st of kids(b).filter((c) => c.tagName === 'statement')) await this.execStatement(b, st.getAttribute('name')!);
+        // A value block placed as a statement: evaluate it for its effect (prompts, sells…). Cancel on a prompt still stops.
+        if (kids(b).some((c) => c.tagName === 'value')) await this.eval(b).catch((e) => { if (e instanceof Halt) throw e; });
     }
   }
 
   private warnOnce(type: string) {
     if (this.warned.has(type)) return;
     this.warned.add(type);
-    this.h.log('error', `Skipped the "${type.replace(/_/g, ' ')}" block (not known here). The rest of the bot keeps running.`);
+    this.h.log('error', `The "${type.replace(/_/g, ' ')}" block isn't known here: it was skipped (any steps inside it still run). The rest of the bot keeps running.`);
   }
 
   /** Index for list blocks (WHERE = FROM_START, FROM_END, FIRST, LAST, RANDOM; AT is 1-based). */
@@ -825,9 +827,9 @@ export class XmlBot {
       case 'epoch': return Math.floor(Date.now() / 1000);
       default: {
         // Unknown value block: warn once; use its first input (many wrappers just pass a value through), else nothing.
+        // An unknown value counts as "nothing" (false / 0 / empty): guessing could make a condition true and buy.
         this.warnOnce(type);
-        const v = kids(b).find((c) => c.tagName === 'value');
-        return v ? this.value(b, v.getAttribute('name')!) : undefined;
+        return undefined;
       }
     }
   }

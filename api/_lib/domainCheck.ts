@@ -94,6 +94,6 @@ export async function verifyRegistered(domain: string): Promise<DomainVerdict> {
   } catch { /* registry lookup unavailable */ }
 
   // Refuse only when the domain clearly doesn't exist (registry says so, or DNS says so and the registry can't be asked).
-  if (ns === 'no' && rdap !== 'found') return { ok: false, error: `${apex} is not registered. Check the spelling, or buy it first.` };
+  if ((ns === 'no' && rdap !== 'found') || (rdap === 'missing' && ns !== 'yes')) return { ok: false, error: `${apex} is not registered. Check the spelling, or buy it first.` };
   return { ok: true, apex, expires, warning };
 }

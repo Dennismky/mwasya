@@ -69,7 +69,12 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
       if (!w) return;
       if (stopFlag.current || lastDigit(q, decimals ?? decimalsOf(seen)) === digit) { waiter = null; w(); }
     });
-    return { off, next: () => new Promise<void>((r) => { waiter = r; }) };
+    // Stop is honoured within 0.3 s even if no tick arrives (feed down, market retired).
+    return { off, next: () => new Promise<void>((r) => {
+      const done = () => { clearInterval(t); waiter = null; r(); };
+      const t = setInterval(() => { if (stopFlag.current) done(); }, 300);
+      waiter = done;
+    }) };
   };
 
   const run = useCallback(async (cfg: BotConfig) => {

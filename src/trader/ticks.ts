@@ -143,13 +143,17 @@ export function checkMarkets(): Promise<void> {
         const r = await socket().send<{ history?: { times?: number[] } }>({ ticks_history: s.id, end: 'latest', count: 1, style: 'ticks' }, 10_000);
         answered++;
         const last = r.history?.times?.[r.history.times.length - 1];
-        if (!last || Date.now() / 1000 - last > STALE_S) found.add(s.id);
+        // A reply without ticks proves nothing (format change?); only a clearly old last tick counts.
+        if (last && Date.now() / 1000 - last > STALE_S) found.add(s.id);
       } catch (e) {
         // Only Deriv's own "no such / closed market" answers count; timeouts and dropped connections never do.
-        if (/invalid|closed|unavailable|not available|no longer|unknown|not ?found|suspend|not offered|InputValidation/i.test(String((e as Error)?.message ?? ''))) { answered++; found.add(s.id); }
+        if (/invalid symbol|symbol.*invalid|closed|unavailable|not available|no longer|not ?found|suspend|not offered/i.test(String((e as Error)?.message ?? ''))) { answered++; found.add(s.id); }
       }
     }));
     if (answered < ALL_SYMBOLS.length / 2) return; // Deriv barely answered: try again next visit, change nothing
+    // EDIT HERE: Deriv retires a few markets at a time. If most look removed, something else is wrong (an API change):
+    // change nothing rather than empty the site.
+    if (found.size - RETIRED_BY_HAND.length > ALL_SYMBOLS.length / 3) return;
     found.forEach((id) => removed.add(id));
     try { localStorage.setItem(KEY_REMOVED, JSON.stringify({ at: Date.now(), ids: [...found] })); } catch { /* private mode */ }
     prune();

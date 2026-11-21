@@ -109,7 +109,7 @@ export default function Scanner() {
       </section>
 
       {phase === 'done' && best && <EntryCard e={best} decimals={decs[best.symbol] ?? 2} onBot={() => useInBot(best)} onManual={() => useInManual(best)}
-        cfg={configFor(best, true)} state={bot.state} canTrade={!preview && bot.ready} onTrade={(wait) => tradeNow(best, wait)} onStop={bot.stop} />}
+        cfg={configFor(best, true)} state={bot.state} canTrade={!preview} onTrade={(wait) => tradeNow(best, wait)} onStop={bot.stop} />}
 
       {phase === 'done' && others.length > 0 && (
         <section className="ais-others">

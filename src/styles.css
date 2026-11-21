@@ -4445,7 +4445,7 @@ h1 { line-height: 1.12; }
 /* Toolbar, then the workspace taking every pixel left, then the Run bar as the last row. Nothing is "fixed" to the
    screen, so iPhone Safari (whose own toolbar covers fixed bars inside scrolling areas) always shows Run. */
 @media (max-width: 700px) {
-  .tp-page:has(> .bw) { display: flex; flex-direction: column; overflow: hidden; padding: 0 !important; }
+  .tp-page:has(> .bw) { display: flex; flex-direction: column; overflow-y: auto; padding: 0 !important; }
   .tp-main.tp-fit:has(> .tp-page > .bw) { padding-bottom: calc(6px + env(safe-area-inset-bottom)) !important; }
   .tp-page > .bw.bw-full { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; height: auto; gap: 6px; padding: 0; }
   .tp-page > .bw.bw-full > .bw-main { flex: 1 1 auto; min-height: 0; gap: 6px; }
