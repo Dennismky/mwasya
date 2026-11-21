@@ -54,16 +54,16 @@ export default function Scanner() {
 
   const key = `mw_bot_${site.subdomain}`;
   /** The client's own stake, take profit, stop loss and martingale (Bot Builder settings), set to this entry. */
-  const configFor = (e: Entry, waitForTrigger: boolean): BotConfig => {
+  const configFor = (e: Entry, waitForTrigger: boolean, edits: Partial<BotConfig> = {}): BotConfig => {
     let saved: Partial<BotConfig> = {};
     try { saved = JSON.parse(localStorage.getItem(key) ?? '{}'); } catch { /* fresh */ }
     const prediction = e.setup.digit ?? saved.prediction ?? 1;
     const entryDigit = waitForTrigger && e.trigger?.kind === 'digit' ? e.trigger.digit : null;
-    return { ...DEFAULT_CONFIG, ...saved, symbol: e.symbol, contract: e.contract as BotConfig['contract'], prediction, ticks: 1, entryDigit };
+    return { ...DEFAULT_CONFIG, ...saved, ...edits, symbol: e.symbol, contract: e.contract as BotConfig['contract'], prediction, ticks: 1, entryDigit };
   };
   /** Trade now: the bot takes this entry and starts at once, right here (Stop is on the card). */
-  const tradeNow = (e: Entry, waitForTrigger: boolean) => {
-    const c = configFor(e, waitForTrigger);
+  const tradeNow = (e: Entry, waitForTrigger: boolean, edits: Partial<BotConfig>) => {
+    const c = configFor(e, waitForTrigger, edits);
     localStorage.setItem(key, JSON.stringify(c));
     localStorage.removeItem(`${key}_xml`); localStorage.removeItem(`${key}_name`);
     setMarket(e.symbol);
@@ -109,7 +109,7 @@ export default function Scanner() {
       </section>
 
       {phase === 'done' && best && <EntryCard e={best} decimals={decs[best.symbol] ?? 2} onBot={() => useInBot(best)} onManual={() => useInManual(best)}
-        cfg={configFor(best, true)} state={bot.state} canTrade={!preview} onTrade={(wait) => tradeNow(best, wait)} onStop={bot.stop} />}
+        cfg={configFor(best, true)} state={bot.state} canTrade={!preview} onTrade={(wait, edits) => tradeNow(best, wait, edits)} onStop={bot.stop} />}
 
       {phase === 'done' && others.length > 0 && (
         <section className="ais-others">
@@ -131,13 +131,26 @@ export default function Scanner() {
 
 function EntryCard({ e, decimals, onBot, onManual, cfg, state, canTrade, onTrade, onStop }: {
   e: Entry; decimals: number; onBot: () => void; onManual: () => void;
-  cfg: BotConfig; state: 'idle' | 'running' | 'stopping'; canTrade: boolean; onTrade: (waitForTrigger: boolean) => void; onStop: () => void;
+  cfg: BotConfig; state: 'idle' | 'running' | 'stopping'; canTrade: boolean; onTrade: (waitForTrigger: boolean, edits: Partial<BotConfig>) => void; onStop: () => void;
 }) {
   const t = e.trigger;
   // Wait for the entry digit only when that is where the edge is (the trigger scores higher than trading every tick).
   const triggerMatters = t?.kind === 'digit' && e.z > e.zAll;
   const [wait, setWait] = useState(triggerMatters);
   useEffect(() => { setWait(triggerMatters); }, [e.symbol, e.label, triggerMatters]);
+  // EDIT HERE: the client's own stake and money management, editable right here (saved with Trade now).
+  const [stake, setStake] = useState(String(cfg.stake));
+  const [mult, setMult] = useState(String(cfg.recovery ? cfg.multiplier : 1));
+  const [tp, setTp] = useState(String(cfg.takeProfit || ''));
+  const [sl, setSl] = useState(String(cfg.stopLoss || ''));
+  const n = (v: string) => Number(v.replace(',', '.'));
+  const problem = !(n(stake) >= 0.35) ? 'Stake must be at least 0.35.'
+    : !(n(mult) >= 1 && n(mult) <= 10) ? 'Martingale must be from 1 (off) to 10.'
+    : (tp && !(n(tp) > 0)) || (sl && !(n(sl) > 0)) ? 'Take profit and stop loss must be above 0 (or empty for none).' : '';
+  const edits = (): Partial<BotConfig> => ({
+    stake: Number(n(stake).toFixed(2)), recovery: n(mult) > 1, multiplier: n(mult) > 1 ? n(mult) : cfg.multiplier,
+    takeProfit: tp ? n(tp) : 0, stopLoss: sl ? n(sl) : 0,
+  });
   const triggerText = !t ? 'Enter on any tick' : t.kind === 'digit' ? `Enter right after the last digit is ${t.digit}` : `Enter right after ${t.up ? 'an up' : 'a down'} tick`;
   return (
     <article className={`ais-card lv-${e.strength}`}>
@@ -160,13 +173,19 @@ function EntryCard({ e, decimals, onBot, onManual, cfg, state, canTrade, onTrade
       </div>
       {/* EDIT HERE: Trade now starts the bot on this entry at once, with the client's own stake and limits. */}
       <div className="ais-trade">
-        <span className="hint">Stake <b>{cfg.stake.toFixed(2)}</b> · Take profit <b>{cfg.takeProfit || '—'}</b> · Stop loss <b>{cfg.stopLoss || '—'}</b>{cfg.recovery ? ` · Martingale ×${cfg.multiplier}` : ''} <small>(your Bot Builder settings)</small></span>
+        <div className="ais-fields">
+          <label><span>Stake</span><input className="input mono" inputMode="decimal" placeholder="0.35" value={stake} disabled={state !== 'idle'} onChange={(x) => setStake(x.target.value)} /></label>
+          <label><span>Martingale ×</span><input className="input mono" inputMode="decimal" placeholder="1 = off" value={mult} disabled={state !== 'idle'} onChange={(x) => setMult(x.target.value)} /></label>
+          <label><span>Take profit</span><input className="input mono" inputMode="decimal" placeholder="none" value={tp} disabled={state !== 'idle'} onChange={(x) => setTp(x.target.value)} /></label>
+          <label><span>Stop loss</span><input className="input mono" inputMode="decimal" placeholder="none" value={sl} disabled={state !== 'idle'} onChange={(x) => setSl(x.target.value)} /></label>
+        </div>
+        {problem && <p className="ais-problem" role="alert">{problem}</p>}
         {t?.kind === 'digit' && (
           <label className="ais-wait"><input type="checkbox" checked={wait} disabled={state !== 'idle'} onChange={(x) => setWait(x.target.checked)} />
-            Wait for last digit {t.digit} before each trade {wait ? '(fewer, filtered trades)' : '(off: trades every tick, fastest)'}</label>
+            Wait for last digit {t.digit} before each trade</label>
         )}
         {state === 'idle'
-          ? <button className="ais-now" disabled={!canTrade} onClick={() => onTrade(wait)} title={canTrade ? '' : 'Log in to trade'}>⚡ Trade now</button>
+          ? <button className="ais-now" disabled={!canTrade || !!problem} onClick={() => onTrade(wait, edits())} title={canTrade ? '' : 'Log in to trade'}>⚡ Trade now</button>
           : <button className="ais-now stop" disabled={state === 'stopping'} onClick={onStop}>{state === 'stopping' ? 'Stopping…' : '■ Stop bot'}</button>}
         {state !== 'idle' && <span className="hint">Bot running · results are in the Summary / Transactions / Journal panel.</span>}
       </div>

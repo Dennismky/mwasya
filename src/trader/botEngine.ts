@@ -26,7 +26,9 @@ export const DEFAULT_CONFIG: BotConfig = {
   maxStake: 16, takeProfit: 10, stopLoss: 50, maxRuns: 0, entryDigit: null,
 };
 
-export interface Trade { id: number; type: string; stake: number; payout: number; profit: number; entry?: number; exit?: number; status: 'open' | 'won' | 'lost'; time: number }
+export interface Trade { id: number; type: string; stake: number; payout: number; profit: number; entry?: number; exit?: number; status: 'open' | 'won' | 'lost'; time: number;
+  /** Which run of a bot this trade belongs to (each Run press starts a new one), so the latest run can stand out. */
+  run?: number }
 export interface Journal { t: number; level: 'info' | 'win' | 'loss' | 'error'; text: string }
 export type BotState = 'idle' | 'running' | 'stopping';
 
@@ -39,6 +41,8 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
   const [journal, setJournal] = useState<Journal[]>([]);
   const ws = useRef<DerivSocket | null>(null);
   const stopFlag = useRef(false);
+  /** Counts Run presses: every trade is tagged with the run it belongs to. */
+  const runSeq = useRef(0);
   const tradeRef = useRef(onTrade);
   tradeRef.current = onTrade;
 
@@ -82,6 +86,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
     if (!s || state !== 'idle') return;
     stopFlag.current = false;
     setState('running');
+    runSeq.current += 1;
     log('info', `Bot started on ${cfg.symbol}: ${cfg.contract}${needsDigit(cfg.contract) ? ` ${cfg.prediction}` : ''}, ${cfg.ticks} tick(s), stake ${cfg.stake.toFixed(2)} ${currency}.`);
     let stake = cfg.stake, pnl = 0, runs = 0;
     let watch: Awaited<ReturnType<typeof watchDigit>> | null = null;
@@ -104,7 +109,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
         const bb = await order.bought;
         runs++;
         const id = bb.contract_id;
-        setTrades((t) => [{ id, type: cfg.contract, stake: bb.buy_price, payout: bb.payout, profit: 0, status: 'open' as const, time: Date.now() }, ...t].slice(0, 500));
+        setTrades((t) => [{ id, type: cfg.contract, stake: bb.buy_price, payout: bb.payout, profit: 0, status: 'open' as const, time: Date.now(), run: runSeq.current }, ...t].slice(0, 500));
         log('info', `Bought #${id} for ${bb.buy_price.toFixed(2)} ${currency}.`);
         const c = await order.settled;
         const profit = c.profit;
@@ -139,6 +144,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
     if (!s || state !== 'idle') return;
     stopFlag.current = false;
     setState('running');
+    runSeq.current += 1;
     try {
       const bot = new XmlBot(xml, {
         socket: s, currency, log,
@@ -149,7 +155,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
           const r = await s.send<{ balance: { balance: number | string } }>({ balance: 1 });
           return Number(r.balance.balance);
         },
-        onBuy: ({ id, type, stake, payout }) => setTrades((t) => [{ id, type, stake, payout, profit: 0, status: 'open' as const, time: Date.now() }, ...t].slice(0, 500)),
+        onBuy: ({ id, type, stake, payout }) => setTrades((t) => [{ id, type, stake, payout, profit: 0, status: 'open' as const, time: Date.now(), run: runSeq.current }, ...t].slice(0, 500)),
         onSettle: ({ id, profit, won, entry, exit }) => {
           setTrades((t) => t.map((x) => (x.id === id ? { ...x, profit, status: won ? 'won' : 'lost', entry, exit } : x)));
           tradeRef.current?.();
@@ -178,7 +184,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
 
   // Other tools (Manual Trader, …) log their trades here too, so every page shows one Journal.
   const recordBuy = useCallback((t: { id: number; type: string; stake: number; payout: number; source: string }) => {
-    setTrades((x) => [{ id: t.id, type: t.type, stake: t.stake, payout: t.payout, profit: 0, status: 'open' as const, time: Date.now() }, ...x.filter((y) => y.id !== t.id)].slice(0, 500));
+    setTrades((x) => [{ id: t.id, type: t.type, stake: t.stake, payout: t.payout, profit: 0, status: 'open' as const, time: Date.now(), run: runSeq.current }, ...x.filter((y) => y.id !== t.id)].slice(0, 500));
     log('info', `${t.source}: bought ${t.type} #${t.id} for ${t.stake.toFixed(2)} ${currency}.`);
   }, [log, currency]);
   const recordSettle = useCallback((t: { id: number; profit: number; source: string; entry?: number; exit?: number }) => {

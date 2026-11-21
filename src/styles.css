@@ -4581,3 +4581,15 @@ h1 { line-height: 1.12; }
 .wf-form .wiz-big { text-align: left; }
 .wf-form .wiz-addr { justify-content: flex-start; margin: 0; width: max-content; max-width: 100%; }
 .wf-form .wiz-big { padding-left: 14px; padding-right: 14px; }
+
+/* Transactions: trades from earlier runs sit on a soft grey, so the latest run stands out (no divider lines). */
+.tx-row.older { background: color-mix(in srgb, var(--text, #0F172A) 4%, transparent); border-radius: 8px; opacity: .72; }
+.tx-row.older + .tx-row:not(.older) { margin-top: 0; }
+
+/* AI Scanner: the client's stake, martingale, take profit and stop loss, editable on the card. */
+.ais-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ais-fields label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ais-fields span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8FA0BA; }
+.ais-fields .input { height: 40px; padding: 0 10px; background: #0E1C33; color: #E6ECF5; border-color: #2A3F63; font-size: 15px; }
+.ais-problem { margin: 0; color: #FCA5A5; font-size: 13px; }
+@media (max-width: 600px) { .ais-fields { grid-template-columns: 1fr 1fr; } }

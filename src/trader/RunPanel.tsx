@@ -138,6 +138,7 @@ function TypeIcon({ type }: { type: string }) {
 export function Transactions({ trades, money, currency, onDetail }: { trades: Trade[]; money: (n: number) => string; currency: string; onDetail: () => void }) {
   // money() already ends with the currency ("1.00 USD", "KSh 130"); add it only if it does not.
   const unit = money(0).includes(currency) || currency === 'KSh' ? '' : ` ${currency}`;
+  const latestRun = trades.reduce((m, t) => Math.max(m, t.run ?? 0), 0);
   const download = () => {
     const rows = [['Time', 'Contract', 'Reference', 'Entry spot', 'Exit spot', 'Buy price', 'Payout', 'Profit/loss', 'Status'],
       ...trades.map((t) => [new Date(t.time).toISOString(), t.type, String(t.id), String(t.entry ?? ''), String(t.exit ?? ''), t.stake.toFixed(2), t.payout.toFixed(2), t.profit.toFixed(2), t.status])];
@@ -156,8 +157,9 @@ export function Transactions({ trades, money, currency, onDetail }: { trades: Tr
       {/* No trades yet: nothing but the buttons and one short line. */}
       {trades.length === 0 ? <p className="tx-none">No transactions yet.</p> : <>
       <div className="tx-head"><span>Type</span><span>Entry/Exit spot</span><span>Buy price and P/L</span></div>
+      {/* EDIT HERE: trades from earlier runs get a soft grey background (.tx-row.older); the latest run stays as is. */}
       {trades.map((t) => (
-        <div key={t.id} className={`tx-row ${t.status}`}>
+        <div key={t.id} className={`tx-row ${t.status} ${(t.run ?? 0) < latestRun ? 'older' : ''}`} title={(t.run ?? 0) < latestRun ? 'From an earlier run' : undefined}>
           <TypeIcon type={t.type} />
           <span className="tx-spots"><i className="tx-in" /><b>{t.entry ?? '—'}</b><i className="tx-out" /><b>{t.exit ?? (t.status === 'open' ? '…' : '—')}</b></span>
           <span className="tx-money"><b>{money(t.stake)}{unit}</b>

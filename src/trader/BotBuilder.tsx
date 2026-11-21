@@ -137,7 +137,9 @@ export default function BotBuilder() {
   };
   const resetBot = async () => {
     if (!(await confirm3d('Unsaved changes to this bot will be lost.', { title: 'Start a new bot?', ok: 'New bot', icon: '🤖' }))) return;
-    const xml = onMarket(configToXml(DEFAULT_CONFIG), market);
+    // The stake the client set stays (from this bot's values, else the saved settings); everything else starts fresh.
+    const stake = meta.params.find((p) => /^(initial )?stake$/i.test(p.name))?.value ?? savedCfg().stake;
+    const xml = onMarket(configToXml({ ...DEFAULT_CONFIG, stake: stake > 0 ? stake : DEFAULT_CONFIG.stake }), market);
     const m = { name: 'My bot', params: [], notes: [] };
     setMeta(m); setBotXml(xml); remember(xml, m);
   };
