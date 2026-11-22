@@ -83,10 +83,12 @@ export function defineMwasyaBlocks() {
     },
     trade_definition_tradeoptions(this: Blockly.Block) {
       this.appendDummyInput().appendField('Duration').appendField(new OpenDropdown([['Ticks', 't'], ['Seconds', 's'], ['Minutes', 'm']]), 'DURATIONTYPE_LIST');
-      this.appendValueInput('DURATION').setCheck('Number');
-      this.appendValueInput('AMOUNT').setCheck('Number').appendField('Stake');
+      // No type check on these boxes: bot files from other makers put text blocks, variables or maths here, and Blockly
+      // silently drops a block that fails the check (a prediction "6" in a text block became the default 1).
+      this.appendValueInput('DURATION');
+      this.appendValueInput('AMOUNT').appendField('Stake');
       this.appendDummyInput().appendField(new OpenDropdown([['USD', 'USD']]), 'CURRENCY_LIST');
-      this.appendValueInput('PREDICTION').setCheck('Number').appendField('Prediction');
+      this.appendValueInput('PREDICTION').appendField('Prediction');
       this.setInputsInline(true); this.setPreviousStatement(true); this.setNextStatement(true); this.setColour(C.trade);
     },
     before_purchase(this: Blockly.Block) {

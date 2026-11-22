@@ -313,7 +313,7 @@ export class XmlBot {
     }
     req.duration = Math.max(1, Math.round(num(await this.value(o, 'DURATION')) || 1));
     req.duration_unit = fieldText(o, 'DURATIONTYPE_LIST') || 't';
-    if (DIGIT_TYPES.includes(type)) req.barrier = String(digitPrediction(type, await this.value(o, 'PREDICTION')));
+    if (DIGIT_TYPES.includes(type)) req.barrier = String(await this.prediction(type, o));
     else if (named(o, 'value', 'BARRIEROFFSET') || named(o, 'value', 'BARRIER')) {
       const b = await this.value(o, named(o, 'value', 'BARRIER') ? 'BARRIER' : 'BARRIEROFFSET');
       const off = fieldText(o, 'BARRIEROFFSETTYPE_LIST');
@@ -325,6 +325,31 @@ export class XmlBot {
       }
     }
     return req;
+  }
+
+  /**
+   * The prediction digit for a digit contract. The Prediction box first; if it is empty or not a number (an unset
+   * variable, a missing block), the box's own default number, then a variable the bot keeps it in ("prediction",
+   * "barrier"). A number that is out of range is never swapped for another: that still stops with a clear message.
+   */
+  private async prediction(type: string, o: Element): Promise<number> {
+    const first = await this.value(o, 'PREDICTION');
+    const usable = (v: Val) => v !== undefined && v !== null && String(v).trim() !== '' && Number.isFinite(Number(v));
+    if (usable(first)) return digitPrediction(type, first);
+    const box = named(o, 'value', 'PREDICTION');
+    const shadow = box && kids(box).find((c) => c.tagName === 'shadow');
+    const tries: Val[] = [];
+    if (shadow) tries.push(await this.eval(shadow));
+    for (const [k, v] of this.vars) if (/predict|barrier/i.test(k)) tries.push(v);
+    for (const v of tries) { if (!usable(v)) continue; try { return digitPrediction(type, v); } catch { /* try the next */ } }
+    // Nothing usable. If the box reads a variable that has no value yet, say which one and where to set it.
+    const inBox = box && firstBlock(box);
+    if (inBox?.getAttribute('type') === 'variables_get') {
+      const name = this.varKey(inBox);
+      const [lo, hi] = DIGIT_RANGE[type] ?? [0, 9];
+      throw new Error(`The prediction is missing: the Prediction box uses the variable "${name}", which has no value when the first trade starts. Set "${name}" to a digit (${lo} to ${hi}) in "Run once at start", then run again.`);
+    }
+    return digitPrediction(type, first); // the clear "prediction is missing" message
   }
 
   /** A number from a field or a value socket whose name matches (MULTIPLIER_LIST, GROWTHRATE_LIST, …). */
