@@ -133,6 +133,8 @@ export class XmlBot {
   private procs = new Map<string, Element>();
   private symbol = 'R_100';
   private tradeOptions: Element | undefined;
+  /** The Trade parameters block: its Trade options section is run again before every trade (as Deriv Bot does). */
+  private def: Element | undefined;
   private ticks: number[] = [];
   private tickTimes: number[] = [];
   private decimals = 2;
@@ -165,6 +167,7 @@ export class XmlBot {
 
   async run() {
     const def = this.top('trade_definition') ?? this.all('trade_definition')[0];
+    this.def = def;
     if (!def) throw new Error('This bot has no Trade parameters block.');
     // The bot trades exactly what the client chose. If Contract type and a Purchase block disagree (a copy saved before
     // they were kept in step), nothing is guessed: the client picks one in Bot Builder first.
@@ -344,8 +347,13 @@ export class XmlBot {
     const box = named(o, 'value', 'PREDICTION');
     const shadow = box && kids(box).find((c) => c.tagName === 'shadow');
     const tries: Val[] = [];
-    if (shadow) tries.push(await this.eval(shadow));
-    for (const [k, v] of this.vars) if (/predict|barrier/i.test(k)) tries.push(v);
+    const hasBlock = !!box && kids(box).some((c) => c.tagName === 'block');
+    // The box's default number stands in only for an empty box: never for a variable or formula the bot really uses
+    // (that bought "Under 1" when the bot meant 6). Likewise a "prediction" variable is only tried for an empty box.
+    if (!hasBlock) {
+      if (shadow) tries.push(await this.eval(shadow));
+      for (const [k, v] of this.vars) if (/predict|barrier/i.test(k)) tries.push(v);
+    }
     for (const v of tries) { if (!usable(v)) continue; try { return digitPrediction(type, v); } catch { /* try the next */ } }
     // Nothing usable. If the box reads a variable that has no value yet, say which one and where to set it.
     const inBox = box && firstBlock(box);
@@ -388,6 +396,9 @@ export class XmlBot {
 
   private async purchase(type: string) {
     if (this.purchased) return;
+    // Trade options can hold logic (e.g. "if lossCount = 0 set prediction to Prediction before loss, else …"): run it now,
+    // like Deriv Bot does before each trade, so variables are set and the options block that logic reaches is used.
+    if (this.def) await this.execStatement(this.def, 'SUBMARKET');
     const req = await this.contractParams(type);
     const amount = req.amount as number;
     // Speed: ONE request buys (contract details sent with the buy, no separate price request) and streams the
@@ -530,6 +541,8 @@ export class XmlBot {
       case 'text_statement': case 'lists_statement': case 'input_list': case 'period': return;
       case 'loader': case 'tick_analysis': case 'block_holder': return;
       default:
+        // The options block the Trade options logic reaches is the one the trade uses.
+        if (/^trade_definition_(tradeoptions|multiplier|accumulator)$/.test(type)) { this.tradeOptions = b; return; }
         if (/^(trade_definition|before_purchase|during_purchase|after_purchase|procedures_def|multiplier_|accumulator_)/.test(type)) return;
         // A block this runner doesn't know: say so once and keep going, so a file from any bot maker still runs.
         this.warnOnce(type);
