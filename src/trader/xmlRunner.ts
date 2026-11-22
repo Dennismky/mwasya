@@ -54,6 +54,8 @@ const str = (v: Val) => (v === null || v === undefined ? '' : Array.isArray(v) ?
 const truthy = (v: Val) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 
 const DIGIT_TYPES = ['DIGITOVER', 'DIGITUNDER', 'DIGITMATCH', 'DIGITDIFF'];
+/** Round money to cents the way people expect (0.735 → 0.74; plain toFixed gives 0.73 because 0.735 is stored as 0.73499…). */
+export const cents = (x: number) => Math.round((x + Math.sign(x) * Number.EPSILON) * 100 + Math.sign(x) * 1e-7) / 100;
 // EDIT HERE: how each contract is named in the Journal and Transactions.
 const CONTRACT_NAMES: Record<string, string> = { DIGITOVER: 'Over', DIGITUNDER: 'Under', DIGITMATCH: 'Matches', DIGITDIFF: 'Differs', DIGITEVEN: 'Even', DIGITODD: 'Odd',
   CALL: 'Rise', PUT: 'Fall', MULTUP: 'Multiplier up', MULTDOWN: 'Multiplier down', ACCU: 'Accumulator' };
@@ -163,7 +165,8 @@ export class XmlBot {
 
   private top(type: string) { return Array.from(this.doc.documentElement.children).find((b) => b.tagName === 'block' && b.getAttribute('type') === type); }
   private all(type: string) { return Array.from(this.doc.getElementsByTagName('block')).filter((b) => b.getAttribute('type') === type); }
-  private varKey(b: Element, field = 'VAR') { const f = named(b, 'field', field); return (f?.textContent ?? '').trim(); }
+  // Variable names are matched without regard to case, as Deriv Bot (Blockly) does: "Stake" and "stake" are one variable.
+  private varKey(b: Element, field = 'VAR') { const f = named(b, 'field', field); return (f?.textContent ?? '').trim().toLowerCase(); }
 
   async run() {
     const def = this.top('trade_definition') ?? this.all('trade_definition')[0];
@@ -301,7 +304,9 @@ export class XmlBot {
   /** The contract the trade options describe, for `type` (CALL, DIGITOVER, MULTUP, ACCU…). */
   private async contractParams(type: string): Promise<Record<string, unknown>> {
     const o = this.tradeOptions!;
-    const amount = Number(num(await this.value(o, 'AMOUNT')).toFixed(2));
+    const amount = cents(num(await this.value(o, 'AMOUNT')));
+    // A stake of 0 (an empty or misspelled variable) is never sent: stop with a clear message instead.
+    if (!(amount > 0)) throw new Error(`The stake is ${amount}: the Stake box of the trade options block has no value. Check the variable it uses, then run again.`);
     const req: Record<string, unknown> = { amount, basis: 'stake', contract_type: type, currency: this.h.currency, underlying_symbol: this.symbol };
     const kind = o.getAttribute('type') ?? '';
     if (kind === 'trade_definition_multiplier' || /^MULT/.test(type)) {
@@ -624,7 +629,7 @@ export class XmlBot {
     const name = kids(b).find((c) => c.tagName === 'mutation')?.getAttribute('name') ?? '';
     const def = this.procs.get(name);
     if (!def) throw new Error(`Function "${name}" is missing.`);
-    const args = Array.from(kids(def).find((c) => c.tagName === 'mutation')?.children ?? []).map((a) => a.getAttribute('name') ?? '');
+    const args = Array.from(kids(def).find((c) => c.tagName === 'mutation')?.children ?? []).map((a) => (a.getAttribute('name') ?? '').trim().toLowerCase());
     for (let i = 0; i < args.length; i++) this.vars.set(args[i], await this.value(b, `ARG${i}`));
     try { await this.execStatement(def, 'STACK'); } catch (e) { if (e instanceof Return) return e.value; throw e; }
     return def.getAttribute('type') === 'procedures_defreturn' ? this.value(def, 'RETURN') : undefined;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { accountSocket, type DerivSocket } from '../lib/derivWs';
 import { decimalsOf, lastDigit, subscribeTicks, tickHistory } from './ticks';
-import { XmlBot, contractLabel } from './xmlRunner';
+import { XmlBot, cents, contractLabel } from './xmlRunner';
 import { buyAndFollow } from './fastBuy';
 
 /** A Bot Builder strategy. Everything a client sets in the builder steps. */
@@ -103,7 +103,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
         }
         // Speed: buy in ONE request (contract details sent with the buy) instead of asking for a price first. The digit
         // the client is waiting for is caught on the very next tick. `price` = the stake, so it never pays more.
-        const amount = Number(stake.toFixed(2));
+        const amount = cents(stake);
         const parameters: Record<string, unknown> = { amount, basis: 'stake', contract_type: cfg.contract, currency, underlying_symbol: cfg.symbol, duration: cfg.ticks, duration_unit: 't' };
         if (needsDigit(cfg.contract)) parameters.barrier = String(cfg.prediction);
         // One request buys and streams the contract back; the result counts the moment it is won or lost.
