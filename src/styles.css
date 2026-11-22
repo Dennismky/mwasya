@@ -4593,3 +4593,7 @@ h1 { line-height: 1.12; }
 .ais-fields .input { height: 40px; padding: 0 10px; background: #0E1C33; color: #E6ECF5; border-color: #2A3F63; font-size: 15px; }
 .ais-problem { margin: 0; color: #FCA5A5; font-size: 13px; }
 @media (max-width: 600px) { .ais-fields { grid-template-columns: 1fr 1fr; } }
+
+/* Transactions: the contract bought, digit included ("Under 6"), under its icon. */
+.tx-type { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.tx-type small { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }

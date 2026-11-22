@@ -6,7 +6,7 @@ import { MENU, configToXml } from './blocks';
 import type { EditorApi } from './BlockEditor';
 import { DEFAULT_CONFIG, type BotConfig } from './botEngine';
 import { useTrader } from './TraderApp';
-import { parseDerivXml, setXmlSymbol, setXmlVariable, xmlSymbol, type LoadedBot } from './xmlBot';
+import { TRADE_PREDICTION, parseDerivXml, setXmlPrediction, setXmlSymbol, setXmlVariable, xmlSymbol, type LoadedBot } from './xmlBot';
 import { BOT_MARKETS, isBotMarket, marketOfSymbol, useMarket } from './market';
 import { fetchBotXml, preloadEditor } from './botFiles';
 import { isRemovedMarket, symbolName } from './ticks';
@@ -154,7 +154,8 @@ export default function BotBuilder() {
     setQuick(false); toast('Quick strategy built');
   };
   const setVar = (name: string, value: number) => {
-    const next = setXmlVariable(latestXml.current, name, value);
+    // "Prediction (trade)" is the digit the trade really uses (the Prediction box), not a start-up variable.
+    const next = name === TRADE_PREDICTION ? setXmlPrediction(latestXml.current, value) : setXmlVariable(latestXml.current, name, value);
     const b = parseDerivXml(next, meta.name);
     const m = { ...meta, params: b.params };
     setMeta(m); setBotXml(next); remember(next, m);

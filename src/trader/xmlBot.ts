@@ -16,6 +16,57 @@ const roleOf = (name: string): XmlParam['role'] => {
   return undefined;
 };
 
+/** Name of the setting that edits the digit the bot really trades (the Prediction box of Trade options). */
+export const TRADE_PREDICTION = 'Prediction (trade)';
+const PREDICTION_TYPES = ['DIGITOVER', 'DIGITUNDER', 'DIGITMATCH', 'DIGITDIFF'];
+
+/** The Prediction box of the (first enabled) Trade options block, and what it holds. */
+function predictionBox(doc: Document) {
+  const o = Array.from(doc.getElementsByTagName('block')).find((b) => b.getAttribute('type') === 'trade_definition_tradeoptions' && b.getAttribute('disabled') !== 'true');
+  const box = o && Array.from(o.children).find((c) => c.tagName === 'value' && c.getAttribute('name') === 'PREDICTION');
+  const kids = box ? Array.from(box.children) : [];
+  const real = kids.find((c) => c.tagName === 'block') ?? kids.find((c) => c.tagName === 'shadow');
+  return { o, box, kids, real };
+}
+
+/**
+ * The digit a digit bot really trades: a number in the Prediction box, or the variable that box reads.
+ * (Bots often also have a variable called "Prediction" that the trade never uses; editing that changed nothing.)
+ */
+export function tradePrediction(xml: string): { kind: 'box'; value: number } | { kind: 'var'; name: string } | null {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const { real } = predictionBox(doc);
+  if (!real) return null;
+  const t = real.getAttribute('type');
+  const f = (n: string) => Array.from(real.children).find((c) => c.tagName === 'field' && c.getAttribute('name') === n)?.textContent?.trim() ?? '';
+  if (t === 'math_number' || t === 'math_number_positive' || t === 'text') { const v = Number(f(t === 'text' ? 'TEXT' : 'NUM')); return Number.isFinite(v) ? { kind: 'box', value: v } : null; }
+  if (t === 'variables_get') return f('VAR') ? { kind: 'var', name: f('VAR') } : null;
+  return null;
+}
+
+/** Put this digit in the Prediction box (the number the trade uses; a variable the box reads is changed instead). */
+export function setXmlPrediction(xml: string, value: number): string {
+  const p = tradePrediction(xml);
+  if (p?.kind === 'var') return setXmlVariable(xml, p.name, value);
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const { o, box, kids } = predictionBox(doc);
+  if (!o) return xml;
+  const nums = kids.filter((c) => ['math_number', 'math_number_positive', 'text'].includes(c.getAttribute('type') ?? ''));
+  if (nums.length) {
+    for (const el of nums) {
+      const f = Array.from(el.children).find((c) => c.tagName === 'field' && (c.getAttribute('name') === 'NUM' || c.getAttribute('name') === 'TEXT'));
+      if (f) f.textContent = String(value);
+    }
+  } else {
+    const v = box ?? o.appendChild(doc.createElementNS(o.namespaceURI, 'value'));
+    v.setAttribute('name', 'PREDICTION');
+    const sh = doc.createElementNS(o.namespaceURI, 'shadow'); sh.setAttribute('type', 'math_number_positive');
+    const f = doc.createElementNS(o.namespaceURI, 'field'); f.setAttribute('name', 'NUM'); f.textContent = String(value);
+    sh.appendChild(f); v.insertBefore(sh, v.firstChild);
+  }
+  return new XMLSerializer().serializeToString(doc);
+}
+
 /** Reads a Deriv Bot (Blockly) XML file: market, contract, duration, stake, martingale, take profit, stop loss. */
 export function parseDerivXml(xml: string, fileName = 'Imported bot'): LoadedBot {
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
@@ -106,6 +157,20 @@ export function parseDerivXml(xml: string, fileName = 'Imported bot'): LoadedBot
   if (cfg.recovery) cfg.maxStake = cfg.recoveryMode === 'add' ? Number((cfg.stopLoss > 0 ? cfg.stopLoss / 2 : cfg.stake * 20).toFixed(2)) : Number((cfg.stake * cfg.multiplier ** 5).toFixed(2));
   if (!(cfg.stopLoss > 0)) { cfg.stopLoss = Number((cfg.stake * 20).toFixed(2)); notes.push('No stop loss in the file. One was added.'); }
   if (cfg.recovery && cfg.recoveryMode !== 'add' && cfg.multiplier > 5) { notes.push(`Martingale ×${cfg.multiplier} lowered to ×5.`); cfg.multiplier = 5; }
+
+  // A "prediction"-like variable the bot never reads is hidden: changing it would change nothing (it misled clients).
+  const read = new Set(blocks('variables_get').map((b) => (Array.from(b.children).find((c) => c.tagName === 'field' && c.getAttribute('name') === 'VAR')?.textContent ?? '').trim()));
+  for (let i = params.length - 1; i >= 0; i--) if (params[i].role === 'prediction' && !read.has(params[i].name)) params.splice(i, 1);
+
+  // The digit a digit bot really trades comes first, so clients change THAT number (see tradePrediction).
+  if (PREDICTION_TYPES.includes(cfg.contract)) {
+    const tp = tradePrediction(xml);
+    if (tp?.kind === 'box') params.unshift({ name: TRADE_PREDICTION, value: tp.value, role: 'prediction' });
+    else if (tp?.kind === 'var') {
+      const i = params.findIndex((x) => x.name === tp.name);
+      if (i > 0) params.unshift(...params.splice(i, 1));
+    }
+  }
 
   return { name: fileName.replace(/\.xml$/i, '').replace(/[$_]+/g, ' ').trim() || 'Imported bot', config: cfg, params, notes, xml };
 }

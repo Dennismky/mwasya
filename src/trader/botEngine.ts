@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { accountSocket, type DerivSocket } from '../lib/derivWs';
 import { decimalsOf, lastDigit, subscribeTicks, tickHistory } from './ticks';
-import { XmlBot } from './xmlRunner';
+import { XmlBot, contractLabel } from './xmlRunner';
 import { buyAndFollow } from './fastBuy';
 
 /** A Bot Builder strategy. Everything a client sets in the builder steps. */
@@ -28,7 +28,9 @@ export const DEFAULT_CONFIG: BotConfig = {
 
 export interface Trade { id: number; type: string; stake: number; payout: number; profit: number; entry?: number; exit?: number; status: 'open' | 'won' | 'lost'; time: number;
   /** Which run of a bot this trade belongs to (each Run press starts a new one), so the latest run can stand out. */
-  run?: number }
+  run?: number;
+  /** The digit of a digit contract (Over 6 → '6'), shown next to the contract. */
+  barrier?: string }
 export interface Journal { t: number; level: 'info' | 'win' | 'loss' | 'error'; text: string }
 export type BotState = 'idle' | 'running' | 'stopping';
 
@@ -109,8 +111,8 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
         const bb = await order.bought;
         runs++;
         const id = bb.contract_id;
-        setTrades((t) => [{ id, type: cfg.contract, stake: bb.buy_price, payout: bb.payout, profit: 0, status: 'open' as const, time: Date.now(), run: runSeq.current }, ...t].slice(0, 500));
-        log('info', `Bought #${id} for ${bb.buy_price.toFixed(2)} ${currency}.`);
+        setTrades((t) => [{ id, type: cfg.contract, stake: bb.buy_price, payout: bb.payout, barrier: needsDigit(cfg.contract) ? String(cfg.prediction) : undefined, profit: 0, status: 'open' as const, time: Date.now(), run: runSeq.current }, ...t].slice(0, 500));
+        log('info', `Bought ${contractLabel(cfg.contract, needsDigit(cfg.contract) ? String(cfg.prediction) : undefined)} #${id} for ${bb.buy_price.toFixed(2)} ${currency}.`);
         const c = await order.settled;
         const profit = c.profit;
         const won = profit > 0;
@@ -155,7 +157,7 @@ export function useBotEngine(accountId: string | undefined, currency: string, on
           const r = await s.send<{ balance: { balance: number | string } }>({ balance: 1 });
           return Number(r.balance.balance);
         },
-        onBuy: ({ id, type, stake, payout }) => setTrades((t) => [{ id, type, stake, payout, profit: 0, status: 'open' as const, time: Date.now(), run: runSeq.current }, ...t].slice(0, 500)),
+        onBuy: ({ id, type, stake, payout, barrier }) => setTrades((t) => [{ id, type, stake, payout, barrier, profit: 0, status: 'open' as const, time: Date.now(), run: runSeq.current }, ...t].slice(0, 500)),
         onSettle: ({ id, profit, won, entry, exit }) => {
           setTrades((t) => t.map((x) => (x.id === id ? { ...x, profit, status: won ? 'won' : 'lost', entry, exit } : x)));
           tradeRef.current?.();

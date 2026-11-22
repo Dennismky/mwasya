@@ -15,7 +15,7 @@ export interface RunnerHooks {
   socket: DerivSocket;
   currency: string;
   log: (level: 'info' | 'win' | 'loss' | 'error', text: string) => void;
-  onBuy: (t: { id: number; type: string; stake: number; payout: number }) => void;
+  onBuy: (t: { id: number; type: string; stake: number; payout: number; barrier?: string }) => void;
   onSettle: (t: { id: number; profit: number; won: boolean; entry?: number; exit?: number }) => void;
   shouldStop: () => boolean;
   subscribeTicks: (symbol: string, cb: (quote: number, epoch: number) => void) => () => void;
@@ -54,6 +54,11 @@ const str = (v: Val) => (v === null || v === undefined ? '' : Array.isArray(v) ?
 const truthy = (v: Val) => (Array.isArray(v) ? v.length > 0 : Boolean(v));
 
 const DIGIT_TYPES = ['DIGITOVER', 'DIGITUNDER', 'DIGITMATCH', 'DIGITDIFF'];
+// EDIT HERE: how each contract is named in the Journal and Transactions.
+const CONTRACT_NAMES: Record<string, string> = { DIGITOVER: 'Over', DIGITUNDER: 'Under', DIGITMATCH: 'Matches', DIGITDIFF: 'Differs', DIGITEVEN: 'Even', DIGITODD: 'Odd',
+  CALL: 'Rise', PUT: 'Fall', MULTUP: 'Multiplier up', MULTDOWN: 'Multiplier down', ACCU: 'Accumulator' };
+/** "Under 6", "Rise", "Accumulator"… */
+export const contractLabel = (type: string, barrier?: string) => `${CONTRACT_NAMES[type] ?? type}${barrier !== undefined && DIGIT_TYPES.includes(type) ? ` ${barrier}` : ''}`;
 // EDIT HERE: the digits Deriv accepts for each digit contract (Over 9 and Under 0 can never win, so Deriv refuses them).
 const DIGIT_RANGE: Record<string, [number, number, string]> = { DIGITOVER: [0, 8, 'Over'], DIGITUNDER: [1, 9, 'Under'], DIGITMATCH: [0, 9, 'Matches'], DIGITDIFF: [0, 9, 'Differs'] };
 /**
@@ -391,8 +396,10 @@ export class XmlBot {
     const b = await order.bought;
     this.pending = { id: b.contract_id, settled: order.settled };
     this.purchased = { id: b.contract_id, price: b.buy_price };
-    this.h.onBuy({ id: b.contract_id, type, stake: b.buy_price, payout: b.payout });
-    this.h.log('info', `Bought ${type} #${b.contract_id} for ${b.buy_price.toFixed(2)} ${this.h.currency}.`);
+    const barrier = req.barrier !== undefined ? String(req.barrier) : undefined;
+    this.h.onBuy({ id: b.contract_id, type, stake: b.buy_price, payout: b.payout, barrier });
+    // Exactly what Deriv was asked to buy, digit included (e.g. "Under 6"), so the result can be checked against it.
+    this.h.log('info', `Bought ${contractLabel(type, barrier)} #${b.contract_id} for ${b.buy_price.toFixed(2)} ${this.h.currency}.`);
   }
 
   /* ---------------- statements ---------------- */

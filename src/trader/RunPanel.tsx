@@ -1,3 +1,4 @@
+import { contractLabel } from './xmlRunner';
 import { useRef, useState } from 'react';
 import type { Trade, useBotEngine } from './botEngine';
 import { useMoney } from '../lib/fx';
@@ -160,7 +161,7 @@ export function Transactions({ trades, money, currency, onDetail }: { trades: Tr
       {/* EDIT HERE: trades from earlier runs get a soft grey background (.tx-row.older); the latest run stays as is. */}
       {trades.map((t) => (
         <div key={t.id} className={`tx-row ${t.status} ${(t.run ?? 0) < latestRun ? 'older' : ''}`} title={(t.run ?? 0) < latestRun ? 'From an earlier run' : undefined}>
-          <TypeIcon type={t.type} />
+          <span className="tx-type"><TypeIcon type={t.type} /><small>{contractLabel(t.type, t.barrier)}</small></span>
           <span className="tx-spots"><i className="tx-in" /><b>{t.entry ?? '—'}</b><i className="tx-out" /><b>{t.exit ?? (t.status === 'open' ? '…' : '—')}</b></span>
           <span className="tx-money"><b>{money(t.stake)}{unit}</b>
             <b className={t.status === 'open' ? '' : t.profit >= 0 ? 'up' : 'down'}>{t.status === 'open' ? '…' : `${t.profit < 0 ? '-' : t.profit > 0 ? '+' : ''}${money(Math.abs(t.profit))}${unit}`}</b></span>
