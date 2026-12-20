@@ -406,7 +406,9 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     const full = await query<SiteFull>(`select ${SITE_FULL} from sites where operator_id = $1`, [id]);
     const ready = new Map(full.map((x) => [x.id, readiness(x)]));
     const withReady = sites.map((x) => ({ ...x, ready: ready.get(String(x.id)) ?? null }));
-    return res.status(200).json({ person, accounts, bots, sites: withReady, payments, history, earnings: earnings ?? null, daily });
+    const setupOpen = op.role === 'owner'
+      ? (await ensureSetup().then(() => query(`select 1 from setup_requests where operator_id = $1 and status = 'open' limit 1`, [id]))).length > 0 : false;
+    return res.status(200).json({ setupOpen, person, accounts, bots, sites: withReady, payments, history, earnings: earnings ?? null, daily });
   }
 
   if (req.method === 'POST') {
@@ -1821,7 +1823,21 @@ async function setupRoute(req: VercelRequest, res: VercelResponse, rest: string)
   }
 
   if (!rest && req.method === 'POST') {
-    if (isOwner) return res.status(400).json({ error: 'Owners set sites up directly.' });
+    // Owner starts helping any mentor (at any depth): opens a request for them, which allows editing their sites.
+    if (isOwner) {
+      const target = String((req.body ?? {}).operatorId ?? '');
+      if (!isUuid(target)) return res.status(400).json({ error: 'bad_request' });
+      const [who] = await query<{ id: string; role: string }>(`select id, role from operators where id = $1`, [target]);
+      if (!who || who.role === 'owner') return res.status(404).json({ error: 'not_found' });
+      const [site] = await query<{ id: string; name: string }>(`select id, name from sites where operator_id = $1 order by created_at desc limit 1`, [target]);
+      if (!site) return res.status(409).json({ error: 'This mentor has no site yet. They need to start one (or send a "Set it up for me" request).' });
+      const [r] = await query<{ id: string; site_id: string }>(
+        `insert into setup_requests (operator_id, site_id, details) values ($1, $2, $3)
+         on conflict (operator_id) where status = 'open' do update set updated_at = now()
+         returning id, site_id`, [target, site.id, JSON.stringify({ name: site.name, whatsapp: '', by: 'owner' })]);
+      await audit(op.id, 'setup.owner_open', target, { requestId: r.id, siteId: site.id });
+      return res.status(200).json({ request: r });
+    }
     if (!(await rateLimit(`setup:${op.id}`, 10, 3600))) return res.status(429).json({ error: 'Too many requests. Try again later.' });
     const { details, errors } = checkSetup((req.body ?? {}) as Record<string, unknown>);
     if (!details) return res.status(422).json({ error: 'invalid', errors });

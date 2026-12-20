@@ -59,6 +59,15 @@ export default function App() {
     );
   }
 
+  // A mentor's own domain opened on www.: go to the plain domain first. Deriv only accepts the exact callback the mentor
+  // saved (https://theirdomain.com/callback); a login started on www. would come back to www.…/callback and be refused,
+  // even with DNS connected. Vercel's www → domain redirect is best effort, so the site makes sure itself.
+  // EDIT HERE: remove this if a mentor saves the www. callback on Deriv instead.
+  if (tenant.kind === 'site' && window.location.hostname.startsWith('www.') && !window.location.hostname.endsWith('.mwasya.site')) {
+    window.location.replace(`https://${window.location.hostname.slice(4)}${window.location.pathname}${window.location.search}${window.location.hash}`);
+    return <Loader label="Loading" mark="" />;
+  }
+
   if (tenant.kind === 'site') {
     document.title = `${tenant.site.name} · Trading bots`;
     return (

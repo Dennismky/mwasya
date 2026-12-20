@@ -178,7 +178,7 @@ export function OwnerSetupRequests() {
                 {d.domain && <Fact k="Domain" v={d.domain} />}
                 {d.accent && <Fact k="Colour" v={d.accent} swatch={d.accent} />}
                 {d.derivAppId && <Fact k="App ID" v={d.derivAppId} />}
-                <Fact k="WhatsApp" v={d.whatsapp} />
+                {d.whatsapp ? <Fact k="WhatsApp" v={d.whatsapp} /> : <span className="hint">Opened by you</span>}
               </div>
               {d.note && <p className="sr-note">“{d.note}”</p>}
               <div className="sr-lights">
@@ -192,7 +192,7 @@ export function OwnerSetupRequests() {
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {r.status === 'open' && <button className="btn btn-primary" disabled={busy === r.id} onClick={() => void act(r, 'apply')}>Apply their details</button>}
                 {r.status === 'open' && r.site_id && <button className="btn btn-secondary" onClick={() => navigate(`/sites/${r.site_id}?step=0&as=setup`)}>Open their setup cards</button>}
-                {links.length > 0 && <a className="btn btn-secondary" href={waLink(d.whatsapp, msg)} target="_blank" rel="noreferrer">WhatsApp the callback links ↗</a>}
+                {links.length > 0 && d.whatsapp && <a className="btn btn-secondary" href={waLink(d.whatsapp, msg)} target="_blank" rel="noreferrer">WhatsApp the callback links ↗</a>}
                 {links.length > 0 && <CopyButton text={links.join('\n')} label="Copy callback links" />}
                 {r.status === 'open'
                   ? <button className="btn btn-secondary" disabled={busy === r.id} onClick={() => void act(r, 'done')}>Mark done</button>

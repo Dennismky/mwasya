@@ -91,6 +91,7 @@ const ago = (s: string) => {
 };
 interface Invite { code: string; max_uses: number; uses: number; revoked: boolean; expires_at: string; created_at: string }
 interface Detail {
+  setupOpen?: boolean;
   person: Person & { phone: string | null; deriv_app_id: string | null; markup: string | null };
   accounts: { account_id: string; account_type: string; currency: string | null }[];
   bots: { id: string; name: string; risk: string; status: string; updated_at: string }[];
@@ -442,6 +443,18 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
   };
 
   const p = d?.person;
+  // Owner: open a setup request for this mentor (unless one is open), then edit their site in their own cards.
+  const setUpFor = async (siteId: string, step: number) => {
+    if (!d?.setupOpen) {
+      if (!confirm('Set this site up for the mentor? Your changes save to their site for real (each one is logged). Mark it done in Setup requests when you finish.')) return;
+      setBusy(true);
+      const r = await fetch('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ operatorId: id }) });
+      const j = await r.json().catch(() => ({}));
+      setBusy(false);
+      if (!r.ok) return setError(j.error ?? 'Could not start setting up for them.');
+    }
+    navigate(`/sites/${siteId}?step=${Math.max(0, step)}&as=setup`);
+  };
   const terminateFromPanel = async () => {
     if (!p) return;
     const name = p.site_name ?? p.subdomain ?? (p.accounts ? p.accounts.split(',')[0] : 'this person');
@@ -480,7 +493,11 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
                   <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <b>{x.name}</b><span className="hint mono">{x.custom_domain ?? `${x.subdomain}.mwasya.site`}</span>
                     <span className={`badge ${x.status === 'live' ? 'badge-green' : 'badge-blue'}`}>{x.status}</span>
-                    {isOwner && <button className="btn btn-secondary" style={{ marginLeft: 'auto', padding: '6px 12px' }} onClick={() => navigate(`/sites/${x.id}?step=${Math.max(0, STEPS.findIndex((st) => !c[st].ok))}&as=owner`)}>Open their setup cards ›</button>}
+                    {isOwner && <span className="row" style={{ marginLeft: 'auto', gap: 8 }}>
+                      <button className="btn btn-secondary" style={{ padding: '6px 12px' }} onClick={() => navigate(`/sites/${x.id}?step=${Math.max(0, STEPS.findIndex((st) => !c[st].ok))}&as=owner`)}>View their cards</button>
+                      {/* EDIT HERE: owner: set this mentor's site up for them (opens a setup request, so saving is allowed and logged). */}
+                      <button className="btn btn-primary" style={{ padding: '6px 12px' }} disabled={busy} onClick={() => void setUpFor(x.id, STEPS.findIndex((st) => !c[st].ok))}>{d.setupOpen ? 'Edit their site ›' : 'Set up for them ›'}</button>
+                    </span>}
                   </div>
                   <ol className="pp-steps">
                     {STEPS.map((st, n) => (
