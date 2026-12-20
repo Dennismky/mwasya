@@ -1,6 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { db, query } from './_lib/db.js';
+import { claimInvite, db, query } from './_lib/db.js';
 import { audit, clientIp, getBilling, hasAccess, rateLimit, requireOperator, requireOwner, type Operator } from './_lib/guard.js';
 import { mpesaConfigured, normalizePhone, stkPush, stkQuery, type StkOutcome } from './_lib/mpesa.js';
 import { getSession, noStore, sameOrigin } from './_lib/session.js';
@@ -27,6 +27,7 @@ import { checkVideo } from './_lib/youtube.js';
  *   POST   /api/invites                    create a link { maxUses? }
  *   DELETE /api/invites?code=              revoke
  *   GET    /api/invites/info?code=         (public) who invited me
+ *   POST   /api/invites/claim { code }     signed-in, new, empty account joins the inviter's network
  *   GET    /api/network?q=&page=&scope=    people under me (owner: everyone)
  *   GET    /api/network/:id                details of one person under me
  *   POST   /api/network/:id                (owner) { action: suspend | activate | grant_days, days? }
@@ -150,6 +151,13 @@ async function refreshSavedLogins(rootId: string): Promise<void> {
 
 /* ------------------------------------------------------------------ invites */
 
+/** Is this invite code one of `parentId`'s own links? (they opened their own mentor's link again: nothing to do) */
+async function inviterIs(code: string, parentId: string): Promise<boolean> {
+  if (!/^[A-Za-z0-9_-]{10,40}$/.test(code)) return false;
+  const rows = await query(`select 1 from invites where code = $1 and operator_id = $2`, [code, parentId]);
+  return rows.length > 0;
+}
+
 async function invites(req: VercelRequest, res: VercelResponse, rest: string) {
   if (rest === 'info') {
     if (req.method !== 'GET') return res.status(405).json({ error: 'method_not_allowed' });
@@ -165,6 +173,18 @@ async function invites(req: VercelRequest, res: VercelResponse, rest: string) {
 
   const op = await requireOperator(req, res);
   if (!op) return;
+
+  // Already signed in when they opened someone's invite link: join that network if the account is still new and empty.
+  if (rest === 'claim') {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
+    if (!(await rateLimit(`invite-claim:${op.id}`, 10, 600))) return res.status(429).json({ error: 'too_many_requests' });
+    const code = String((req.body ?? {}).code ?? '');
+    const placed = await claimInvite({ query: (t, p) => db().query(t, p) }, op.id, code);
+    if (!placed) return res.status(200).json({ joined: false, alreadyUnder: op.parent_id ? await inviterIs(code, op.parent_id) : false });
+    await audit(op.id, 'invite.late_join', placed, { code });
+    const [s] = await query<{ name: string | null }>(`select name from operator_primary_site where operator_id = $1`, [placed]);
+    return res.status(200).json({ joined: true, inviter: s?.name ?? null });
+  }
 
   if (req.method === 'GET') {
     const list = await query(

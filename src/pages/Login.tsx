@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthCard } from '../components/AuthCard';
 import { KEY_INVITE, devSignIn, getSession, safeReturnPath, startLogin } from '../lib/derivAuth';
+import { toast } from '../components/motion';
 
 export const KEY_PENDING_PROFILE = 'mw_pending_profile';
 
@@ -17,7 +18,20 @@ export default function Login() {
 
   useEffect(() => {
     getSession()
-      .then((s) => (s.loggedIn ? navigate(returnTo, { replace: true }) : setChecking(false)))
+      .then(async (s) => {
+        if (!s.loggedIn) return setChecking(false);
+        // Already signed in and opened an invite link: try to join that mentor's network, and say what happened.
+        const fromUrl = new URLSearchParams(window.location.search).get('invite');
+        const code = (fromUrl && /^[A-Za-z0-9_-]{10,40}$/.test(fromUrl) ? fromUrl : null) ?? localStorage.getItem(KEY_INVITE);
+        if (code && s.operator) {
+          localStorage.removeItem(KEY_INVITE);
+          const r = await fetch('/api/invites/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ code }) }).catch(() => null);
+          const j = (r?.ok ? await r.json().catch(() => ({})) : {}) as { joined?: boolean; inviter?: string | null; alreadyUnder?: boolean };
+          if (j.joined) toast(`You joined ${j.inviter ?? 'your mentor'}'s network.`);
+          else if (r?.ok && !j.alreadyUnder) toast("This invite link can't move your account: it already has its place in the network. Ask Mwasya support if it's wrong.", 'error');
+        }
+        navigate(returnTo, { replace: true });
+      })
       .catch(() => setChecking(false));
   }, [navigate, returnTo]);
 
