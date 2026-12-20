@@ -24,7 +24,8 @@ function StepText({ text, copy }: { text: string; copy?: boolean }) {
 }
 
 /** What still stops clients from opening the site, logging in and trading — with a one-tap fix for each. */
-export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; ready: Readiness; compact?: boolean }) {
+/** `as`: open fixes in the owner's view of the mentor's cards ('owner' = look only, 'setup' = set up for them). */
+export function ReadyChecklist({ siteId, ready, compact, as, noFix }: { siteId: string; ready: Readiness; compact?: boolean; as?: 'owner' | 'setup'; noFix?: boolean }) {
   const navigate = useNavigate();
   // The first unfinished row shows its steps open; the rest fold away under "How to do it".
   const firstOpen = ready.items.find((i) => i.state !== 'ok' && i.steps?.length)?.id;
@@ -49,10 +50,10 @@ export function ReadyChecklist({ siteId, ready, compact }: { siteId: string; rea
                 </details>
               )}
             </span>
-            {i.state !== 'ok' && i.fix && (
+            {i.state !== 'ok' && i.fix && !noFix && (
               i.fix.copy
                 ? <CopyButton text={i.fix.copy} label="Copy link" className="ready-fix" />
-                : <button className="btn btn-secondary ready-fix" onClick={() => navigate(`/sites/${siteId}?step=${i.fix!.step ?? 'review'}`)}>{i.fix.label}</button>
+                : <button className="btn btn-secondary ready-fix" onClick={() => navigate(`/sites/${siteId}?step=${i.fix!.step ?? 'review'}${as ? `&as=${as}` : ''}`)}>{i.fix.label}</button>
             )}
           </li>
         ))}

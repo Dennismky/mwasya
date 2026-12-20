@@ -8,6 +8,8 @@ import { SearchBox } from '../components/SearchBox';
 import { STEPS, STEP_LABEL, checkSteps } from '../shared/siteSteps';
 import { useNavigate } from 'react-router-dom';
 import { CopyButton } from '../components/CopyButton';
+import { OwnerSetupRequests } from '../components/SetupRequests';
+import { ReadyChecklist, type Readiness } from './sites/ReadyChecklist';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -92,7 +94,7 @@ interface Detail {
   person: Person & { phone: string | null; deriv_app_id: string | null; markup: string | null };
   accounts: { account_id: string; account_type: string; currency: string | null }[];
   bots: { id: string; name: string; risk: string; status: string; updated_at: string }[];
-  sites: { id: string; name: string; subdomain: string; custom_domain: string | null; status: string; client_logins: number; last_login: string | null; clients: number; active_7d: number; new_30d: number; domain_only?: boolean; domain_status?: string }[];
+  sites: { id: string; name: string; subdomain: string; custom_domain: string | null; status: string; client_logins: number; last_login: string | null; clients: number; active_7d: number; new_30d: number; domain_only?: boolean; domain_status?: string; ready?: Readiness | null }[];
   payments: { id: string; amount: number; status: string; mpesa_receipt: string | null; phone: string; created_at: string }[];
   history: { action: string; meta: Record<string, unknown>; created_at: string }[];
   earnings: { markup_30d: number; volume_30d: number; contracts_30d: number; clients_30d: number; fetched_at: string } | null;
@@ -212,6 +214,9 @@ Their client site will only show a loading screen and they can't make changes un
         {(billing?.priceKes ?? 0) > 0 && <Stat i={3} glow="#F59E0B" label="PAID ACCESS" value={data?.summary.paying} />}
         <Stat i={4} glow="#E11D48" label="SUSPENDED" value={data?.summary.suspended} />
       </div>
+
+      {/* EDIT HERE: owner: mentors' "Set it up for me" requests. */}
+      {isOwner && <OwnerSetupRequests />}
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', alignItems: 'start' }}>
         <InviteLinks canInvite={!auth.suspended && (billing?.active ?? true)} />
@@ -488,6 +493,18 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
                   );
                 })}
               </div>
+            </div>
+          )}
+          {/* EDIT HERE: each site's setup checklist (what still stops clients), next to the earnings above. */}
+          {d.sites.some((x) => x.ready) && (
+            <div className="stack" style={{ gap: 8 }}>
+              <b>Setup</b>
+              {d.sites.filter((x) => x.ready).slice(0, 5).map((x) => (
+                <div key={x.id} className="stack" style={{ gap: 4 }}>
+                  {d.sites.length > 1 && <span className="hint"><b>{x.name}</b> · <span className="mono">{x.custom_domain ?? `${x.subdomain}.mwasya.site`}</span></span>}
+                  <ReadyChecklist siteId={x.id} ready={x.ready!} compact as={isOwner ? 'owner' : undefined} noFix={!isOwner} />
+                </div>
+              ))}
             </div>
           )}
           <SitesClients sites={d.sites} isOwner={isOwner} onDeleted={() => { load(); onChanged(); }} />

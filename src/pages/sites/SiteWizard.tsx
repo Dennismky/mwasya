@@ -8,6 +8,7 @@ import { SocialFields, useSocials } from '../../components/Socials';
 import { CopyButton } from '../../components/CopyButton';
 import { squareImage } from '../../lib/imageFile';
 import { onBrand } from '../../lib/brandText';
+import { DerivHelper, cleanAppId } from './DerivHelper';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
 import { STEPS, MORE, PAGES, STEP_LABEL as LABEL, checkSteps, type Step, type Page } from '../../shared/siteSteps';
 import { SearchBox } from '../../components/SearchBox';
@@ -89,7 +90,10 @@ export default function SiteWizard() {
   // Owner overview (?as=owner, from Network): the mentor's own cards and lights, exactly as they see them. Read-only:
   // nothing is ever saved, published or changed on their site.
   const asOwner = params.get('as') === 'owner' && auth.me?.operator.role === 'owner';
-  const go = (i: number | Page) => { setFromIdx(Math.max(0, stepIdx)); setDir(typeof i !== 'number' || i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams(asOwner ? { step: String(i), as: 'owner' } : { step: String(i) }); };
+  // Owner setting a site up for a mentor (?as=setup, from Network → Setup requests): saves for real. The server allows it
+  // only while that mentor has an open "Set it up for me" request.
+  const asSetup = params.get('as') === 'setup' && auth.me?.operator.role === 'owner';
+  const go = (i: number | Page) => { setFromIdx(Math.max(0, stepIdx)); setDir(typeof i !== 'number' || i >= stepIdx ? 'r' : 'l'); setErrors({}); setError(''); setParams(asOwner ? { step: String(i), as: 'owner' } : asSetup ? { step: String(i), as: 'setup' } : { step: String(i) }); };
 
   const save = async (patch: Record<string, unknown>): Promise<boolean> => {
     if (!site) return false;
@@ -346,12 +350,9 @@ export default function SiteWizard() {
                     </ul>
                   </li>
                   <li className="dg-part">
-                    <h2><b className="dg-n">2</b>Fill in Deriv's form: copy from here, paste there</h2>
-                    <div className="dg-rows">
-                      <CopyRow label="App name" value={view.name} />
-                      <CopyRow label="Website URL" value={view.subdomainUrl} />
-                      <CopyRow label="Redirect URI" value={`${view.subdomainUrl}/callback`} note="Paste it, don't type it. It always ends in /callback." />
-                      {view.custom_domain && <CopyRow label="Redirect URI (add a 2nd one)" value={`https://${view.custom_domain}/callback`} note="Add this one too and keep the first one." />}
+                    <h2><b className="dg-n">2</b>Fill in Deriv's form: one box at a time</h2>
+                    <DerivHelper site={view} />
+                    <div className="dg-rows" style={{ marginTop: 12 }}>
                       <div className="dg-row"><span className="dg-label">Scopes</span><span className="dg-plain">Tick <b>trade</b> only. Leave the rest unticked.</span></div>
                       <div className="dg-row"><span className="dg-label">Logo</span><span className="dg-plain">Upload your logo (optional). Clients see it when they log in.</span></div>
                       <label className="dg-row">
@@ -367,7 +368,8 @@ export default function SiteWizard() {
                   </li>
                   <li className="dg-part">
                     <h2><b className="dg-n">3</b>Come back here and paste your App ID</h2>
-                    <input className="input mono dg-id" inputMode="text" placeholder="Paste your App ID here (e.g. 1AbC2dEf3GhI4jKl5MnO)" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} aria-label="Deriv App ID" />
+                    <input className="input mono dg-id" inputMode="text" placeholder="Paste your App ID here (e.g. 1AbC2dEf3GhI4jKl5MnO)" value={draft.derivAppId ?? view.deriv_app_id ?? ''} onChange={(e) => setDraft({ ...draft, derivAppId: e.target.value.replace(/[^A-Za-z0-9_-]/g, '') })} onPaste={(e) => { e.preventDefault(); setDraft({ ...draft, derivAppId: cleanAppId(e.clipboardData.getData('text')).id }); }} aria-label="Deriv App ID" />
+                    {(() => { const w = cleanAppId(draft.derivAppId ?? view.deriv_app_id ?? '').warn; return w && (draft.derivAppId ?? view.deriv_app_id) ? <p className="dh-warn" role="note">{w}</p> : null; })()}
                     <p className="dg-then">Then click <b>Save &amp; continue</b>. The <b>Deriv app</b> tab at the top turns green.</p>
                   </li>
                 </ol>
@@ -396,6 +398,14 @@ export default function SiteWizard() {
                   <li>Come back to Mwasya and click <b>Check again</b> until it says <b>Live</b>.</li>
                 </Help>
                 <div className="wiz-panel"><DomainStep siteId={view.id} initialMode={ownDomain ? 'own' : 'buy'} onChange={() => fetch(`/api/sites/${view.id}`, { credentials: 'same-origin' }).then((r) => r.json()).then((j) => setSite(j.site))} /></div>
+                {/* EDIT HERE: after a domain is connected, the same one-trip helper adds its callback to the mentor's existing Deriv app. */}
+                {view.custom_domain && (
+                  <div className="wiz-panel stack" style={{ gap: 8 }}>
+                    <h2 className="wiz-sub">Last step: add your domain's login link on Deriv</h2>
+                    <p className="hint">Without it, clients can open {view.custom_domain} but Deriv refuses their login.</p>
+                    <DerivHelper site={view} existingApp />
+                  </div>
+                )}
               </section>
             )}
 
@@ -450,7 +460,7 @@ export default function SiteWizard() {
   return (
     <div className="wiz">
       <header className="wiz-top">
-        <button className="btn btn-ghost wiz-exit" onClick={() => navigate(asOwner ? '/network' : '/sites')}>{asOwner ? '‹ Network' : 'Exit'}</button>
+        <button className="btn btn-ghost wiz-exit" onClick={() => navigate(asOwner || asSetup ? '/network' : '/sites')}>{asOwner || asSetup ? '‹ Network' : 'Exit'}</button>
         {/* EDIT HERE: the step lights (styles: .wl3-*). Green = done and correct, red neon = missing or wrong. */}
         <div className="wf-tabs" role="tablist" aria-label={extra ? 'More settings' : `Step ${stepIdx + 1} of ${STEPS.length}`}>
           {STEPS.map((s, i) => {
@@ -478,6 +488,7 @@ export default function SiteWizard() {
             {/* EDIT HERE: one plain card at a time (no 3D side cards, no turning or floating). */}
             {/* EDIT HERE: each step is a plain form (no card, arrows or swiping); Back / Save & continue at the bottom. */}
             <div key={step} ref={cardRef} className="wf-form">
+            {asSetup && view && <div className="wiz-ov wiz-setup" role="note"><span className="wiz-ov-eye" aria-hidden="true">🛠</span><span><b>Setting up for the mentor</b> · changes save to {view.name} for real. The Deriv app and its Redirect URIs stay theirs: send them the callback links from Setup requests.</span></div>}
             {asOwner && view && <div className="wiz-ov" role="note"><span className="wiz-ov-eye" aria-hidden="true">👁</span><span><b>Overview</b> · {view.name}, exactly as the mentor sees it. Nothing you do here is saved.</span>
               {/* EDIT HERE: owner: delete this mentor's site from here (its domain stops loading). */}
               <button className="wiz-ov-del" onClick={() => void deleteSite({ id: view.id, name: view.name, custom_domain: view.custom_domain, subdomain: view.subdomain }).then((ok) => { if (ok) navigate('/network'); })}>Delete site</button></div>}
@@ -511,19 +522,6 @@ function Help({ title = 'Steps', children }: { title?: string; children: ReactNo
 }
 
 /** One box of Deriv's app form: what to paste, with a Copy button (falls back to selecting the text). */
-function CopyRow({ label, value, note }: { label: string; value: string; note?: string }) {
-  return (
-    <div className="dg-row">
-      <span className="dg-label">{label}</span>
-      <span className="dg-copy">
-        <input className="input mono" readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
-        <CopyButton text={value} label={`Copy ${label}`} className="cpy-in" />
-      </span>
-      {note && <small className="dg-note">{note}</small>}
-    </div>
-  );
-}
-
 function LogoPicker({ value, name, accent, onChange, error }: { value: string | null; name: string; accent: string; onChange: (v: string | null) => void; error?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');

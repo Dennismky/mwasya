@@ -28,6 +28,9 @@ import { checkVideo } from './_lib/youtube.js';
  *   DELETE /api/invites?code=              revoke
  *   GET    /api/invites/info?code=         (public) who invited me
  *   POST   /api/invites/claim { code }     signed-in, new, empty account joins the inviter's network
+ *   GET    /api/setup                      mentor: my "set it up for me" request · owner: everyone's
+ *   POST   /api/setup                      mentor: send / update my request (makes a draft site if I have none)
+ *   POST   /api/setup/:id { action, note } owner: apply | done | reopen · mentor: cancel
  *   GET    /api/network?q=&page=&scope=    people under me (owner: everyone)
  *   GET    /api/network/:id                details of one person under me
  *   POST   /api/network/:id                (owner) { action: suspend | activate | grant_days, days? }
@@ -67,6 +70,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       case 'domains': return await domains(req, res, rest);
       case 'sites': return await sitesRoute(req, res, rest);
       case 'dues': return await duesRoute(req, res, rest);
+      case 'setup': return await setupRoute(req, res, rest);
       default: return res.status(404).json({ error: 'not_found' });
     }
   } catch (e) {
@@ -397,7 +401,11 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     const history = op.role === 'owner'
       ? await query(`select action, meta, created_at from audit_log where target_id = $1 order by created_at desc limit 20`, [id])
       : [];
-    return res.status(200).json({ person, accounts, bots, sites, payments, history, earnings: earnings ?? null, daily });
+    // Each site's "Ready for clients" checklist (the same rows the mentor sees), so their mentor/owner sees where they're stuck.
+    const full = await query<SiteFull>(`select ${SITE_FULL} from sites where operator_id = $1`, [id]);
+    const ready = new Map(full.map((x) => [x.id, readiness(x)]));
+    const withReady = sites.map((x) => ({ ...x, ready: ready.get(String(x.id)) ?? null }));
+    return res.status(200).json({ person, accounts, bots, sites: withReady, payments, history, earnings: earnings ?? null, daily });
   }
 
   if (req.method === 'POST') {
@@ -1241,9 +1249,14 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
   // The owner may also DELETE any mentor's site (e.g. someone who isn't a client). Only the site goes: the mentor's account stays.
   const ownerDelete = op.role === 'owner' && req.method === 'DELETE' && !action;
   const ownerSwitch = op.role === 'owner' && req.method === 'POST' && action === 'domain-only';
+  // "Set it up for me": while the mentor has an open request, the owner may save, publish, set socials and connect the
+  // mentor's own domain on their sites. Everything else still needs the mentor (and every change is in the audit log).
+  const ownerHelp = op.role === 'owner' && isUuid(id) && ((req.method === 'PUT' && (!action || action === 'socials')) || (req.method === 'POST' && (action === 'publish' || action === 'domain')) || (req.method === 'GET' && action === 'domain'))
+    && (await ensureSetup().then(() => query(`select 1 from setup_requests r join sites s on s.operator_id = r.operator_id where s.id = $1 and r.status = 'open' limit 1`, [id]))).length > 0;
   if (req.method === 'GET' && !action) await recheckDomains('id = $1 and ($3::boolean or operator_id = $2)', [id, op.id, ownerRead]);
-  const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead || ownerDelete || ownerSwitch]);
+  const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead || ownerDelete || ownerSwitch || ownerHelp]);
   if (!site) return res.status(404).json({ error: 'not_found' });
+  if (ownerHelp && site.operator_id !== op.id) await audit(op.id, `site.setup_help.${action || 'save'}`, site.operator_id, { siteId: id });
   if (ownerRead && !action && site.operator_id !== op.id) {
     await audit(op.id, 'site.view_as_client', site.operator_id, { siteId: id });
     return res.status(200).json({ site: siteView(site) });
@@ -1261,7 +1274,8 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
 
   if (action === 'publish' && req.method === 'POST') {
     if (!site.deriv_app_id) return res.status(422).json({ error: 'Add your Deriv App ID first.', step: 'deriv' });
-    if (!hasAccess(op, await getBilling())) return res.status(402).json({ error: 'payment_required' });
+    const [mentor] = site.operator_id === op.id ? [op] : await query<Operator>(`select id, role, status, paid_until, parent_id from operators where id = $1`, [site.operator_id]);
+    if (!mentor || !hasAccess(mentor, await getBilling())) return res.status(402).json({ error: 'payment_required' });
     const [s] = await query<SiteFull>(`update sites set status = 'live', updated_at = now() where id = $1 returning ${SITE_FULL}`, [id]);
     await audit(op.id, 'site.publish', op.id, { siteId: id });
     return res.status(200).json({ site: siteView(s) });
@@ -1404,7 +1418,7 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
         // Only the shared catalog or this mentor's own uploads.
         const ok = ids.length ? await query<{ id: string }>(
           `select b.id from xml_bots b join operators o on o.id = b.operator_id
-            where b.id = any($1::uuid[]) and ((b.catalog and o.role = 'owner') or b.operator_id = $2)`, [ids, op.id]) : [];
+            where b.id = any($1::uuid[]) and ((b.catalog and o.role = 'owner') or b.operator_id = $2)`, [ids, site.operator_id]) : [];
         set('free_bots', JSON.stringify(ok.map((r) => r.id)));
       }
     }
@@ -1736,4 +1750,129 @@ async function duesRoute(req: VercelRequest, res: VercelResponse, rest: string) 
     return res.status(200).json({ ok: true });
   }
   return res.status(404).json({ error: 'not_found' });
+}
+
+/* ------------------------------------------------------------------ setup requests ("Set it up for me") */
+
+let setupReady: Promise<unknown> | null = null;
+/** Same table as db/schema.sql, made on first use so the feature works before `npm run db:migrate` runs. */
+const ensureSetup = () => (setupReady ??= query(`
+  create table if not exists setup_requests (
+    id uuid primary key default gen_random_uuid(),
+    operator_id uuid not null references operators(id) on delete cascade,
+    site_id uuid references sites(id) on delete set null,
+    status text not null default 'open' check (status in ('open', 'done', 'cancelled')),
+    details jsonb not null default '{}', owner_note text,
+    created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  create index if not exists setup_requests_status_idx on setup_requests(status, created_at desc);
+  create unique index if not exists setup_requests_one_open on setup_requests(operator_id) where status = 'open';`)
+  .catch((e) => { setupReady = null; throw e; }));
+
+interface SetupDetails { name: string; subdomain?: string; accent?: string; logo?: string; domain?: string; derivAppId?: string; whatsapp: string; note?: string }
+
+/** Check what a mentor sends. Returns the clean details, or the problems per field. */
+function checkSetup(b: Record<string, unknown>): { details?: SetupDetails; errors?: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const str = (k: string, max: number) => String(b[k] ?? '').trim().slice(0, max);
+  const name = str('name', 40);
+  if (name.length < 2) errors.name = 'Give the site a name (2 to 40 characters)';
+  else if (/deriv/i.test(name)) errors.name = 'Deriv does not allow the word "Deriv" in names';
+  const subdomain = str('subdomain', 40).toLowerCase().replace(/^https?:\/\//, '').replace(/\.mwasya\.site.*$/, '');
+  if (subdomain && (!/^[a-z0-9]([a-z0-9-]{1,38}[a-z0-9])$/.test(subdomain) || RESERVED_SUBDOMAINS.has(subdomain) || /deriv/.test(subdomain))) errors.subdomain = '3 to 40 letters, numbers or dashes (no "deriv")';
+  const accent = str('accent', 7);
+  if (accent && !/^#[0-9A-Fa-f]{6}$/.test(accent)) errors.accent = 'Pick a colour';
+  const domain = str('domain', 253).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+  if (domain && !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) errors.domain = 'Type the domain like yoursite.com';
+  const derivAppId = str('derivAppId', 64);
+  if (derivAppId && !/^[A-Za-z0-9_-]{2,64}$/.test(derivAppId)) errors.derivAppId = 'Paste the App ID from your Deriv app';
+  const whatsapp = str('whatsapp', 20).replace(/[^\d+]/g, '');
+  if (!/^\+?\d{9,15}$/.test(whatsapp)) errors.whatsapp = 'Your WhatsApp number, like 0712345678 or +254712345678';
+  const note = str('note', 600);
+  if (/[<>]/.test(note)) errors.note = 'Remove < and >';
+  let logo: string | undefined;
+  if (b.logo) { const l = checkLogo(b.logo); if (l === 'invalid') errors.logo = 'Use a PNG, JPG or WebP image under 150 KB'; else logo = l ?? undefined; }
+  if (Object.keys(errors).length) return { errors };
+  return { details: { name, whatsapp, ...(subdomain && { subdomain }), ...(accent && { accent }), ...(logo && { logo }), ...(domain && { domain }), ...(derivAppId && { derivAppId }), ...(note && { note }) } };
+}
+
+async function setupRoute(req: VercelRequest, res: VercelResponse, rest: string) {
+  const op = await requireOperator(req, res);
+  if (!op) return;
+  await ensureSetup();
+  const isOwner = op.role === 'owner';
+
+  if (!rest && req.method === 'GET') {
+    if (!isOwner) {
+      const [mine] = await query(`select id, site_id, status, details - 'logo' as details, (details ? 'logo') as has_logo, owner_note, created_at, updated_at
+        from setup_requests where operator_id = $1 order by created_at desc limit 1`, [op.id]);
+      return res.status(200).json({ request: mine ?? null });
+    }
+    // EDIT HERE: how many finished requests the owner's list keeps showing under the open ones.
+    const rows = await query(
+      `select r.id, r.operator_id, r.site_id, r.status, r.details - 'logo' as details, (r.details ? 'logo') as has_logo, r.owner_note, r.created_at, r.updated_at,
+              s.name as site_name, s.subdomain, s.custom_domain, s.domain_status, s.deriv_app_id, s.status as site_status,
+              s.sub_login_at, s.domain_login_at,
+              (select string_agg(a.account_id, ', ') from operator_accounts a where a.operator_id = r.operator_id) as accounts
+         from setup_requests r left join sites s on s.id = r.site_id
+        where r.status = 'open' or r.updated_at > now() - interval '14 days'
+        order by (r.status = 'open') desc, r.created_at desc limit 100`);
+    return res.status(200).json({ requests: rows });
+  }
+
+  if (!rest && req.method === 'POST') {
+    if (isOwner) return res.status(400).json({ error: 'Owners set sites up directly.' });
+    if (!(await rateLimit(`setup:${op.id}`, 10, 3600))) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+    const { details, errors } = checkSetup((req.body ?? {}) as Record<string, unknown>);
+    if (!details) return res.status(422).json({ error: 'invalid', errors });
+    // The site to set up: the one they name in the request, else their newest; none yet → a draft made from the name.
+    const wanted = String((req.body ?? {}).siteId ?? '');
+    let [site] = await query<{ id: string }>(
+      `select id from sites where operator_id = $1 and ($2 = '' or id::text = $2) order by created_at desc limit 1`, [op.id, isUuid(wanted) ? wanted : '']);
+    if (!site) {
+      const sub = details.subdomain && !(await query(`select 1 from sites where subdomain = $1`, [details.subdomain])).length ? details.subdomain : await uniqueSubdomain(details.name);
+      [site] = await query<{ id: string }>(`insert into sites (operator_id, name, subdomain, status, markup) values ($1, $2, $3, 'draft', 0) returning id`, [op.id, details.name, sub]);
+      await audit(op.id, 'site.create', op.id, { siteId: site.id, name: details.name, via: 'setup_request' });
+    }
+    const [r] = await query(
+      `insert into setup_requests (operator_id, site_id, details) values ($1, $2, $3)
+       on conflict (operator_id) where status = 'open' do update set site_id = excluded.site_id, details = excluded.details, updated_at = now()
+       returning id, site_id, status, details - 'logo' as details, (details ? 'logo') as has_logo, owner_note, created_at, updated_at`,
+      [op.id, site.id, JSON.stringify(details)]);
+    await audit(op.id, 'setup.request', op.id, { siteId: site.id });
+    return res.status(200).json({ request: r });
+  }
+
+  if (isUuid(rest) && req.method === 'POST') {
+    const action = String((req.body ?? {}).action ?? '');
+    const note = String((req.body ?? {}).note ?? '').trim().slice(0, 600) || null;
+    const [r] = await query<{ id: string; operator_id: string; status: string }>(`select id, operator_id, status from setup_requests where id = $1`, [rest]);
+    if (!r || (!isOwner && r.operator_id !== op.id)) return res.status(404).json({ error: 'not_found' });
+    // Owner: copy what the mentor sent onto their site in one go (name, address, colour, logo, App ID). Domain: connect it on the site's domain card.
+    if (action === 'apply') {
+      if (!isOwner || r.status !== 'open') return res.status(400).json({ error: 'bad_action' });
+      const [full] = await query<{ site_id: string | null; details: SetupDetails }>(`select site_id, details from setup_requests where id = $1`, [r.id]);
+      if (!full?.site_id) return res.status(409).json({ error: 'This request has no site. Ask the mentor to send it again.' });
+      const d = full.details; const skipped: string[] = []; const sets: string[] = []; const vals: unknown[] = [full.site_id];
+      const set = (col: string, v: unknown) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
+      set('name', d.name);
+      if (d.subdomain) { if ((await query(`select 1 from sites where subdomain = $1 and id <> $2`, [d.subdomain, full.site_id])).length) skipped.push(`address ${d.subdomain} is taken`); else set('subdomain', d.subdomain); }
+      if (d.accent) set('accent', d.accent);
+      if (d.logo) set('logo', d.logo);
+      if (d.derivAppId) {
+        if (d.derivAppId === process.env.DERIV_APP_ID || (await query(`select 1 from sites where deriv_app_id = $1 and operator_id <> $2 limit 1`, [d.derivAppId, r.operator_id])).length) skipped.push("App ID is Mwasya's or another mentor's");
+        else set('deriv_app_id', d.derivAppId);
+      }
+      await query(`update sites set ${sets.join(', ')}, updated_at = now() where id = $1`, vals);
+      await audit(op.id, 'setup.apply', r.operator_id, { requestId: r.id, siteId: full.site_id, skipped });
+      return res.status(200).json({ ok: true, siteId: full.site_id, skipped });
+    }
+    const to = isOwner && action === 'done' ? 'done' : isOwner && action === 'reopen' ? 'open' : !isOwner && action === 'cancel' && r.status === 'open' ? 'cancelled' : null;
+    if (!to) return res.status(400).json({ error: 'bad_action' });
+    if (to === 'open' && (await query(`select 1 from setup_requests where operator_id = $1 and status = 'open' and id <> $2`, [r.operator_id, r.id])).length)
+      return res.status(409).json({ error: 'This mentor already has an open request.' });
+    await query(`update setup_requests set status = $2, owner_note = coalesce($3, owner_note), updated_at = now() where id = $1`, [r.id, to, isOwner ? note : null]);
+    await audit(op.id, `setup.${to}`, r.operator_id, { requestId: r.id });
+    return res.status(200).json({ ok: true, status: to });
+  }
+  return res.status(405).json({ error: 'method_not_allowed' });
 }

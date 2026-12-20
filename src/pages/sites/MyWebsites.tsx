@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui';
 import { ReadyChecklist, type Readiness } from './ReadyChecklist';
 import { SearchBox } from '../../components/SearchBox';
 import { CopyButton } from '../../components/CopyButton';
+import { SetupRequestCard } from '../../components/SetupRequests';
 
 export interface SiteSummary {
   id: string; name: string; subdomain: string; status: 'draft' | 'live' | 'paused'; accent: string;
@@ -79,6 +80,8 @@ export default function MyWebsites() {
       </div>
       <SearchBox placeholder="Search by name or domain" value={q} onChange={setQ} label="Search sites" />
       {error && <p className="error" role="alert">{error}</p>}
+      {/* EDIT HERE: "Set it up for me" (mentor sends their details; the owner sets the site up). */}
+      {sites && (sites.length === 0 || sites.some((x) => !x.ready.done)) && <SetupRequestCard siteId={sites.find((x) => !x.ready.done)?.id} />}
 
       {sites === null ? <p className="muted"><span className="spinner" />Loading…</p>
         : sites.length === 0 ? (

@@ -59,6 +59,8 @@ One build serves both sites. `src/App.tsx` decides which one to show from the we
 | My websites, site wizard, domains | `src/pages/sites/` |
 | **Announcements (mentor posts)** | `src/pages/Announcements.tsx` |
 | Network (mentors, clients count, Show more) | `src/pages/Network.tsx` |
+| **Set it up for me** (mentor form on My websites, owner's Setup requests in Network) | `src/components/SetupRequests.tsx`; API `api/platform.ts` → `setupRoute`; owner edit rights → `ownerHelp` |
+| One-trip Deriv helper (copy each Deriv form box in order, App ID paste cleaner) | `src/pages/sites/DerivHelper.tsx` |
 | Commissions | `src/pages/Commissions.tsx` |
 | Mentor fees (owner) | `src/pages/Fees.tsx` |
 | Billing (M-Pesa) | `src/pages/Billing.tsx` |

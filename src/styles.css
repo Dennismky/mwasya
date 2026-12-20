@@ -4597,3 +4597,46 @@ h1 { line-height: 1.12; }
 /* Transactions: the contract bought, digit included ("Under 6"), under its icon. */
 .tx-type { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
 .tx-type small { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+
+/* ---------- One-trip Deriv helper (src/pages/sites/DerivHelper.tsx) ---------- */
+.dh { display: flex; flex-direction: column; gap: 12px; }
+.dh-mode { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; align-self: flex-start; }
+.dh-mode button { border: 0; background: transparent; color: var(--muted, #64748b); font: inherit; font-weight: 600; padding: 8px 12px; border-radius: 9px; cursor: pointer; }
+.dh-mode button.on { background: var(--primary); color: #fff; }
+.dh-dots { display: flex; flex-wrap: wrap; gap: 6px 14px; list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--muted, #64748b); }
+.dh-dots li { display: flex; align-items: center; gap: 6px; }
+.dh-dots li span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border); font-size: 12px; font-weight: 700; }
+.dh-dots li.now { color: var(--text); font-weight: 600; }
+.dh-dots li.now span { background: var(--primary); border-color: var(--primary); color: #fff; }
+.dh-dots li.ok span { background: var(--success); border-color: var(--success); color: #fff; }
+.dh-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 2px solid var(--primary); border-radius: 14px; background: var(--primary-tint); }
+.dh-label { font-size: 18px; color: var(--text); }
+.dh-value { display: block; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg, #fff); overflow-wrap: anywhere; font-size: 14px; }
+.dh-btn { font-size: 16px; padding: 12px 18px; align-self: flex-start; }
+.dh-where { margin: 0; font-weight: 600; color: var(--success); }
+.dh-done { border-color: var(--success); }
+.dh-warn { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--danger-tint); color: var(--danger); font-size: 13px; }
+@media (max-width: 600px) { .dh-btn { width: 100%; } }
+
+/* ---------- "Set it up for me" requests (src/components/SetupRequests.tsx) ---------- */
+.sr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.sr-grid .field { display: flex; flex-direction: column; gap: 6px; }
+.sr-wide { grid-column: 1 / -1; }
+.sr-addr { display: flex; align-items: center; gap: 6px; }
+.sr-addr .input { flex: 1; min-width: 0; }
+.sr-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); }
+.sr-done { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--primary-tint); color: var(--success); font-weight: 600; }
+.sr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.sr-item { border: 1px solid var(--border); border-left: 4px solid var(--success); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sr-item.done, .sr-item.cancelled { border-left-color: var(--border); opacity: .8; }
+.sr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sr-facts { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.sr-fact { display: flex; flex-direction: column; gap: 2px; }
+.sr-fact small { color: var(--muted, #64748b); font-size: 12px; }
+.sr-sw { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border); display: inline-block; }
+.sr-note { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--primary-tint); font-style: italic; }
+.sr-lights { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.sr-light { display: inline-flex; align-items: center; gap: 6px; }
+.sr-light i { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
+.sr-light.ok i { background: var(--success); }
+.wiz-setup { background: var(--primary-tint); border-color: var(--success); }

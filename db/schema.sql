@@ -393,3 +393,18 @@ alter table operator_daily_earnings add column if not exists all_markup_usd nume
 
 -- Own-domain-only clients (owner sets it on Network): never served on <sub>.mwasya.site, only on their own domain.
 alter table sites add column if not exists domain_only boolean not null default false;
+
+-- ---------- "Set it up for me": a mentor sends their details, the owner sets the site up for them ----------
+-- While a mentor's request is open, the owner may edit and publish that mentor's sites (api/platform.ts → ownerHelp).
+create table if not exists setup_requests (
+  id          uuid primary key default gen_random_uuid(),
+  operator_id uuid not null references operators(id) on delete cascade,
+  site_id     uuid references sites(id) on delete set null,
+  status      text not null default 'open' check (status in ('open', 'done', 'cancelled')),
+  details     jsonb not null default '{}',
+  owner_note  text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists setup_requests_status_idx on setup_requests(status, created_at desc);
+create unique index if not exists setup_requests_one_open on setup_requests(operator_id) where status = 'open';
