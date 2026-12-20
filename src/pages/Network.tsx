@@ -94,7 +94,7 @@ interface Detail {
   person: Person & { phone: string | null; deriv_app_id: string | null; markup: string | null };
   accounts: { account_id: string; account_type: string; currency: string | null }[];
   bots: { id: string; name: string; risk: string; status: string; updated_at: string }[];
-  sites: { id: string; name: string; subdomain: string; custom_domain: string | null; status: string; client_logins: number; last_login: string | null; clients: number; active_7d: number; new_30d: number; domain_only?: boolean; domain_status?: string; ready?: Readiness | null }[];
+  sites: { id: string; name: string; subdomain: string; custom_domain: string | null; status: string; client_logins: number; last_login: string | null; clients: number; active_7d: number; new_30d: number; domain_only?: boolean; domain_status?: string; ready?: Readiness | null; features?: string[] | null; accent?: string | null; deriv_app_id?: string | null }[];
   payments: { id: string; amount: number; status: string; mpesa_receipt: string | null; phone: string; created_at: string }[];
   history: { action: string; meta: Record<string, unknown>; created_at: string }[];
   earnings: { markup_30d: number; volume_30d: number; contracts_30d: number; clients_30d: number; fetched_at: string } | null;
@@ -417,6 +417,7 @@ export function PricingSettings({ onSaved }: { onSaved: () => void }) {
 }
 
 function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner: boolean; onClose: () => void; onChanged: () => void }) {
+  const navigate = useNavigate();
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -454,8 +455,11 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
     toast(`${name} terminated`);
     onChanged(); onClose();
   };
+  // The panel opens under the long table: bring it into view so the click visibly does something.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [id]);
   return (
-    <section className="card stack" style={{ gap: 16 }} aria-label="Person details">
+    <section ref={box} className="card stack" style={{ gap: 16, scrollMarginTop: 16 }} aria-label="Person details">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <h2 style={{ fontSize: 20, fontWeight: 700 }}>{p?.site_name ?? 'Operator'}{p?.subdomain && <span className="hint mono" style={{ marginLeft: 10, fontWeight: 400 }}>{p.subdomain}.mwasya.site</span>}</h2>
         <button className="btn btn-secondary" onClick={onClose}>Close</button>
@@ -463,6 +467,34 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
       {error && <p className="error" role="alert">{error}</p>}
       {!d ? <p className="muted"><span className="spinner" />Loading…</p> : (
         <>
+          {/* EDIT HERE: the mentor's setup steps, first thing in their panel: the 4 setup cards (green/red) and what still
+              stops clients, per site, with a button to open their cards exactly as they see them. */}
+          <div className="stack pp-setup" style={{ gap: 10 }}>
+            <b style={{ fontSize: 16 }}>Setup steps</b>
+            {d.sites.length === 0 && <span className="hint">Not started: no site yet.</span>}
+            {d.sites.slice(0, 5).map((x) => {
+              const c = checkSteps({ name: x.name, subdomain: x.subdomain, features: x.features ?? [], accent: x.accent, deriv_app_id: x.deriv_app_id,
+                custom_domain: x.custom_domain, domain_status: x.domain_status, status: x.status });
+              return (
+                <div key={x.id} className="pp-site">
+                  <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <b>{x.name}</b><span className="hint mono">{x.custom_domain ?? `${x.subdomain}.mwasya.site`}</span>
+                    <span className={`badge ${x.status === 'live' ? 'badge-green' : 'badge-blue'}`}>{x.status}</span>
+                    {isOwner && <button className="btn btn-secondary" style={{ marginLeft: 'auto', padding: '6px 12px' }} onClick={() => navigate(`/sites/${x.id}?step=${Math.max(0, STEPS.findIndex((st) => !c[st].ok))}&as=owner`)}>Open their setup cards ›</button>}
+                  </div>
+                  <ol className="pp-steps">
+                    {STEPS.map((st, n) => (
+                      <li key={st} className={c[st].ok ? 'ok' : 'bad'}>
+                        <span aria-hidden="true">{c[st].ok ? '✓' : n + 1}</span>
+                        <span className="stack" style={{ gap: 1 }}><b>{STEP_LABEL[st]}</b>{!c[st].ok && c[st].why && <small>{c[st].why}</small>}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  {x.ready && <ReadyChecklist siteId={x.id} ready={x.ready} compact as={isOwner ? 'owner' : undefined} noFix={!isOwner} />}
+                </div>
+              );
+            })}
+          </div>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: 12 }}>
             <Fact k="Earnings today" v={d.daily?.length ? usd(d.daily.find((x) => x.day === new Date().toISOString().slice(0, 10))?.markup ?? 0) : 'Not synced yet'} />
             <Fact k="Earnings · 30 days" v={d.earnings ? `${usd(Number(d.earnings.markup_30d))} · ${d.earnings.contracts_30d} trades · ${d.earnings.clients_30d} clients` : "Not connected yet"} />
@@ -493,18 +525,6 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
                   );
                 })}
               </div>
-            </div>
-          )}
-          {/* EDIT HERE: each site's setup checklist (what still stops clients), next to the earnings above. */}
-          {d.sites.some((x) => x.ready) && (
-            <div className="stack" style={{ gap: 8 }}>
-              <b>Setup</b>
-              {d.sites.filter((x) => x.ready).slice(0, 5).map((x) => (
-                <div key={x.id} className="stack" style={{ gap: 4 }}>
-                  {d.sites.length > 1 && <span className="hint"><b>{x.name}</b> · <span className="mono">{x.custom_domain ?? `${x.subdomain}.mwasya.site`}</span></span>}
-                  <ReadyChecklist siteId={x.id} ready={x.ready!} compact as={isOwner ? 'owner' : undefined} noFix={!isOwner} />
-                </div>
-              ))}
             </div>
           )}
           <SitesClients sites={d.sites} isOwner={isOwner} onDeleted={() => { load(); onChanged(); }} />

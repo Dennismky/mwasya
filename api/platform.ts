@@ -391,6 +391,7 @@ async function network(req: VercelRequest, res: VercelResponse, rest: string) {
     const sites = await query(
       `select s.id, s.name, s.subdomain, s.custom_domain, s.status, s.client_logins, greatest(s.sub_login_at, s.domain_login_at) as last_login,
               coalesce((to_jsonb(s)->>'domain_only')::boolean, false) as domain_only, s.domain_status,
+              s.features, s.accent, s.deriv_app_id,
               (select count(*) from site_clients c where c.site_id = s.id)::int as clients,
               (select count(*) from site_clients c where c.site_id = s.id and c.last_seen > now() - interval '7 days')::int as active_7d,
               (select count(*) from site_clients c where c.site_id = s.id and c.first_seen > now() - interval '30 days')::int as new_30d
