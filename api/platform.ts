@@ -1248,13 +1248,13 @@ async function sitesRoute(req: VercelRequest, res: VercelResponse, rest: string)
 
   if (!isUuid(id)) return res.status(404).json({ error: 'not_found' });
   // The owner may READ any mentor's site (to view it as a client sees it). Every change still requires being its mentor.
-  const ownerRead = op.role === 'owner' && req.method === 'GET' && (!action || action === 'socials') && isUuid(id);
+  const ownerRead = op.role === 'owner' && req.method === 'GET' && (!action || action === 'socials' || action === 'domain') && isUuid(id);
   // The owner may also DELETE any mentor's site (e.g. someone who isn't a client). Only the site goes: the mentor's account stays.
   const ownerDelete = op.role === 'owner' && req.method === 'DELETE' && !action;
   const ownerSwitch = op.role === 'owner' && req.method === 'POST' && action === 'domain-only';
   // "Set it up for me": while the mentor has an open request, the owner may save, publish, set socials and connect the
   // mentor's own domain on their sites. Everything else still needs the mentor (and every change is in the audit log).
-  const ownerHelp = op.role === 'owner' && isUuid(id) && ((req.method === 'PUT' && (!action || action === 'socials')) || (req.method === 'POST' && (action === 'publish' || action === 'domain')) || (req.method === 'GET' && action === 'domain'))
+  const ownerHelp = op.role === 'owner' && isUuid(id) && ((req.method === 'PUT' && (!action || action === 'socials')) || (req.method === 'POST' && (action === 'publish' || action === 'domain')) || (req.method === 'DELETE' && action === 'domain'))
     && (await ensureSetup().then(() => query(`select 1 from setup_requests r join sites s on s.operator_id = r.operator_id where s.id = $1 and r.status = 'open' limit 1`, [id]))).length > 0;
   if (req.method === 'GET' && !action) await recheckDomains('id = $1 and ($3::boolean or operator_id = $2)', [id, op.id, ownerRead]);
   const [site] = await query<SiteFull>(`select ${SITE_FULL} from sites where id = $1 and ($3::boolean or operator_id = $2)`, [id, op.id, ownerRead || ownerDelete || ownerSwitch || ownerHelp]);

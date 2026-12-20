@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { CopyButton } from '../components/CopyButton';
 import { OwnerSetupRequests } from '../components/SetupRequests';
 import { ReadyChecklist, type Readiness } from './sites/ReadyChecklist';
+import DomainStep from './sites/DomainStep';
 
 interface Person {
   id: string; parent_id: string | null; depth: number; role: string; status: 'active' | 'suspended';
@@ -443,6 +444,16 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
   };
 
   const p = d?.person;
+  // Owner: before changing a mentor's domain, open a setup request for them (that is what allows it; it is logged).
+  const openHelp = async (): Promise<boolean> => {
+    if (d?.setupOpen) return true;
+    if (!confirm("Change this mentor's domain for them? It opens a setup request in their name (shown in Setup requests) and every change is logged.")) return false;
+    const r = await fetch('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ operatorId: id }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setError(j.error ?? 'Could not start setting up for them.'); return false; }
+    setD((x) => (x ? { ...x, setupOpen: true } : x));
+    return true;
+  };
   // Owner: open a setup request for this mentor (unless one is open), then edit their site in their own cards.
   const setUpFor = async (siteId: string, step: number) => {
     if (!d?.setupOpen) {
@@ -508,6 +519,13 @@ function PersonPanel({ id, isOwner, onClose, onChanged }: { id: string; isOwner:
                     ))}
                   </ol>
                   {x.ready && <ReadyChecklist siteId={x.id} ready={x.ready} compact as={isOwner ? 'owner' : undefined} noFix={!isOwner} />}
+                  {/* EDIT HERE: owner: the site's domain and DNS records (live check), and connect / change the domain by pasting it. */}
+                  {isOwner && (
+                    <details className="pp-dns" open={!!x.custom_domain && x.domain_status !== 'verified'}>
+                      <summary><b>Domain &amp; DNS</b> <span className="hint">{x.custom_domain ? `${x.custom_domain} · ${x.domain_status === 'verified' ? 'connected' : 'not connected yet'}` : 'no own domain · paste one to connect it'}</span></summary>
+                      <DomainStep siteId={x.id} ownOnly initialMode="own" prepare={openHelp} onChange={load} />
+                    </details>
+                  )}
                 </div>
               );
             })}

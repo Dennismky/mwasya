@@ -7,12 +7,16 @@ interface DomainInfo { domain: string | null; status: 'none' | 'pending' | 'veri
 
 /** Connect the mentor's own domain (e.g. statefx.pro): we attach it on Vercel and show the DNS records to set. */
 /** Connect a domain to one site: buy a new one, or connect one the mentor already owns. */
-export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { siteId: string; onChange?: () => void; initialMode?: 'buy' | 'own' }) {
+/**
+ * `ownOnly`: only "connect a domain I own" (the owner connecting a mentor's domain from Network: no buying).
+ * `prepare`: runs before any change and can stop it (the owner opens a setup request for the mentor first).
+ */
+export default function DomainStep({ siteId, onChange, initialMode = 'buy', ownOnly, prepare }: { siteId: string; onChange?: () => void; initialMode?: 'buy' | 'own'; ownOnly?: boolean; prepare?: () => Promise<boolean> }) {
   const [info, setInfo] = useState<DomainInfo | null>(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
-  const [mode, setMode] = useState<'buy' | 'own'>(initialMode);
+  const [mode, setMode] = useState<'buy' | 'own'>(ownOnly ? 'own' : initialMode);
 
   const handle = async (r: Response) => {
     const j = await r.json().catch(() => ({}));
@@ -38,12 +42,14 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
   }, [waiting, siteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const connect = async () => {
+    if (prepare && !(await prepare())) return;
     setBusy(true); setMsg('');
     await handle(await fetch(`/api/sites/${siteId}/domain`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ domain: input }) }));
     setBusy(false);
   };
   const remove = async () => {
     if (!confirm('Disconnect this domain? Your site stays on its mwasya.site address.')) return;
+    if (prepare && !(await prepare())) return;
     setBusy(true);
     await handle(await fetch(`/api/sites/${siteId}/domain`, { method: 'DELETE', credentials: 'same-origin' }));
     setBusy(false);
@@ -56,10 +62,10 @@ export default function DomainStep({ siteId, onChange, initialMode = 'buy' }: { 
       <b>Your own domain</b>
       {!d ? (
         <>
-          <div className="seg" role="tablist" aria-label="Domain option">
+          {!ownOnly && <div className="seg" role="tablist" aria-label="Domain option">
             <button role="tab" aria-selected={mode === 'buy'} className={mode === 'buy' ? 'on' : ''} onClick={() => setMode('buy')}>Buy a new domain</button>
             <button role="tab" aria-selected={mode === 'own'} className={mode === 'own' ? 'on' : ''} onClick={() => setMode('own')}>I already own one</button>
-          </div>
+          </div>}
           {mode === 'buy' ? <BuyDomain siteId={siteId} onConnected={() => { void check(); onChange?.(); }} /> : (
             <>
               <div className="row" style={{ gap: 8 }}>
